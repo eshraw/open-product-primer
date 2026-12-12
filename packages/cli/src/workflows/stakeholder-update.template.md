@@ -10,7 +10,7 @@ Draft a stakeholder update — what shipped, what we learned, what's next and wh
 ## Hard rules — never break these
 - **Never send, post, email, publish or upload anything** — no chat, email, Notion or other external tool calls, even if such tools are available. The only file written is the draft under `outputs/`.
 - Every claim about a bet cites its qualified reference: `<source>:BET-NNN` for a product bet, and `<portfolio>:BET-NNN` for a portfolio bet, where `<portfolio>` is this workspace's identity `name` from `.oprim-context/context.yaml` (fall back to the plain `BET-NNN` only if that file is missing). The same for objectives (`OBJ-NNN`) and PDRs.
-- Never state a commitment (date, scope, metric target) that is not written in a bet decision, criteria file or review. If the audience needs one that does not exist, write `[TBD — confirm with <owner>]` instead.
+- Never state a commitment (date, scope, metric target) that is not written in a bet decision, its `outcomes:` block or a KPI review. If the audience needs one that does not exist, write `[TBD — confirm with <owner>]` instead.
 
 ## Steps
 
@@ -30,7 +30,7 @@ Before drafting, ask 2–3 questions about what this audience already believes a
 ### 3. Gather inputs (read-only)
 - `oprim ovw --portfolio --json` — boards, delegations, objective coverage, overdue reviews.
 - `oprim/objectives/OBJ-*.md` — Active objectives and their key results.
-- KPI reviews under each workspace's `oprim/reviews/` — this portfolio's directly, each product's via `oprim context --source <product>` — keeping reviews dated inside the period.
+- KPI reviews: the dated `### YYYY-MM-DD KPI review` entries under each bet's `## Outcome` section — this portfolio's bets directly, each product's via `oprim context --source <product>` — keeping reviews dated inside the period.
 - Bet decisions for every bet mentioned (`## Status`, `## Expected outcomes`, `## Kill criteria`), plus `oprim/bets/_closed/` entries closed inside the period (`status: done` shipped, `status: killed` was killed).
 - `rules.stakeholder-update` in `oprim/config.yaml`: if it is a string, or a map with a `text` key, apply that text as additional guidance.
 

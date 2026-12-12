@@ -2,8 +2,8 @@ id: review
 order: 5
 skillName: oprim-review
 title: null
-description: Create a KPI review artifact for a completed bet, pre-filled from criteria.yaml with actuals gathered from the user
-cursorDescription: Create a KPI review artifact pre-filled from a bet's criteria contract
+description: Append a dated KPI review entry under a bet's Outcome section, pre-filled from its outcomes block with actuals gathered from the user
+cursorDescription: Append a dated KPI review to a bet's Outcome section, pre-filled from its outcomes block
 claude:
   skill: true
   command: null

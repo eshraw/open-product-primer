@@ -28,4 +28,4 @@ blocked_by: []
 ## Links
 - PDRs: None
 - OpenSpec change: openspec/changes/bet-013-atomic-notes/
-- Notes: NOTE-001
+- Notes: BET-097

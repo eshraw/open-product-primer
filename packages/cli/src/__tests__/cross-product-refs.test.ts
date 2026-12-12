@@ -45,7 +45,7 @@ interface ProductFixture {
   pending?: string[];
   archived?: string[];
   /** v4 bets: `oprim/bets/[_closed/]<dir>/bet.md` with this status. */
-  v4?: Record<string, 'decided' | 'done' | 'killed'>;
+  v4?: Record<string, 'exploring' | 'decided' | 'done' | 'killed'>;
   decisions?: Record<string, string>; // filename → status
   notes?: string[];
   mode?: 'portfolio';
@@ -127,9 +127,14 @@ describe('parseRef', () => {
   });
 
   it('parses every kind', () => {
-    for (const kind of ['BET', 'PDR', 'OBJ', 'NOTE']) {
+    for (const kind of ['BET', 'PDR', 'OBJ']) {
       expect(parseRef(`acme-portfolio:${kind}-3`)?.kind).toBe(kind);
     }
+  });
+
+  it('no longer parses NOTE references (BET-086)', () => {
+    expect(parseRef('acme-portfolio:NOTE-3')).toBeNull();
+    expect(parseRef('NOTE-3')).toBeNull();
   });
 
   it('treats an unqualified ID as local', () => {
@@ -154,12 +159,11 @@ describe('parseRef', () => {
 // ─── 2. resolver ─────────────────────────────────────────────────────────────
 
 describe('RefResolver', () => {
-  it('finds open and closed bets in a v3 product (read-only), PDRs with status, and notes', () => {
+  it('finds open and closed bets in a v3 product (read-only) and PDRs with status', () => {
     const dir = makeLocalProduct('checkout', {
       pending: ['BET-020-wallet-v2'],
       archived: ['BET-012-add-wallet'],
       decisions: { 'PDR-003-data-retention.md': 'Accepted' },
-      notes: ['NOTE-007-idea.md'],
     });
     registerSources([{ name: 'checkout', path: dir }]);
     const r = new RefResolver(project);
@@ -167,7 +171,6 @@ describe('RefResolver', () => {
     expect(r.resolve(parseRef('checkout:BET-012')!)).toMatchObject({ status: 'found', state: 'done' });
     expect(r.resolve(parseRef('checkout:BET-020')!)).toMatchObject({ status: 'found', state: 'decided' });
     expect(r.resolve(parseRef('checkout:PDR-003')!)).toMatchObject({ status: 'found', state: 'Accepted' });
-    expect(r.resolve(parseRef('checkout:NOTE-007')!)).toMatchObject({ status: 'found' });
   });
 
   it('reads a v4 product bet\'s state from its frontmatter, open or closed', () => {
@@ -176,6 +179,22 @@ describe('RefResolver', () => {
     const r = new RefResolver(project);
     expect(r.resolve(parseRef('checkout:BET-012')!)).toMatchObject({ status: 'found', state: 'killed' });
     expect(r.resolve(parseRef('checkout:BET-020')!)).toMatchObject({ status: 'found', state: 'decided' });
+  });
+
+  it('reports an exploring bet with state exploring (BET-086)', () => {
+    const dir = makeLocalProduct('checkout', { v4: { 'BET-013-idea': 'exploring' } });
+    registerSources([{ name: 'checkout', path: dir }]);
+    expect(new RefResolver(project).resolve(parseRef('checkout:BET-013')!)).toMatchObject({ status: 'found', state: 'exploring' });
+  });
+
+  it('warns (non-required) on a leftover <source>:NOTE-NNN reference (BET-086)', () => {
+    registerSources([{ name: 'checkout', path: makeLocalProduct('checkout', {}) }]);
+    writeLocalBet('BET-001', [], '- PDRs: checkout:NOTE-004');
+    const legacy = refChecks().filter((c) => c.name.includes('checkout:NOTE-004'));
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]).toMatchObject({ pass: false, required: false });
+    expect(legacy[0].name).toContain('no longer supported');
+    expect(legacy[0].note).toContain('oprim migrate');
   });
 
   it('does not match a longer ID with the same prefix', () => {

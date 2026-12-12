@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { configTemplate, noteMinimalFrontmatter, betTemplate } from '../lib/templates';
+import { configTemplate, betTemplate } from '../lib/templates';
 import { parseBetFile } from '../lib/bets';
 
 describe('configTemplate', () => {
@@ -48,17 +48,9 @@ describe('betTemplate', () => {
     expect(body.startsWith('# Decision: BET-XXX')).toBe(true);
     expect(body).not.toMatch(/^- Decision:/m);
   });
-});
 
-describe('noteMinimalFrontmatter', () => {
-  it('renders a 4-field frontmatter block with no description field', () => {
-    const block = noteMinimalFrontmatter('<Note title>');
-    expect(block.startsWith('---\n')).toBe(true);
-    expect(block).toContain('type: note');
-    expect(block).toContain('title: "<Note title>"');
-    expect(block).toContain('tags:');
-    expect(block).toContain('timestamp:');
-    expect(block).not.toContain('description:');
-    expect(block.trimEnd().endsWith('---')).toBe(true);
+  it('ends with an empty ## Outcome section (BET-086)', () => {
+    expect(betTemplate.trimEnd().endsWith('## Outcome')).toBe(true);
   });
 });
+

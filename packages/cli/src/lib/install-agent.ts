@@ -267,12 +267,39 @@ function specSkillEnabled(framework: string, mode: WorkspaceMode, projectRoot: s
   return framework === 'native' && loadWorkflowSchema('spec-authoring', projectRoot).modes.includes(mode);
 }
 
+// BET-086 — notes were folded into bets (`status: exploring`), so the oprim-note workflow is gone.
+// Each agent surface's installed copy is removed on the next `oprim update`.
+const NOTE_TOMBSTONES: Record<Agent, string[]> = {
+  claude: ['.claude/skills/oprim-note/SKILL.md'],
+  cursor: ['.cursor/skills/oprim-note/SKILL.md', '.cursor/commands/oprim-note.md'],
+  codex: [],
+  gemini: [],
+  poolside: ['.poolside/skills/oprim-note/SKILL.md'],
+  vibe: ['.vibe/skills/oprim-note/SKILL.md'],
+  qwen: ['.qwen/skills/oprim-note/SKILL.md'],
+  kimi: ['.skills/oprim-note/SKILL.md'],
+  dsh: ['.dsh/skills/oprim-note/SKILL.md'],
+};
+
+function removeNoteTombstones(agent: Agent, projectRoot: string): void {
+  for (const rel of NOTE_TOMBSTONES[agent] ?? []) {
+    const file = path.join(projectRoot, rel);
+    if (!fs.existsSync(file)) continue;
+    fs.unlinkSync(file);
+    if (path.basename(file) === 'SKILL.md') {
+      try { fs.rmdirSync(path.dirname(file)); } catch { /* not empty or already gone */ }
+    }
+    console.log(chalk.dim(`  removed retired note workflow ${rel} (notes are now exploring bets)`));
+  }
+}
+
 export function installAgentSkills(
   agent: Agent,
   projectRoot: string,
   framework = 'openspec',
   pdrSurfacing = false
 ): void {
+  removeNoteTombstones(agent, projectRoot);
   const mode = readWorkspaceMode(projectRoot);
   const specEnabled = specSkillEnabled(framework, mode, projectRoot);
   if (agent === 'claude') {

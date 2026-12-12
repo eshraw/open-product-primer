@@ -5,7 +5,7 @@ import chalk from 'chalk';
 import { hyperlinkBetEntry } from '../lib/hyperlink';
 import { loadBetMeta, type BetMeta, type RiskLevel } from '../lib/bet-meta';
 import { readWorkspaceMode } from '../lib/workspace-mode';
-import { loadBets, computeBoard, deriveUnlocks, type Bet } from '../lib/bets';
+import { loadBets, computeBoard, deriveUnlocks, exploringBets, type Bet } from '../lib/bets';
 import { buildPortfolioView } from '../lib/portfolio/view';
 import { renderPortfolioTerminal, renderPortfolioMarkdown } from '../lib/portfolio/render';
 
@@ -28,7 +28,9 @@ interface SequenceBoard {
  * `unlocks` is derived from other bets' `blocked_by`. Null (after printing why) when there is no
  * workspace.
  */
-function readBoard(projectRoot: string): { board: SequenceBoard; closed: Set<string> } | null {
+function readBoard(
+  projectRoot: string
+): { board: SequenceBoard; closed: Set<string>; exploring: SequenceBet[] } | null {
   if (!fs.existsSync(path.join(projectRoot, 'oprim'))) {
     console.error("No oprim/ workspace found — run 'oprim init' first");
     return null;
@@ -51,6 +53,7 @@ function readBoard(projectRoot: string): { board: SequenceBoard; closed: Set<str
       backlog: computed.backlog.map(toRow),
     },
     closed: new Set(bets.filter((b) => b.closed).map((b) => b.id)),
+    exploring: exploringBets(bets).map((b) => ({ id: b.id, title: b.title })),
   };
 }
 
@@ -255,7 +258,7 @@ export function ovwCommand(): Command {
         process.exit(1);
         return;
       }
-      const { board, closed } = loaded;
+      const { board, closed, exploring } = loaded;
 
       const lanes: Array<{ key: keyof SequenceBoard; label: string; showMeta: boolean }> = [
         { key: 'now', label: 'now', showMeta: true },
@@ -266,6 +269,14 @@ export function ovwCommand(): Command {
 
       for (const { key, label, showMeta } of lanes) {
         renderLane(label, board[key] ?? [], projectRoot, showMeta);
+      }
+
+      // BET-086 — ideas not yet decided: open bets, never in a lane.
+      if (exploring.length > 0) {
+        console.log(chalk.bold.cyan('\n── EXPLORING ──'));
+        for (const bet of exploring) {
+          console.log(`  ${hyperlinkBetEntry(projectRoot, bet.id, `${bet.id}  ${bet.title}`)}`);
+        }
       }
 
       const nudges = buildAdvisory(board, projectRoot, closed);

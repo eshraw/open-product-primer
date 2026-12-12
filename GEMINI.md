@@ -4,39 +4,32 @@
 
 ### Bet authoring (oprim-bet)
 Create a new bet in `oprim/bets/`; its `bet.md` frontmatter places it on the board (no other file is edited).
+A bet is **exploring** (`status: exploring`: an idea — title + why now only, no `lane`/`rank`, off the board) or **decided** (on the board, needs a real kill criterion). Throwaway thoughts can go as a line in `oprim/inbox.md` (never validated).
+
+0. Ask: capture an exploring idea or a decided bet? (To decide an existing exploring bet, see step 10.)
 
 1. Show naming tip: "verb + object [for context] — e.g. 'Improve bet naming for scannability'"
 2. Ask for the bet title. Validate: fewer than 4 words OR fewer than 25 chars → warn, suggest reformulation, ask "Proceed anyway? (y/N)".
 3. Assign next BET ID: scan `oprim/bets/BET-(\d+)` and `oprim/bets/_closed/BET-(\d+)` dirs, max+1 zero-padded to 3 digits (default 001).
 4. Check `oprim/` exists — stop if not, advise `oprim init`; if `oprim/sequence.yaml` or `oprim/bets/pending/` exists, stop and advise `oprim migrate`.
 4b. Read `oprim/config.yaml`'s `rules.bet` — if non-empty, apply it as additional guidance and reflect it in the generated content; if empty, behavior is unchanged.
-5. Gather: owner, review date (YYYY-MM-DD), why now, alternatives, expected outcomes, kill criteria, PDR links.
+5. Exploring: gather only why now (owner optional) and keep every other section as its `<placeholder>`; skip 5b. Decided: gather owner, review date (YYYY-MM-DD), why now, alternatives, expected outcomes, kill criteria (required — if there is none, offer exploring instead), PDR links.
 5b. Only if `oprim/config.yaml` has `mode: portfolio` or `oprim context list` labels a registered source `portfolio`: ask which Active objective(s) the bet serves and add `- Objectives: OBJ-NNN` (local) or `<source>:OBJ-NNN` (portfolio source), or `None`, to `## Links`; otherwise omit that line.
-6. Write `oprim/bets/BET-NNN-<slug>/bet.md` starting with the mandatory frontmatter `status: decided`, `lane: backlog`, `rank: <highest backlog rank + 10, or 10>`, `blocked_by: []`, then all fields (no `- Decision:` line).
+6. Write `oprim/bets/BET-NNN-<slug>/bet.md` starting with the mandatory frontmatter — decided: `status: decided`, `lane: backlog`, `rank: <highest backlog rank + 10, or 10>`, `blocked_by: []`; exploring: `status: exploring`, `blocked_by: []` only — then all fields (no `- Decision:` line), ending with an empty `## Outcome` section (KPI reviews append to it).
 7. Edit no other file — there is no `sequence.yaml`; `oprim status` computes the board from frontmatter.
 8. Ask: "Scaffold a discovery.md now? (y/N)" — if "y", write `oprim/bets/BET-NNN-<slug>/discovery.md`.
 9. Report what was created.
-
-### Note authoring (oprim-note)
-Create a new note in `oprim/notes/` for lightweight thinking capture — not a bet, no owner or kill criterion.
-
-1. Ask for a short title.
-2. Assign next NOTE ID: scan `oprim/notes/NOTE-(\d+)-`, max+1 zero-padded to 3 digits (default 001).
-3. Ask for the note body (free-form), tags, and optional related BET-IDs.
-4. Tags: check against `oprim/config.yaml`'s `notes.tags` — accept and append any new tag rather than rejecting it (the vocabulary grows from usage).
-5. Write `oprim/notes/NOTE-NNN-<slug>.md` with the minimal frontmatter (`type: note`, `title`, `tags`, `timestamp`) and a `## Bets` section.
-6. For each related bet, append `- Notes: NOTE-NNN` to that bet's `bet.md` `## Links` section.
-7. Report what was created.
+10. Deciding an exploring bet: refuse — naming `## Kill criteria / rollback trigger` and changing nothing — while that section is missing or only a `<placeholder>`; otherwise set `status: decided`, `lane: backlog`, `rank: <highest backlog rank + 10, or 10>` in one edit and change nothing else.
 
 ### Criteria authoring (oprim-criteria)
-Create or append to `oprim/bets/BET-NNN/criteria.yaml`.
+Create or append to the `outcomes:` block in the frontmatter of `oprim/bets/BET-NNN-<slug>/bet.md` (the bet's measurement contract). Never write a `criteria.yaml`.
 
-1. Ask which bet (e.g. BET-042). Verify dir exists.
+1. Ask which bet (e.g. BET-042). Verify it is open under `oprim/bets/` — if not found, stop and advise the `oprim-bet` skill.
 2. Gather: metric ID (snake_case), name, baseline, target, timeframe, launch date, segment.
 3. Ask source type (amplitude / bigquery).
    - Amplitude: event, aggregation (unique_users/event_count/property_sum), denominator_event.
    - BigQuery: table, metric_column, filter, aggregation, denominator_query.
-4. If file exists: append to `metrics` list (never overwrite). If not: create.
+4. Entry keys: `id`, `name`, `baseline`, `target`, `timeframe`, `launch_date`, `source: { type, definition }`, `segment`. If `outcomes:` exists, append to it (never overwrite prior entries); if not, add it after the existing frontmatter keys. Change no other key and nothing below the frontmatter.
 5. Ask if adding more metrics.
 6. Report what was created.
 
@@ -52,16 +45,16 @@ Create a new Product Decision Record in `oprim/decisions/`.
 6. Report what was created.
 
 ### KPI review (oprim-review)
-Create a KPI review artifact in `oprim/reviews/`.
+Append a dated KPI review entry under the `## Outcome` section of the bet's `bet.md` (open or closed). Never write to `oprim/reviews/`.
 
-1. Ask which bet (e.g. BET-042).
+1. Ask which bet (e.g. BET-042) and find it in `oprim/bets/` or `oprim/bets/_closed/`.
 1b. Read `oprim/config.yaml`'s `rules.review` — if non-empty, apply it as additional guidance and reflect it in the generated content; if empty, behavior is unchanged.
-2. Read `oprim/bets/BET-NNN/criteria.yaml` for pre-fill. Check `oprim/bets/BET-NNN/measurements/` for `run-*.yaml` — use most recent if present.
-3. If no run result, ask for each metric's actual value.
+2. Read the `outcomes:` frontmatter block for pre-fill (none → empty table; advise the `oprim-criteria` skill). Check the bet's `measurements/` for `run-*.yaml` — offer the most recent run's actuals as defaults.
+3. Otherwise ask for each metric's actual value.
 4. Status: actual >= target → hit; actual < target → missed; not provided → pending.
 5. Ask reviewer name and decision quality notes.
-6. Write `oprim/reviews/YYYY-MM-DD-BET-NNN-kpi.md`.
-7. Report what was created.
+6. Append `### YYYY-MM-DD KPI review` (reviewer, metric table, `#### Decision quality`, `#### Actions` checklist: record the verdict done/killed, update PDRs, re-sequence bets) at the end of `## Outcome` (create the section at the end of the file if absent). Leave earlier entries and the rest of the file unchanged.
+7. Report what was appended.
 
 ### Bet archiving (oprim-archive)
 Close a bet (done or killed) — edits only its own `bet.md`, then moves it to `oprim/bets/_closed/`.
@@ -91,17 +84,17 @@ Investigate a problem or opportunity and compare candidate framings, before any 
 
 1. Ask for the problem or opportunity (a sentence or two).
 2. Surface related PDRs: scan `oprim/decisions/PDR-*.md`, extract keywords from the problem statement, list matches by filename/title/body relevance.
-3. Surface related notes: scan `oprim/notes/NOTE-*.md` the same way.
+3. Surface related ideas: scan open bets with `status: exploring` in their `bet.md` frontmatter the same way.
 4. Surface related bets: scan `oprim/bets/` and `oprim/bets/_closed/` for bets with similar titles or "Why now" content — flag closed matches explicitly, since they may mean this ground has been covered before.
 5. Ask for candidate approaches/framings (description + main tradeoff each) and present them side by side without recommending one, unless asked.
 6. Report what was surfaced and, if the user has converged on a candidate, tell them to run `/oprim:bet` to draft the decision — explore does not create the bet itself.
 
 
 ### Artifact reconciliation (oprim-reconcile)
-Detect and fix drift across linked oprim artifacts (PDR ↔ bet, bet ↔ review). Never batch-applies a fix — every proposed change is confirmed individually before being written.
+Detect and fix drift across linked oprim artifacts (PDR ↔ bet, bet ↔ bet, bet ↔ spec). Never batch-applies a fix — every proposed change is confirmed individually before being written.
 
-1. Scan every `bet.md` under `oprim/bets/` and `oprim/bets/_closed/`: check each `## Links` reference (PDRs, Notes, Spec (delta), OpenSpec change) actually resolves to an existing file/path.
-2. Scan every `oprim/reviews/YYYY-MM-DD-BET-NNN-kpi.md` filename: check the referenced BET-NNN still exists among open or closed bets.
+1. Scan every `bet.md` under `oprim/bets/` and `oprim/bets/_closed/`: check each `## Links` reference (PDRs, Notes / Related bets as BET IDs, Spec (delta), OpenSpec change); a leftover `NOTE-NNN` ID points at `oprim migrate` actually resolves to an existing file/path.
+2. If `oprim/notes/`, `oprim/reviews/` or a bet `criteria.yaml` still exists, record one drift entry whose fix is `oprim migrate` (reviews and outcomes now live in `bet.md`).
 3. If nothing is found, report "No drift detected" and stop.
 4. Otherwise, list every drift entry, propose a specific fix per entry (e.g. remove a dangling ID from a `## Links` line), and ask "Apply this fix? (y/N)" one item at a time — apply only confirmed fixes.
 5. Report how many drift entries were found, fixed, and left unresolved.

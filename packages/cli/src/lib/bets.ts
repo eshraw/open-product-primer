@@ -8,6 +8,10 @@
 //   oprim/bets/BET-NNN-<slug>/bet.md          open bets
 //   oprim/bets/_closed/BET-NNN-<slug>/bet.md  closed bets (status: done | killed)
 //
+// BET-086 — an open bet is `decided` (on the board: lane + rank) or `exploring` (an idea, off the
+// board: no lane/rank, no WIP, but a real BET ID). The frontmatter may also carry the bet's
+// measurement contract as `outcomes:`; any other key is an error.
+//
 // A workspace still on the v3 layout (`sequence.yaml`, `bets/pending/`, `bets/archived/`) is read
 // through `readV3Workspace()` (read-only) and reported as `layout: 'v3'`. Locally that is a
 // required validate failure pointing at `oprim migrate`; for remote sources it keeps a v4
@@ -19,8 +23,12 @@ import { readV3Workspace } from './bets-v3';
 
 export const LANES = ['now', 'next', 'later', 'backlog'] as const;
 export type Lane = (typeof LANES)[number];
-export const STATUSES = ['decided', 'done', 'killed'] as const;
+export const STATUSES = ['exploring', 'decided', 'done', 'killed'] as const;
 export type BetStatus = (typeof STATUSES)[number];
+/** The only keys a bet's frontmatter may hold. */
+export const FRONTMATTER_KEYS = ['status', 'lane', 'rank', 'blocked_by', 'outcomes'] as const;
+export const OUTCOME_SOURCE_TYPES = ['amplitude', 'bigquery'] as const;
+export const KILL_CRITERIA_HEADING = 'Kill criteria / rollback trigger';
 
 export const CLOSED_DIR = '_closed';
 export const BET_FILE = 'bet.md';
@@ -44,8 +52,26 @@ export interface Bet {
   blocked_by: unknown[];
   /** True for a closed bet (`done` / `killed`). In v4 that is also where its folder sits. */
   closed: boolean;
+  /**
+   * BET-086 — the `outcomes:` frontmatter block (the bet's measurement contract, one entry per
+   * metric in the shape `criteria.yaml` used). Empty when absent; only set when it validates.
+   */
+  outcomes: OutcomeMetric[];
   /** The file content after the frontmatter block. */
   body: string;
+}
+
+/** One `outcomes:` entry — the metric shape `criteria.yaml` used (see lib/measure.ts). */
+export interface OutcomeMetric {
+  id: string;
+  name: string;
+  baseline: number;
+  target: number;
+  timeframe: string;
+  launch_date?: string | null;
+  source: { type: (typeof OUTCOME_SOURCE_TYPES)[number]; definition?: Record<string, unknown> };
+  segment?: string | null;
+  [key: string]: unknown;
 }
 
 export interface BetProblem {
@@ -135,14 +161,16 @@ export function extractTitle(body: string): string {
 }
 
 /**
- * Renders the four state keys as a frontmatter block. `lane`/`rank` are omitted for closed bets.
- * `blocked_by` is always a flow list so a bet's dependencies stay on one line.
+ * Renders the state keys as a frontmatter block. `lane`/`rank` are written only for decided bets.
+ * `blocked_by` is always a flow list so a bet's dependencies stay on one line; `outcomes` (when
+ * non-empty) follows as a block list.
  */
 export function renderFrontmatter(state: {
   status: BetStatus;
   lane?: Lane;
   rank?: number;
   blocked_by: unknown[];
+  outcomes?: unknown[];
 }): string {
   const lines = ['---', `status: ${state.status}`];
   if (state.status === 'decided') {
@@ -150,8 +178,79 @@ export function renderFrontmatter(state: {
     if (state.rank !== undefined) lines.push(`rank: ${state.rank}`);
   }
   lines.push(`blocked_by: [${state.blocked_by.map(formatRef).join(', ')}]`);
+  if (state.outcomes && state.outcomes.length > 0) {
+    lines.push(yaml.dump({ outcomes: state.outcomes }, { lineWidth: -1, noRefs: true }).trimEnd());
+  }
   lines.push('---', '');
   return lines.join('\n');
+}
+
+// ─── Body sections ──────────────────────────────────────────────────────────
+
+/** The text under a `## <heading>` section (up to the next `## `), or null when absent. */
+export function sectionBody(body: string, heading: string): string | null {
+  const lines = body.split('\n');
+  const want = heading.trim().toLowerCase();
+  const start = lines.findIndex((l) => /^##\s/.test(l) && l.replace(/^##\s+/, '').trim().toLowerCase() === want);
+  if (start === -1) return null;
+  const end = lines.findIndex((l, i) => i > start && /^##?\s/.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n');
+}
+
+/**
+ * A template placeholder line: `<...>` on its own (optionally as a list item). Both the bet
+ * template in `oprim/templates/bet.md` (`- <condition and action>`) and the one the oprim-bet
+ * skill writes from (`<kill criteria as bullet list>`) use this form, so a template change that
+ * keeps the angle-bracket convention keeps this check in step.
+ */
+const PLACEHOLDER_LINE = /^(?:[-*]\s*)?<[^>]*>$/;
+
+/**
+ * BET-086 core-value guard — true when the `## Kill criteria / rollback trigger` section holds at
+ * least one line that is not a placeholder or an HTML comment.
+ */
+export function hasKillCriterion(body: string): boolean {
+  const section = sectionBody(body, KILL_CRITERIA_HEADING);
+  if (section === null) return false;
+  return section
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .some((l) => l !== '' && l !== '-' && !PLACEHOLDER_LINE.test(l));
+}
+
+// ─── outcomes: ──────────────────────────────────────────────────────────────
+
+const isMap = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Validates an `outcomes:` value. Returns one message per problem (empty when valid). Each entry
+ * needs `id`, `name`, numeric `baseline` and `target`, `timeframe` and a `source.type` of
+ * `amplitude` or `bigquery`.
+ */
+export function validateOutcomes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return ['outcomes must be a list of metric entries'];
+  const out: string[] = [];
+  raw.forEach((entry, i) => {
+    if (!isMap(entry)) {
+      out.push(`outcomes[${i}] is not a metric entry (a mapping with id, name, baseline, target, …)`);
+      return;
+    }
+    const label = typeof entry.id === 'string' && entry.id !== '' ? `metric ${entry.id}` : `outcomes[${i}]`;
+    const missing: string[] = [];
+    for (const key of ['id', 'name', 'timeframe']) {
+      if (typeof entry[key] !== 'string' || (entry[key] as string).trim() === '') missing.push(key);
+    }
+    for (const key of ['baseline', 'target']) {
+      if (typeof entry[key] !== 'number') missing.push(key);
+    }
+    for (const key of missing) out.push(`${label}: ${key} is missing or invalid`);
+    const type = isMap(entry.source) ? entry.source.type : undefined;
+    if (typeof type !== 'string' || !(OUTCOME_SOURCE_TYPES as readonly string[]).includes(type)) {
+      out.push(`${label}: source.type must be one of ${OUTCOME_SOURCE_TYPES.join(' | ')} (got ${JSON.stringify(type ?? null)})`);
+    }
+  });
+  return out;
 }
 
 function formatRef(ref: unknown): string {
@@ -173,7 +272,18 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
   const rel = (p: string) => path.relative(root, p);
   const problem = (message: string, required = true) => problems.push({ id, file: rel(file), message, required });
 
-  const bet: Bet = { id, dirName, dir, file: '', title: '', status: null, blocked_by: [], closed: inClosed, body: '' };
+  const bet: Bet = {
+    id,
+    dirName,
+    dir,
+    file: '',
+    title: '',
+    status: null,
+    blocked_by: [],
+    closed: inClosed,
+    outcomes: [],
+    body: '',
+  };
 
   if (!fs.existsSync(file)) {
     const legacy = fs.existsSync(path.join(dir, LEGACY_BET_FILE));
@@ -198,6 +308,17 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
   }
   const fm = parsed.frontmatter;
 
+  const unknown = Object.keys(fm).filter((k) => !(FRONTMATTER_KEYS as readonly string[]).includes(k));
+  if (unknown.length > 0) {
+    problem(`${id}: unknown frontmatter key${unknown.length > 1 ? 's' : ''} ${unknown.join(', ')} — allowed: ${FRONTMATTER_KEYS.join(', ')}`);
+  }
+
+  if (fm.outcomes !== undefined && fm.outcomes !== null) {
+    const outcomeProblems = validateOutcomes(fm.outcomes);
+    for (const m of outcomeProblems) problem(`${id}: ${m}`);
+    if (outcomeProblems.length === 0) bet.outcomes = fm.outcomes as OutcomeMetric[];
+  }
+
   if (typeof fm.status === 'string' && (STATUSES as readonly string[]).includes(fm.status)) {
     bet.status = fm.status as BetStatus;
   } else {
@@ -218,6 +339,19 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
     if (!laneOk) problem(`${id}: lane must be one of ${LANES.join(' | ')} (got ${JSON.stringify(fm.lane ?? null)})`);
     if (!rankOk) problem(`${id}: rank must be an integer (got ${JSON.stringify(fm.rank ?? null)})`);
     if (inClosed) problem(`${id} is status: decided but sits in bets/_closed/ — move it to oprim/bets/ or close it`);
+    if (!hasKillCriterion(parsed.body)) {
+      problem(
+        `${id} is status: decided but has no kill criterion — fill in '## ${KILL_CRITERIA_HEADING}' (an exploring bet may skip it; deciding it is the gate)`
+      );
+    }
+  } else if (bet.status === 'exploring') {
+    bet.closed = false;
+    if (inClosed) problem(`${id} is status: exploring but sits in bets/_closed/ — move it to oprim/bets/ or close it`);
+    if (fm.lane !== undefined || fm.rank !== undefined) {
+      problem(`${id} is exploring but carries lane/rank — remove them, or decide it (ignored)`, false);
+    }
+    delete bet.lane;
+    delete bet.rank;
   } else if (bet.status === 'done' || bet.status === 'killed') {
     bet.closed = true;
     if (!inClosed) problem(`${id} is status: ${bet.status} but is not under bets/_closed/ — move it there`);
@@ -299,6 +433,11 @@ export function loadBets(root: string): LoadedBets {
 // ─── Derived views ──────────────────────────────────────────────────────────
 
 export const isOnBoard = (b: Bet): boolean => !b.closed && b.status === 'decided' && b.lane !== undefined;
+
+/** BET-086 — open bets with `status: exploring`, in ID order. Never on the board. */
+export function exploringBets(bets: Bet[]): Bet[] {
+  return bets.filter((b) => !b.closed && b.status === 'exploring').sort((a, b) => a.id.localeCompare(b.id));
+}
 
 const byRankThenId = (a: Bet, b: Bet): number =>
   (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id);

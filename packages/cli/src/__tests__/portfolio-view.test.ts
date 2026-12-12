@@ -78,6 +78,16 @@ function decision(id: string, f: BetFixture, title = '', v3 = false): string {
   ].join('\n');
 }
 
+const OUTCOMES_FM = [
+  'outcomes:',
+  '  - id: refunds_rate',
+  '    name: Refund rate',
+  '    baseline: 0.1',
+  '    target: 0.05',
+  '    timeframe: 30 days post-launch',
+  '    source: { type: amplitude, definition: { event: refund, aggregation: unique_users } }',
+].join('\n');
+
 /** Writes one v4 bet (open unless `closed`) and returns its directory. */
 function writeV4Bet(
   root: string,
@@ -90,8 +100,8 @@ function writeV4Bet(
   const fm = state.closed
     ? ['status: done', 'blocked_by: []']
     : ['status: decided', `lane: ${state.lane ?? 'backlog'}`, `rank: ${state.rank ?? 10}`, `blocked_by: [${(state.blocked_by ?? []).join(', ')}]`];
+  if (f.criteria) fm.push(OUTCOMES_FM);
   fs.writeFileSync(path.join(dir, 'bet.md'), `---\n${fm.join('\n')}\n---\n${decision(dirName.slice(0, 7), f, state.title)}`);
-  if (f.criteria) fs.writeFileSync(path.join(dir, 'criteria.yaml'), 'criteria: []\n');
   return dir;
 }
 
@@ -116,7 +126,8 @@ function writeWorkspace(dir: string, f: WorkspaceFixture): void {
       const betDir = path.join(dir, 'oprim', 'bets', 'pending', bet);
       fs.mkdirSync(betDir, { recursive: true });
       fs.writeFileSync(path.join(betDir, 'bet-decision.md'), decision(bet.slice(0, 7), bf, '', true));
-      if (bf.criteria) fs.writeFileSync(path.join(betDir, 'criteria.yaml'), 'criteria: []\n');
+      // A v3 product's legacy criteria.yaml is read (read-only) as the bet's outcomes.
+      if (bf.criteria) fs.writeFileSync(path.join(betDir, 'criteria.yaml'), OUTCOMES_FM.replace(/^outcomes:/, 'metrics:') + '\n');
     }
     for (const bet of f.archived ?? []) {
       const betDir = path.join(dir, 'oprim', 'bets', 'archived', bet);
@@ -361,11 +372,11 @@ describe('buildPortfolioView', () => {
     expect(buildPortfolioView(portfolio, TODAY).coverage.objectivesWithoutFlight).toEqual([]);
   });
 
-  it('reports overdue reviews and promoted bets missing criteria', () => {
+  it('reports overdue reviews and promoted bets missing outcomes', () => {
     standardFixture();
     const view = buildPortfolioView(portfolio, TODAY);
     expect(view.hygiene.overdueReviews).toEqual([{ ref: 'checkout:BET-031', date: '2027-01-05' }]);
-    expect(view.hygiene.missingCriteria).toEqual(['checkout:BET-031']);
+    expect(view.hygiene.missingOutcomes).toEqual(['checkout:BET-031']);
     expect(renderPortfolioTerminal(view)).toContain('  checkout:BET-031 review overdue (2027-01-05)');
   });
 

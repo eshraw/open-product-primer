@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { type Check } from './integrity';
-import { BET_FILE } from './bets';
+import { loadBets, CLOSED_DIR } from './bets';
 import { parseRequirementHeaders, parseCurrentTruthHeaders, findCrossBetConflicts, readCurrentTruth } from './spec-delta';
 
 function normalizeHeader(header: string): string {
@@ -22,9 +22,14 @@ function activeBetDirs(betsDir: string): fs.Dirent[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * A bet is promoted once its `## Links` names a non-placeholder `OpenSpec change:` or any
+ * `Spec (delta):` (native framework).
+ */
 export function isPromoted(betDecisionContent: string): boolean {
   const linksMatch = betDecisionContent.match(/## Links\n([\s\S]*?)(?=\n## |$)/);
   const linksSection = linksMatch ? linksMatch[1]! : betDecisionContent;
+  if (/^- *Spec \(delta\):\s*\S/m.test(linksSection)) return true;
   const lineMatch = linksSection.match(/^- *OpenSpec change:\s*(.*)$/m);
   if (!lineMatch) return false;
 
@@ -36,30 +41,21 @@ export function isPromoted(betDecisionContent: string): boolean {
 }
 
 /**
- * Flags a promoted bet (one whose bet.md links a non-placeholder OpenSpec
- * change) that has no criteria.yaml alongside it. Un-promoted bets are not checked.
+ * BET-086 — flags a promoted open bet whose frontmatter has no (or an empty) `outcomes:` block.
+ * A `criteria.yaml` sidecar does not count. Un-promoted bets are not checked.
  */
 export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets');
-
-  for (const entry of activeBetDirs(betsDir)) {
-    const betDir = path.join(betsDir, entry.name);
-    const decisionPath = path.join(betDir, BET_FILE);
-    if (!fs.existsSync(decisionPath)) continue;
-
-    const content = fs.readFileSync(decisionPath, 'utf-8');
-    if (!isPromoted(content)) continue;
-
-    const hasCriteria = fs.existsSync(path.join(betDir, 'criteria.yaml'));
-    if (!hasCriteria) {
-      const betId = extractBetId(entry.name);
-      checks.push({
-        name: `bet: ${betId} promoted without criteria.yaml`,
-        pass: false,
-        note: `Add criteria.yaml to oprim/bets/${entry.name}/, or run the oprim-criteria skill`,
-        required: false,
-      });
-    }
+  for (const bet of loadBets(projectRoot).bets) {
+    // Open bets only — also by folder, so a mis-filed bet in _closed/ is left to the integrity check.
+    if (bet.closed || path.basename(path.dirname(bet.dir)) === CLOSED_DIR) continue;
+    if (!bet.file || !isPromoted(bet.body)) continue;
+    if (bet.outcomes.length > 0) continue;
+    checks.push({
+      name: `bet: ${bet.id} promoted without outcomes`,
+      pass: false,
+      note: `Add an outcomes: block to oprim/bets/${bet.dirName}/bet.md frontmatter, or run the oprim-criteria skill`,
+      required: false,
+    });
   }
 }
 

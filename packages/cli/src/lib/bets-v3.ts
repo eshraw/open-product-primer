@@ -19,7 +19,9 @@ import {
   betIdOf,
   parseBetFile,
   extractTitle,
+  validateOutcomes,
   type Bet,
+  type OutcomeMetric,
   type BetProblem,
   type BetStatus,
   type Lane,
@@ -118,6 +120,23 @@ function readSequence(root: string): Pick<V3Workspace, 'entries' | 'wipLimits' |
 
 const refKey = (r: unknown): string => (typeof r === 'string' ? r.trim() : JSON.stringify(r));
 
+/**
+ * BET-086 — a not-yet-migrated bet's `criteria.yaml` `metrics:` list, read as its `outcomes`
+ * (empty when absent or invalid). Read-only compatibility for remote v3 sources.
+ */
+export function readLegacyCriteria(dir: string): OutcomeMetric[] {
+  const p = path.join(dir, 'criteria.yaml');
+  if (!fs.existsSync(p)) return [];
+  try {
+    const metrics = (yaml.load(fs.readFileSync(p, 'utf-8')) as { metrics?: unknown } | null)?.metrics;
+    return Array.isArray(metrics) && metrics.length > 0 && validateOutcomes(metrics).length === 0
+      ? (metrics as OutcomeMetric[])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Reads a v3 workspace and synthesizes v4 `Bet`s from it. Never throws, never writes. */
 export function readV3Workspace(root: string): V3Workspace {
   const seq = readSequence(root);
@@ -178,6 +197,7 @@ export function readV3Workspace(root: string): V3Workspace {
         status,
         blocked_by: blocked,
         closed: status !== 'decided',
+        outcomes: readLegacyCriteria(dir),
         body,
       };
       if (status === 'decided' && entry) {

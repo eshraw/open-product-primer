@@ -79,12 +79,17 @@ describe('oprim show — resolves each artifact type', () => {
     expect(output).toContain('Some decision');
   });
 
-  it('4.2 shows a note by ID', async () => {
+  it('reports a NOTE ID as retired and exits non-zero (BET-086)', async () => {
     writeNote('NOTE-012-foo.md', 'Some note', ['tagA']);
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((m: string) => void errors.push(m));
+    process.exitCode = undefined;
     await runShow(['NOTE-012']);
-    const output = logLines.join('\n');
-    expect(output).toContain('NOTE-012');
-    expect(output).toContain('Some note');
+    expect(errors.join('\n')).toContain('notes are now exploring bets');
+    expect(errors.join('\n')).toContain('oprim migrate');
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
+    spy.mockRestore();
   });
 
   it('4.2 resolves loosely formatted IDs (bet-30, 30)', async () => {

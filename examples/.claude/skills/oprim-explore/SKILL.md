@@ -3,6 +3,9 @@ name: oprim-explore
 description: Investigate a problem and compare candidate framings before a bet is drafted
 ---
 
+## Step 0: Check relevant product decisions
+Invoke the `oprim:context` skill using the Skill tool. If matching PDRs are surfaced, review them before proceeding. If no PDRs match or `oprim/decisions/` is empty, the skill exits silently — continue to Step 1 immediately.
+
 Investigate a problem or opportunity and compare candidate framings, before any decision artifact is written. This is oprim's think-first phase — it sits upstream of `/oprim:bet`, not in place of it.
 
 **Interactive prompts:** Use the **AskUserQuestion tool** for every question in this skill — do not write questions as plain text.
@@ -24,13 +27,13 @@ Scan `oprim/decisions/` for files matching `PDR-*.md`. If the directory is empty
 
 If none match, state that plainly and continue.
 
-### 3. Surface related notes
-Scan `oprim/notes/` for files matching `NOTE-*.md`. Using the same keywords from step 2, list notes whose title or body mention them:
+### 3. Surface related exploring bets
+Ideas are captured as exploring bets (`status: exploring` in a `bet.md` frontmatter under `oprim/bets/`). Using the same keywords from step 2, list exploring bets whose title or `## Why now` mention them:
 
-**Related notes:**
-- NOTE-NNN: <title> (`oprim/notes/NOTE-NNN-<slug>.md`)
+**Related ideas (exploring bets):**
+- BET-NNN: <title> (`oprim/bets/BET-NNN-<slug>/bet.md`)
 
-If `oprim/notes/` is empty or missing, or nothing matches, state that plainly and continue.
+If there are none, or nothing matches, state that plainly and continue. (Step 4 covers decided and closed bets.)
 
 ### 4. Surface related bets
 Scan `oprim/bets/` and `oprim/bets/_closed/` for `bet.md` files whose title or `## Why now` section mentions the keywords from step 2. List matches, noting whether each is open or closed:

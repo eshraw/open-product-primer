@@ -40,16 +40,6 @@ function writeDecision(fileName: string, title: string, status: string): void {
   fs.writeFileSync(path.join(dir, fileName), `# ${fileName.match(/^PDR-\d+/)![0]}: ${title}\n\n## Status\n${status}\n`, 'utf-8');
 }
 
-function writeNote(fileName: string, title: string, tags: string[]): void {
-  const dir = path.join(tmpDir, 'oprim', 'notes');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, fileName),
-    `---\ntype: note\ntitle: "${title}"\ntags: [${tags.join(', ')}]\ntimestamp: 2026-01-01T00:00:00Z\n---\n\n# Note: ${title}\n`,
-    'utf-8'
-  );
-}
-
 async function runList(args: string[]): Promise<void> {
   await listCommand().parseAsync(args, { from: 'user' });
 }
@@ -66,10 +56,10 @@ describe('oprim list — type filters', () => {
 
   it('4.1 lists only requested type when a single flag is passed', async () => {
     writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
-    writeNote('NOTE-001-idea.md', 'An idea', ['tag1']);
-    await runList(['--notes', '--json']);
+    writeDecision('PDR-001-decision.md', 'A decision', 'Accepted');
+    await runList(['--decisions', '--json']);
     const parsed = JSON.parse(logLines[0]!);
-    expect(parsed.notes).toHaveLength(1);
+    expect(parsed.decisions).toHaveLength(1);
     expect(parsed.bets).toBeUndefined();
   });
 

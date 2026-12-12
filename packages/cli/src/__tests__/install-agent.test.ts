@@ -76,7 +76,7 @@ describe('codexInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = codexInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -88,7 +88,7 @@ describe('poolsideInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = poolsideInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -100,7 +100,7 @@ describe('geminiInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = geminiInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -112,7 +112,7 @@ describe('vibeInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = vibeInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -124,7 +124,7 @@ describe('qwenInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = qwenInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -136,7 +136,7 @@ describe('kimiInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = kimiInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -148,7 +148,7 @@ describe('dshInstructions', () => {
   it('contains all six workflow sections', () => {
     const content = dshInstructions();
     expect(content).toContain('oprim-bet');
-    expect(content).toContain('oprim-note');
+    expect(content).not.toContain('oprim-note');
     expect(content).toContain('oprim-criteria');
     expect(content).toContain('oprim-pdr');
     expect(content).toContain('oprim-review');
@@ -162,7 +162,7 @@ describe('installAgentSkills', () => {
   describe('claude', () => {
     it('creates .claude/skills/ directories and SKILL.md files', () => {
       installAgentSkills('claude', tmpDir);
-      for (const skill of ['oprim-pdr', 'oprim-bet', 'oprim-note', 'oprim-criteria', 'oprim-review']) {
+      for (const skill of ['oprim-pdr', 'oprim-bet', 'oprim-criteria', 'oprim-review']) {
         const skillPath = path.join(tmpDir, '.claude', 'skills', skill, 'SKILL.md');
         expect(fs.existsSync(skillPath)).toBe(true);
       }
@@ -285,7 +285,7 @@ describe('installAgentSkills', () => {
   describe('cursor', () => {
     it('creates .cursor/skills/ directories and SKILL.md files', () => {
       installAgentSkills('cursor', tmpDir);
-      for (const skill of ['oprim-pdr', 'oprim-bet', 'oprim-note', 'oprim-criteria', 'oprim-review']) {
+      for (const skill of ['oprim-pdr', 'oprim-bet', 'oprim-criteria', 'oprim-review']) {
         const skillPath = path.join(tmpDir, '.cursor', 'skills', skill, 'SKILL.md');
         expect(fs.existsSync(skillPath)).toBe(true);
       }
@@ -293,7 +293,7 @@ describe('installAgentSkills', () => {
 
     it('creates .cursor/commands/ and command files', () => {
       installAgentSkills('cursor', tmpDir);
-      for (const cmd of ['oprim-pdr.md', 'oprim-bet.md', 'oprim-note.md', 'oprim-criteria.md', 'oprim-review.md']) {
+      for (const cmd of ['oprim-pdr.md', 'oprim-bet.md', 'oprim-criteria.md', 'oprim-review.md']) {
         const cmdPath = path.join(tmpDir, '.cursor', 'commands', cmd);
         expect(fs.existsSync(cmdPath)).toBe(true);
       }
@@ -619,17 +619,50 @@ describe('installAgentSkills', () => {
   });
 });
 
-// oprim-note skill content ─────────────────────────────────────────────────────
+// BET-086 — the oprim-note workflow is retired; installed copies are tombstoned ───────
 
-describe('oprim-note skill', () => {
-  it('instructs NOTE-NNN id scanning and self-seeding tags, with no OKF tier (BET-085)', () => {
-    const content = CLAUDE_SKILLS['oprim-note'];
-    expect(content).toContain('name: oprim-note');
-    expect(content).toContain('NOTE-(\\d+)-');
-    expect(content).toContain('notes.tags');
-    expect(content).toContain('accepted, never rejected');
-    expect(content).not.toContain('OKF');
-    expect(content).not.toContain('okf');
+describe('oprim-note retirement (BET-086)', () => {
+  it('installs no oprim-note skill', () => {
+    expect(CLAUDE_SKILLS['oprim-note']).toBeUndefined();
+  });
+
+  it('removes a previously installed oprim-note skill and Cursor command on update', () => {
+    const claudeNote = path.join(tmpDir, '.claude', 'skills', 'oprim-note', 'SKILL.md');
+    const cursorNote = path.join(tmpDir, '.cursor', 'skills', 'oprim-note', 'SKILL.md');
+    const cursorCmd = path.join(tmpDir, '.cursor', 'commands', 'oprim-note.md');
+    for (const f of [claudeNote, cursorNote, cursorCmd]) {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, 'old');
+    }
+    installAgentSkills('claude', tmpDir);
+    installAgentSkills('cursor', tmpDir);
+    for (const f of [claudeNote, cursorNote, cursorCmd]) expect(fs.existsSync(f)).toBe(false);
+    expect(fs.existsSync(path.dirname(claudeNote))).toBe(false);
+  });
+});
+
+describe('BET-086 workflow content', () => {
+  it('oprim-bet offers an exploring bet, an empty ## Outcome and refuses to decide without a kill criterion', () => {
+    const content = CLAUDE_SKILLS['oprim-bet'];
+    expect(content).toContain('status: exploring');
+    expect(content).toContain('## Outcome');
+    expect(content).toContain('Deciding an exploring bet');
+    expect(content).toMatch(/refuse/i);
+    expect(content).toContain('oprim/inbox.md');
+  });
+
+  it('oprim-criteria writes the outcomes: frontmatter block, never criteria.yaml', () => {
+    const content = CLAUDE_SKILLS['oprim-criteria'];
+    expect(content).toContain('outcomes:');
+    expect(content).toContain('Never create a `criteria.yaml`');
+  });
+
+  it('oprim-review appends a dated entry under ## Outcome and offers run actuals as defaults', () => {
+    const content = CLAUDE_SKILLS['oprim-review'];
+    expect(content).toContain('### YYYY-MM-DD KPI review');
+    expect(content).toContain('## Outcome');
+    expect(content).toContain('run-*.yaml');
+    expect(content).toContain('Never write a file under `oprim/reviews/`');
   });
 });
 
@@ -736,12 +769,13 @@ describe('no generated views (BET-085)', () => {
 // promoteContent ID-prefix dispatch ────────────────────────────────────────────
 
 describe('promoteContent dispatch', () => {
-  it('dispatches on BET- vs NOTE- prefix and reports unrecognized prefixes', () => {
+  it('accepts only BET-, reports NOTE- as retired and refuses exploring bets (BET-086)', () => {
     const content = CLAUDE_COMMANDS['promote.md'];
-    expect(content).toContain('BET-');
-    expect(content).toContain('NOTE-');
     expect(content).toContain('A. Bet → OpenSpec change');
-    expect(content).toContain('B. Note → Bet');
+    expect(content).not.toContain('B. Note → Bet');
+    expect(content).toContain('Notes are now exploring bets');
+    expect(content).toContain('oprim migrate');
+    expect(content).toContain('status: exploring');
     expect(content).toContain('Unrecognized ID prefix');
   });
 

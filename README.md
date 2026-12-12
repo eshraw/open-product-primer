@@ -20,7 +20,7 @@ Pick a spec framework at `oprim init` time (`openspec`, `native`, or `none`) —
 
 ```mermaid
 flowchart LR
-    Note["oprim-note<br/>(optional)"] --> Bet["oprim-bet<br/>(status: decided)"]
+    Idea["oprim-bet<br/>(status: exploring, optional)"] --> Bet["oprim-bet<br/>(status: decided)"]
     Bet --> Promote["/oprim:promote"]
     Promote --> Build["build it"]
     Build --> Archive["/oprim:archive"]
@@ -31,12 +31,12 @@ flowchart LR
     Archive -.->|status: done/killed| Board
 ```
 
-1. **Capture** an idea as a note (optional), or go straight to a **bet** — a committed decision with a why, alternatives, expected outcome and kill criterion
+1. **Capture** an idea as an *exploring* bet (optional — title and why-now only, off the board), or go straight to a *decided* **bet** — a committed decision with a why, alternatives, expected outcome and kill criterion. Deciding an exploring bet requires a real kill criterion
 2. Every bet lands in the sequencing board's backlog automatically (its own `bet.md` frontmatter says `lane: backlog`); `/oprim:sequence` validates and rebalances the Now/Next/Later board at any point, not just here — run it whenever the board needs a health check
-3. **Promote** (`/oprim:promote BET-XXX`) hands the bet to OpenSpec or native specs for the what/how — define success first with `oprim-criteria`
+3. **Promote** (`/oprim:promote BET-XXX`) hands the bet to OpenSpec or native specs for the what/how — define success first with `oprim-criteria` (an `outcomes:` block in the bet's frontmatter)
 4. Build against that spec
 5. **Archive** (`/oprim:archive BET-XXX`) folds any spec delta into current truth, closes the bet out (`status: done` or `killed`), and moves it to `oprim/bets/_closed/`
-6. **Measure and review** (`oprim measure`, `oprim-review`) compare outcomes against the criteria set in step 3
+6. **Measure and review** (`oprim measure`, `oprim-review`) compare outcomes against the `outcomes:` set in step 3; each review is a dated entry under the bet's `## Outcome` section, so a closed bet reads why → result → verdict in one file
 
 See [`WORKFLOW.md`](WORKFLOW.md) for the full walkthrough of each stage, what artifact it produces, and what happens if you skip it.
 
@@ -73,15 +73,11 @@ oprim/
 ├── decisions/            # PDR artifacts
 ├── bets/                 # open bets: BET-NNN-<slug>/bet.md (state in its frontmatter)
 │   └── _closed/           # closed bets (status: done | killed)
-├── reviews/               # KPI review artifacts
-├── notes/                 # lightweight capture artifacts (precede a bet)
+├── inbox.md               # optional throwaway capture — plain list, never validated
 └── templates/             # ready-to-use templates
     ├── pdr.md
     ├── bet.md
-    ├── criteria.yaml
-    ├── kpi-review.md
-    ├── discovery.md
-    └── note.md
+    └── discovery.md
 ```
 
 Detects OpenSpec (`openspec/`) and Graphify (`graphify-out/`) and enables integration flags in `oprim/config.yaml` without requiring those tools to be present.
@@ -201,7 +197,7 @@ Five workflows are installed only in a portfolio workspace, for every agent. The
 | Step | Workflow | What it does |
 |---|---|---|
 | Capture | `oprim-capture "<text>"` | Appends `- [ ] <YYYY-MM-DD HH:MM> <text>` to `inbox.md`. No questions, no routing. |
-| Triage | `/oprim:triage` | One question per open inbox item: NOTE in a product, portfolio NOTE, personal task (`STATE.md`) or discard. Local products are written only after you confirm the target path; git products get a handoff in `outputs/handoffs/`. Routed lines become `- [x] … → checkout:NOTE-012`. |
+| Triage | `/oprim:triage` | One question per open inbox item: an idea (exploring bet) in a product, a portfolio idea, personal task (`STATE.md`) or discard. Local products are written only after you confirm the target path; git products get a handoff in `outputs/handoffs/`. Routed lines become `- [x] … → checkout:BET-012`. |
 | Ingest | `/oprim:ingest <meeting note>` | Appends dated entries to `wiki/log.md`, `wiki/people/`, `wiki/products/`, `wiki/decisions/` (append-only), then proposes one destination per decision; nothing outside `wiki/` without confirmation, nothing in a product without a second one. |
 | Start day | `/oprim:start-day` | A one-screen day plan from `STATE.md`, open inbox items and the boards (`oprim ovw --portfolio --json`, falling back to `oprim status --json`). |
 | Plan week | `/oprim:plan-week` | Asks "what has to be true by Friday?" and lays out the week. |
@@ -229,7 +225,7 @@ Four more workflows turn the boards into proposals and drafts. None of them chan
 | `/oprim:prioritize` | Ranks pending bets across the portfolio and its products by objective fit (Active objectives only), risk profile and door type, showing those inputs per bet with a one-line rationale. Outputs a proposed `lane`/`rank` frontmatter diff for the portfolio's own bets and suggestions addressed to product owners — it never edits any `bet.md`. |
 | `/oprim:stakeholder-update` | Asks audience (exec / eng / sales / customers) and period, reads the boards, objectives, KPI reviews and bet decisions, and writes `outputs/<period-end>-stakeholder-update-<audience>.md`. |
 | `/oprim:roadmap-comms` | Same inputs, a now / next / exploring roadmap at `outputs/<period-end>-roadmap-comms-<audience>.md`. |
-| `/oprim:publish <ref>` | Renders a Notion-compatible PRD from a local or qualified bet or PDR (decision, `criteria.yaml`, specs) to `outputs/publish/<ref>.md`, headed "Source of truth: `<ref>` in git". Uploads to Notion only when you explicitly ask and a Notion tool is available; never reads back. |
+| `/oprim:publish <ref>` | Renders a Notion-compatible PRD from a local or qualified bet or PDR (decision, `outcomes:`, specs) to `outputs/publish/<ref>.md`, headed "Source of truth: `<ref>` in git". Uploads to Notion only when you explicitly ask and a Notion tool is available; never reads back. |
 
 Comms drafts start with `> DRAFT — verify before sending.`, cite every bet as `<source>:BET-NNN`, write `[TBD — confirm with <owner>]` instead of inventing a commitment, and ask about the audience first (the `ask_first` rule above applies: `rules.stakeholder-update` / `rules.roadmap-comms`).
 
@@ -239,9 +235,9 @@ Comms drafts start with `> DRAFT — verify before sending.`, cite every bet as 
 |---|---|
 | `c-level` | a bet decision — strategic fit, opportunity cost, risk |
 | `eng-lead` | a bet's spec deltas or `design.md` — testability, scope, hidden complexity |
-| `data-eng` | a bet's `criteria.yaml` (or its decision) — measurability, events/tables, baselines |
+| `data-eng` | a bet's `outcomes:` block (or its decision) — measurability, events/tables, baselines |
 
-Ask Claude to "have the c-level agent review BET-004". Each persona appends one dated `## <persona> perspective` section and never edits existing content; re-reviewing appends a new section. In `criteria.yaml` the data-eng review is written as `# ` comment lines so the file parses to the same data and `oprim measure` keeps working. Fork a persona like any workflow with `oprim/workflows/persona-<name>.template.md`.
+Ask Claude to "have the c-level agent review BET-004". Each persona appends one dated `## <persona> perspective` section and never edits existing content; re-reviewing appends a new section. The data-eng review is appended to `bet.md` below the body — never inside the frontmatter, so the `outcomes:` block `oprim measure` reads is untouched. Fork a persona like any workflow with `oprim/workflows/persona-<name>.template.md`.
 
 ### `oprim update`
 
@@ -268,13 +264,15 @@ Brings an older workspace up to date, in place:
 1. Renames a legacy `primer/` directory to `oprim/` (skipped when `oprim/` exists).
 2. Converts the v3 layout (`oprim/sequence.yaml`, `oprim/bets/pending/`, `oprim/bets/archived/`) to v4: each bet's state moves into its `bet.md` frontmatter (`status` from archived/`Decision: Kill`, `lane` and `rank` from its `sequence.yaml` position, `blocked_by` merged with the inverse of `unlocks`, `requires_pdrs` folded into its `PDRs:` line), open bets move to `oprim/bets/`, closed ones to `oprim/bets/_closed/`, `wip_limits` moves to `oprim/config.yaml`, and `sequence.yaml`, the generated views, their scripts, `index.md` and the `okf:` key are removed.
 
-The whole conversion is planned and verified (same board, no lost dependency, bodies otherwise unchanged) before anything is written; on any problem — e.g. a `sequence.yaml` entry with no bet directory — nothing is written and every problem is listed. Re-running on a v4 workspace is a no-op. Run `oprim update` afterwards to refresh agent skills. A *remote* source still on v3 keeps working read-only from a v4 workspace until it migrates.
+3. Folds notes, criteria contracts and KPI reviews into `bet.md` (BET-086): each `oprim/notes/NOTE-NNN-*.md` becomes a new `status: exploring` bet (next free BET IDs, in NOTE order; body under `## Why now`, tags under `## Notes`), each bet's `criteria.yaml` becomes its `outcomes:` frontmatter block entry for entry, each `oprim/reviews/YYYY-MM-DD-BET-NNN-*.md` becomes a `### YYYY-MM-DD KPI review` entry under that bet's `## Outcome` (open or closed, in date order), and local `NOTE-NNN` references are rewritten to the new BET IDs.
+
+Each conversion is planned and verified (same board, no lost dependency, every note/metric/review exactly once, bodies otherwise unchanged) before anything is written; on any problem — e.g. a `sequence.yaml` entry with no bet directory, a review for a bet that doesn't exist, or a bet with both `criteria.yaml` and an `outcomes:` block — nothing is written and every problem is listed. Re-running on an up-to-date workspace is a no-op. Run `oprim update` afterwards to refresh agent skills. A *remote* source still on v3 keeps working read-only from a v4 workspace until it migrates.
 
 `oprim migrate --specs` separately rewrites legacy current-truth specs to the canonical format.
 
 ### `oprim measure <bet-id>`
 
-Generates and runs KPI measurements for a bet from its `criteria.yaml`: writes Amplitude event definitions and BigQuery SQL to `oprim/bets/BET-XXX/measurements/`, then executes them (requires `AMPLITUDE_API_KEY` / `GOOGLE_APPLICATION_CREDENTIALS` as applicable) and records a dated run result. Use `--dry-run` to generate the definition files without calling either API.
+Generates and runs KPI measurements for a bet (open or closed) from the `outcomes:` block in its `bet.md` frontmatter: writes Amplitude event definitions and BigQuery SQL to `oprim/bets/BET-XXX/measurements/`, then executes them (requires `AMPLITUDE_API_KEY` / `GOOGLE_APPLICATION_CREDENTIALS` as applicable) and records a dated run result. Use `--dry-run` to generate the definition files without calling either API.
 
 ### `oprim ovw`
 
@@ -294,7 +292,7 @@ oprim ovw --portfolio --write   # write oprim/portfolio-view.md (plain markdown 
 - **Dependencies** — qualified `blocked_by` entries that don't resolve, or that are out of order (blocked bet in Now, blocker in Later/Backlog or off its board and not closed).
 - **Delegations** — each portfolio bet's `Delegated to` targets with the product bet's live lane or `closed` state, or `pending handoff`.
 - **Coverage** — active objectives with no Now/Next bet anywhere (directly, or via a `Delegated to`/`Delegated from` link), and Now/Next bets linked to no objective.
-- **Hygiene** — pending bets whose `Review date` has passed, and promoted bets missing `criteria.yaml`.
+- **Hygiene** — pending bets whose `Review date` has passed, and promoted bets with no `outcomes:` block.
 
 In portfolio mode `doctor`/`validate` also warn (non-required) when a product's Now exceeds its own `wip_limits.now`, or when total Now across the portfolio and its products exceeds `sequencing.wip_limits.portfolio_now` in the portfolio's `oprim/config.yaml`.
 
@@ -319,23 +317,23 @@ Durable product policy decisions stored at `oprim/decisions/PDR-XXX-name.md`. Se
 
 ### Bet decisions
 
-Say you're deciding whether to rewrite a legacy service, cut a feature that isn't landing, or invest in a new capability. Before you build, you write a *bet*: what's the problem, why tackle it now, and what outcome would tell you it worked. That artifact lives at `oprim/bets/BET-XXX-<slug>/bet.md` and links to relevant policy decisions (PDRs) so you're not restating policy each time. Its state is four frontmatter keys at the top of that file — `status` (`decided` | `done` | `killed`), `lane` (`now` | `next` | `later` | `backlog`), a sparse integer `rank` and `blocked_by` — so moving or closing a bet edits that one file. Open bets sit directly under `oprim/bets/`; closed bets move to `oprim/bets/_closed/`.
+Say you're deciding whether to rewrite a legacy service, cut a feature that isn't landing, or invest in a new capability. Before you build, you write a *bet*: what's the problem, why tackle it now, and what outcome would tell you it worked. That artifact lives at `oprim/bets/BET-XXX-<slug>/bet.md` and links to relevant policy decisions (PDRs) so you're not restating policy each time. Its state is frontmatter at the top of that file — `status` (`exploring` | `decided` | `done` | `killed`), `lane` (`now` | `next` | `later` | `backlog`) and a sparse integer `rank` for a decided bet, `blocked_by`, and optionally its measurement contract as `outcomes:` — so moving or closing a bet edits that one file. A decided bet must have a filled-in kill criterion; an exploring bet is an idea kept off the board until it is decided. Open bets sit directly under `oprim/bets/`; closed bets move to `oprim/bets/_closed/`.
 
 ### Sequencing board
 
 The Now/Next/Later board is computed on every read from open bets' frontmatter: grouped by `lane`, ordered by `rank` then ID. `unlocks` is derived (the inverse of `blocked_by`), and a closed blocker counts as satisfied. The Now WIP limit is `sequencing.wip_limits.now` in `oprim/config.yaml`. `oprim status` prints the board (`--json` for scripts); `/oprim:sequence` checks its health and moves bets by editing their `lane`/`rank`.
 
-### Criteria contracts
+### Outcomes (criteria contracts)
 
-`oprim/bets/BET-XXX/criteria.yaml` — metric definitions with baseline, target, timeframe, and data source. Imported from Notion at bet promotion time and linked forward to OpenSpec changes.
+The `outcomes:` block in a bet's `bet.md` frontmatter — one entry per metric with baseline, target, timeframe, launch date and data source (Amplitude or BigQuery). `oprim measure` reads it; `oprim validate` checks its shape and flags a promoted bet without one.
 
 ### KPI reviews
 
-`oprim/reviews/YYYY-MM-DD-BET-XXX-kpi.md` — post-launch metric comparison and decision-quality reflection. Outcomes feed back into bet decisions, PDRs, and sequencing.
+Dated `### YYYY-MM-DD KPI review` entries under a bet's `## Outcome` section — post-launch metric comparison and decision-quality reflection. Outcomes feed back into bet decisions, PDRs, and sequencing.
 
-### Notes
+### Exploring bets
 
-`oprim/notes/` — lightweight, low-friction capture for an idea before it's worth writing up as a full bet. Promote a note into a bet once it's worth prioritizing.
+An idea worth keeping but not yet a decision is a bet with `status: exploring`: a normal `BET-NNN` ID and directory, only a title and why-now required, no `lane`/`rank`, never on the board or counted against WIP (`oprim ovw` lists them in an `EXPLORING` section). Deciding one requires a real kill criterion. Anything not yet worth a bet can go as a line in the optional `oprim/inbox.md`.
 
 ### Native specs
 
@@ -349,7 +347,7 @@ A portfolio workspace's `oprim context init` also writes `mode: portfolio` into 
 
 ### Cross-product references
 
-Any oprim artifact in a registered source can be cited as `<source>:<ID>`, where `<source>` is a `remote_context.sources` name and `<ID>` is `BET-NNN`, `PDR-NNN`, `OBJ-NNN` or `NOTE-NNN` — e.g. `checkout:BET-012`, `acme-portfolio:PDR-003`. An unqualified ID always means the current workspace. Write it **without a space** after the colon: `[checkout:BET-012]` is a string in YAML, `[checkout: BET-012]` is a map (doctor warns about that).
+Any oprim artifact in a registered source can be cited as `<source>:<ID>`, where `<source>` is a `remote_context.sources` name and `<ID>` is `BET-NNN`, `PDR-NNN` or `OBJ-NNN` — e.g. `checkout:BET-012`, `acme-portfolio:PDR-003`. An unqualified ID always means the current workspace. A leftover `<source>:NOTE-NNN` is only warned about — notes are now exploring bets, so cite the BET ID the source's `oprim migrate` assigned. Write it **without a space** after the colon: `[checkout:BET-012]` is a string in YAML, `[checkout: BET-012]` is a map (doctor warns about that).
 
 Qualified references are recognised, in both product and portfolio mode, in an open bet's `blocked_by` frontmatter and in its `## Links` lines (`PDRs`, `Objectives`, `Delegated to`, `Delegated from`, `Cross-product`). `oprim doctor` / `oprim validate` resolve each one through remote context — each source is fetched at most once per run — and report the artifact's live state (bets their frontmatter `status`, PDRs/objectives their `## Status`). Nothing is copied into the citing repo.
 
@@ -371,12 +369,11 @@ Install with `oprim update`, then use in Claude Code, Cursor, Codex, Gemini, Poo
 | `/oprim:archive` | Archive a completed bet — move it out of the active board |
 | `/oprim:context-init` | Guided Q&A to declare the current project a citable remote context |
 | `/oprim:explore` | Investigate a problem and compare candidate framings before a bet is drafted (read-only, hands off to `/oprim:bet`) |
-| `/oprim:reconcile` | Detect and fix drift across linked PDR/bet/criteria/review artifacts, one confirmed fix at a time |
-| `oprim-bet` | Create a new bet directory and `bet.md`, placed at the end of the backlog by its own frontmatter |
+| `/oprim:reconcile` | Detect and fix drift across linked PDR/bet/spec artifacts, one confirmed fix at a time |
+| `oprim-bet` | Create a new bet directory and `bet.md` — decided (end of the backlog, by its own frontmatter) or exploring (an idea, off the board) — or decide an exploring bet |
 | `oprim-pdr` | Create a new Product Decision Record with an auto-assigned ID |
-| `oprim-note` | Capture a lightweight note ahead of a full bet |
-| `oprim-criteria` | Create or append to a bet's `criteria.yaml` metric contract |
-| `oprim-review` | Create a KPI review artifact for a completed bet, pre-filled from `criteria.yaml` |
+| `oprim-criteria` | Create or append to a bet's `outcomes:` metric contract in its frontmatter |
+| `oprim-review` | Append a dated KPI review under a bet's `## Outcome`, pre-filled from its `outcomes:` |
 | `oprim-objective` | Portfolio mode only — create an objective (OKR) with an auto-assigned `OBJ-NNN` ID, or supersede one |
 | `/oprim:delegate BET-NNN --to <product>` | Portfolio mode only — delegate a bet to a product with two-way links (confirmed write for local products, handoff file for git products; never pushes) |
 

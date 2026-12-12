@@ -35,13 +35,13 @@ For each extracted decision, propose exactly one destination and ask the user to
 - **Wiki log only** — nothing further
 - **Portfolio PDR candidate** — draft a PDR in this workspace via the `oprim-pdr` workflow
 - **Product PDR candidate** — a PDR in a named product's workspace
-- **Note candidate** — a NOTE in this workspace or a named product
+- **Idea candidate** — an exploring bet (`status: exploring`) in this workspace or a named product
 - **Bet candidate** — a bet in this workspace or a named product
 
 Recommend the most fitting option first. Nothing outside `wiki/` is written until the user confirms the destination.
 
 ### 5. Writes into a product need a second confirmation
-For a destination in a product workspace: if the product has a local `path:`, show the exact target path and content and ask a separate confirmation before writing anything there. If it is a git source (or has no local path), do not write into it — append the candidate to `outputs/handoffs/<product>.md` (`- <YYYY-MM-DD> <PDR|NOTE|bet> candidate: <decision> (from <note path>)`).
+For a destination in a product workspace: if the product has a local `path:`, show the exact target path and content and ask a separate confirmation before writing anything there. If it is a git source (or has no local path), do not write into it — append the candidate to `outputs/handoffs/<product>.md` (`- <YYYY-MM-DD> <PDR|idea|bet> candidate: <decision> (from <note path>)`).
 
 ### 6. Action items and report
 Offer to add action items owned by the user under `## In progress` in `STATE.md` (one question for all of them). Report: wiki files appended to, each decision's destination, and anything left pending. Append `- <YYYY-MM-DD> /oprim:ingest <note path>` under `## Last commands` in `STATE.md`.

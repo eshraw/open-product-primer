@@ -1,12 +1,11 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import * as yaml from 'js-yaml';
 import { loadBets, parseBetFile, extractTitle } from './bets';
 
 export interface BetSummary {
   id: string;
   title: string;
-  /** `decided`, `done` or `killed` from the bet's frontmatter (null when missing or invalid). */
+  /** `exploring`, `decided`, `done` or `killed` from the bet's frontmatter (null when missing or invalid). */
   status: string | null;
   lane?: string;
   rank?: number;
@@ -17,13 +16,6 @@ export interface DecisionSummary {
   id: string;
   title: string;
   status: string | null;
-  path: string;
-}
-
-export interface NoteSummary {
-  id: string;
-  title: string;
-  tags: string[];
   path: string;
 }
 
@@ -78,36 +70,6 @@ export function listDecisions(projectRoot: string): DecisionSummary[] {
   return results;
 }
 
-/** Parses a note's frontmatter (title, tags) — falls back to empty values if frontmatter is absent/unparsable. */
-export function parseNoteFrontmatter(content: string): { title: string; tags: string[] } {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
-  if (!fmMatch) return { title: '', tags: [] };
-  try {
-    const fm = (yaml.load(fmMatch[1]!) ?? {}) as { title?: string; tags?: string[] };
-    return { title: fm.title ?? '', tags: fm.tags ?? [] };
-  } catch {
-    return { title: '', tags: [] };
-  }
-}
-
-/** Enumerates notes under oprim/notes/. */
-export function listNotes(projectRoot: string): NoteSummary[] {
-  const dir = path.join(projectRoot, 'oprim', 'notes');
-  if (!fs.existsSync(dir)) return [];
-
-  const results: NoteSummary[] = [];
-  const files = fs.readdirSync(dir).filter((f) => /^NOTE-\d+.*\.md$/.test(f));
-  for (const file of files) {
-    const idMatch = file.match(/^(NOTE-\d+)/);
-    if (!idMatch) continue;
-    const filePath = path.join(dir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const { title, tags } = parseNoteFrontmatter(content);
-    results.push({ id: idMatch[1]!, title, tags, path: path.relative(projectRoot, filePath) });
-  }
-  return results;
-}
-
 function normalizeArtifactId(prefix: string, input: string): string {
   const digits = input.replace(/[^0-9]/g, '');
   return `${prefix}-${digits.padStart(3, '0')}`;
@@ -131,7 +93,3 @@ export function resolvePdrPath(projectRoot: string, idInput: string): string | n
   return resolveByPrefix(path.join(projectRoot, 'oprim', 'decisions'), normalizeArtifactId('PDR', idInput));
 }
 
-/** Resolves a note ID (accepting `note-005`, `005`, `5`, or `NOTE-005`) to its file path under oprim/notes/. */
-export function resolveNotePath(projectRoot: string, idInput: string): string | null {
-  return resolveByPrefix(path.join(projectRoot, 'oprim', 'notes'), normalizeArtifactId('NOTE', idInput));
-}

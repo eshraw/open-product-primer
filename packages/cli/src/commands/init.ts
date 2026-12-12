@@ -22,11 +22,7 @@ import {
   configTemplate,
   pdrTemplate,
   betTemplate,
-  criteriaTemplate,
-  kpiReviewTemplate,
   discoveryTemplate,
-  noteTemplate,
-  noteMinimalFrontmatter,
 } from '../lib/templates';
 import { readWorkspaceMode, isWorkspaceMode, WORKSPACE_MODES, type WorkspaceMode } from '../lib/workspace-mode';
 import { portfolioConfigTemplate } from '../lib/portfolio/templates';
@@ -81,8 +77,6 @@ export function initCommand(): Command {
       const primerDir = path.join(projectRoot, 'oprim');
       ensureDir(path.join(primerDir, 'decisions'));
       ensureDir(path.join(primerDir, 'bets', '_closed'));
-      ensureDir(path.join(primerDir, 'reviews'));
-      ensureDir(path.join(primerDir, 'notes'));
       ensureDir(path.join(primerDir, 'templates'));
 
       const configWritten = writeFileIfAbsent(
@@ -93,17 +87,14 @@ export function initCommand(): Command {
       );
 
       // BET-085 — no sequence.yaml, no generated views: each bet's state is its bet.md frontmatter.
+      // BET-086 — no notes/, reviews/ or criteria.yaml: those are exploring bets, ## Outcome
+      // entries and the outcomes: frontmatter block. oprim/inbox.md is optional and never written.
       writeFile(path.join(primerDir, 'templates', 'pdr.md'), pdrTemplate);
       writeFile(path.join(primerDir, 'templates', 'bet.md'), betTemplate);
-      writeFile(path.join(primerDir, 'templates', 'criteria.yaml'), criteriaTemplate);
-      writeFile(path.join(primerDir, 'templates', 'kpi-review.md'), kpiReviewTemplate);
       writeFile(path.join(primerDir, 'templates', 'discovery.md'), discoveryTemplate);
-      writeFile(path.join(primerDir, 'templates', 'note.md'), noteMinimalFrontmatter('<Note title>') + noteTemplate);
 
       writeFileIfAbsent(path.join(primerDir, 'decisions', '.gitkeep'), '');
       writeFileIfAbsent(path.join(primerDir, 'bets', '_closed', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'reviews', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'notes', '.gitkeep'), '');
 
       console.log('\n' + chalk.green('✓') + ' oprim/ workspace created');
       const configStatus = configWritten ? 'written' : 'preserved (already exists)';

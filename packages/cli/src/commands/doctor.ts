@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { readAgentsFromConfig } from '../lib/detect';
-import { scanCriteriaForSourceType } from '../lib/measure';
+import { scanOutcomesForSourceType } from '../lib/measure';
 import { type Check, checkBetIntegrity, checkSkillVersionDrift } from '../lib/integrity';
 import { checkLegacySpecFormat } from '../lib/validate-checks';
 import { loadBets } from '../lib/bets';
@@ -160,7 +160,7 @@ export function doctorCommand(): Command {
         });
       }
 
-      for (const dir of ['oprim', 'oprim/decisions', 'oprim/bets', 'oprim/reviews', 'oprim/templates']) {
+      for (const dir of ['oprim', 'oprim/decisions', 'oprim/bets', 'oprim/templates']) {
         const exists = fs.existsSync(path.join(projectRoot, dir));
         checks.push({
           name: `scaffold: ${dir}/`,
@@ -198,9 +198,9 @@ export function doctorCommand(): Command {
         required: false,
       });
 
-      // 7.1–7.3: criteria-aware credential checks
-      const hasAmplitudeMetrics = scanCriteriaForSourceType(projectRoot, 'amplitude');
-      const hasBigQueryMetrics = scanCriteriaForSourceType(projectRoot, 'bigquery');
+      // 7.1–7.3: outcomes-aware credential checks (BET-086)
+      const hasAmplitudeMetrics = scanOutcomesForSourceType(projectRoot, 'amplitude');
+      const hasBigQueryMetrics = scanOutcomesForSourceType(projectRoot, 'bigquery');
       const amplitudeKeySet = !!process.env['AMPLITUDE_API_KEY'];
       const googleCredsSet = !!process.env['GOOGLE_APPLICATION_CREDENTIALS'];
 
@@ -212,7 +212,7 @@ export function doctorCommand(): Command {
             ? 'Required for amplitude metrics — set AMPLITUDE_API_KEY to enable oprim measure'
             : hasAmplitudeMetrics
               ? undefined
-              : 'No amplitude metrics in criteria.yaml — not required',
+              : 'No amplitude metrics in any outcomes: block — not required',
         required: false,
       });
 
@@ -224,7 +224,7 @@ export function doctorCommand(): Command {
             ? 'Required for bigquery metrics — set GOOGLE_APPLICATION_CREDENTIALS to enable oprim measure'
             : hasBigQueryMetrics
               ? undefined
-              : 'No bigquery metrics in criteria.yaml — not required',
+              : 'No bigquery metrics in any outcomes: block — not required',
         required: false,
       });
 

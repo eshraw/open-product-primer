@@ -309,7 +309,7 @@ describe('mode-gated workflow install', () => {
   it('an invalid modes value fails loudly naming the override file and value', () => {
     overrideModes('bet', '[team]');
     expect(() => loadWorkflowSchema('bet', tmpDir)).toThrowError(/bet\.schema\.yaml.*unknown mode "team"/);
-    overrideModes('note', '[]');
-    expect(() => loadWorkflowSchema('note', tmpDir)).toThrowError(/note\.schema\.yaml.*non-empty/);
+    overrideModes('review', '[]');
+    expect(() => loadWorkflowSchema('review', tmpDir)).toThrowError(/review\.schema\.yaml.*non-empty/);
   });
 });

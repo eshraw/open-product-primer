@@ -63,7 +63,7 @@ export interface PortfolioView {
   dependencies: Dependency[];
   delegations: DelegationRow[];
   coverage: { objectivesWithoutFlight: string[]; betsWithoutObjective: string[] };
-  hygiene: { overdueReviews: Array<{ ref: string; date: string }>; missingCriteria: string[] };
+  hygiene: { overdueReviews: Array<{ ref: string; date: string }>; missingOutcomes: string[] };
 }
 
 // ─── Loading one workspace ──────────────────────────────────────────────────
@@ -83,7 +83,7 @@ interface PendingBet {
   reviewDate: string | null;
   decision?: string;
   promoted: boolean;
-  hasCriteria: boolean;
+  hasOutcomes: boolean;
 }
 
 export interface LoadedWorkspace {
@@ -119,7 +119,7 @@ function pendingBetOf(bet: Bet): PendingBet {
     ...(bet.status ? { decision: bet.status } : {}),
     reviewDate: extractReviewDate(bet.body),
     promoted: bet.body !== '' && isPromoted(bet.body),
-    hasCriteria: fs.existsSync(path.join(bet.dir, 'criteria.yaml')),
+    hasOutcomes: bet.outcomes.length > 0,
   };
 }
 
@@ -333,14 +333,14 @@ function buildCoverage(loaded: LoadedPortfolio, all: LoadedWorkspace[], lookup: 
 
 function buildHygiene(all: LoadedWorkspace[], today: string): PortfolioView['hygiene'] {
   const overdueReviews: Array<{ ref: string; date: string }> = [];
-  const missingCriteria: string[] = [];
+  const missingOutcomes: string[] = [];
   for (const ws of all) {
     for (const [id, bet] of ws.pending) {
       if (bet.reviewDate && bet.reviewDate < today) overdueReviews.push({ ref: qualify(ws, id), date: bet.reviewDate });
-      if (bet.promoted && !bet.hasCriteria) missingCriteria.push(qualify(ws, id));
+      if (bet.promoted && !bet.hasOutcomes) missingOutcomes.push(qualify(ws, id));
     }
   }
-  return { overdueReviews, missingCriteria };
+  return { overdueReviews, missingOutcomes };
 }
 
 /**

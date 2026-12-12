@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import chalk from 'chalk';
 import { readCurrentTruth, writeCurrentTruth, type RequirementBlock } from '../lib/spec-delta';
 import { planV4Migration, applyV4Migration, detectLayout } from '../lib/migrate-v4';
+import { planFoldMigration, applyFoldMigration, needsFoldMigration } from '../lib/migrate-fold';
 
 export interface SpecMigrationReport {
   migrated: { capability: string; requirements: number; duplicates: string[] }[];
@@ -97,10 +98,11 @@ function runSpecMigration(projectRoot: string): void {
 }
 
 // BET-085 — v3 (sequence.yaml + bets/pending + bets/archived) → v4 (bet.md frontmatter).
-function runLayoutMigration(projectRoot: string): void {
+// Returns false when the migration stopped on problems (nothing written).
+function runLayoutMigration(projectRoot: string): boolean {
   if (detectLayout(projectRoot) === 'v4') {
     console.log(chalk.green('✓') + ' oprim/ is already on the v4 layout (bet state in bet.md frontmatter) — nothing to migrate.');
-    return;
+    return true;
   }
 
   const plan = planV4Migration(projectRoot);
@@ -108,7 +110,7 @@ function runLayoutMigration(projectRoot: string): void {
     console.error(chalk.red('✗') + ' Migration to the v4 layout stopped — no files were changed:');
     for (const p of plan.problems) console.error('  ' + chalk.red('•') + ' ' + p);
     process.exitCode = 1;
-    return;
+    return false;
   }
 
   applyV4Migration(projectRoot, plan);
@@ -123,12 +125,42 @@ function runLayoutMigration(projectRoot: string): void {
   for (const d of plan.deletions) console.log(chalk.gray('  removed ') + d);
   for (const w of plan.writes) console.log(chalk.gray('  wrote ') + w.path);
   console.log(`\n${plan.moves.length} bets migrated to the v4 layout.`);
-  console.log('Run ' + chalk.cyan('oprim update') + ' to refresh your agent skills, then ' + chalk.cyan('oprim validate') + '.');
+  return true;
+}
+
+// BET-086 — notes → exploring bets, criteria.yaml → outcomes:, reviews → ## Outcome entries.
+function runFoldMigration(projectRoot: string): boolean {
+  if (!needsFoldMigration(projectRoot)) {
+    console.log(chalk.green('✓') + ' no oprim/notes/, criteria.yaml or oprim/reviews/ — nothing to fold into bet.md.');
+    return true;
+  }
+  const plan = planFoldMigration(projectRoot);
+  if (plan.problems.length > 0) {
+    console.error(chalk.red('✗') + ' Folding notes, criteria and reviews into bet.md stopped — no files were changed:');
+    for (const p of plan.problems) console.error('  ' + chalk.red('•') + ' ' + p);
+    process.exitCode = 1;
+    return false;
+  }
+
+  applyFoldMigration(plan);
+
+  const rel = (p: string): string => path.relative(projectRoot, p).split(path.sep).join('/');
+  for (const n of plan.notes) console.log(chalk.green('✓') + ` ${n.noteId} → ${rel(n.toDir)}/bet.md (exploring)`);
+  for (const o of plan.outcomes) console.log(chalk.green('✓') + ` ${o.betId} criteria.yaml → outcomes: (${o.metrics} metric${o.metrics === 1 ? '' : 's'})`);
+  for (const r of plan.reviews) console.log(chalk.green('✓') + ` ${r.from} → ${r.betId} ## Outcome (${r.date} KPI review)`);
+  for (const id of plan.rewrites) console.log(chalk.green('✓') + ` ${id}: NOTE references rewritten`);
+  for (const d of plan.deletions) console.log(chalk.gray('  removed ') + rel(d));
+  console.log(
+    `\n${plan.notes.length} notes, ${plan.outcomes.length} criteria contracts and ${plan.reviews.length} reviews folded into bet.md.`
+  );
+  return true;
 }
 
 export function migrateCommand(): Command {
   return new Command('migrate')
-    .description('Migrate the workspace: primer/ → oprim/, then the v3 layout (sequence.yaml) → bet.md frontmatter')
+    .description(
+      'Migrate the workspace: primer/ → oprim/, the v3 layout (sequence.yaml) → bet.md frontmatter, then notes/criteria/reviews → bet.md'
+    )
     .option('--specs', 'rewrite legacy current-truth specs (delta headings) in oprim/specs/ to the canonical format')
     .action((opts: { specs?: boolean }) => {
       const projectRoot = process.cwd();
@@ -152,6 +184,10 @@ export function migrateCommand(): Command {
         console.log(chalk.green('✓') + ' oprim/ already exists — no primer/ rename needed.');
       }
 
-      runLayoutMigration(projectRoot);
+      if (!runLayoutMigration(projectRoot)) return;
+      const folded = runFoldMigration(projectRoot);
+      if (folded) {
+        console.log('Run ' + chalk.cyan('oprim update') + ' to refresh your agent skills, then ' + chalk.cyan('oprim validate') + '.');
+      }
     });
 }

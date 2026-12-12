@@ -3,6 +3,9 @@ name: oprim-archive
 description: Close a bet — sets status done or killed in its bet.md frontmatter, folds any spec deltas under its specs/ directory into oprim/specs/ current truth, and moves it to oprim/bets/_closed/
 ---
 
+## Step 0: Check relevant product decisions
+Invoke the `oprim:context` skill using the Skill tool. If matching PDRs are surfaced, review them before proceeding. If no PDRs match or `oprim/decisions/` is empty, the skill exits silently — continue to Step 1 immediately.
+
 Close a bet: set `status: done` (or `killed`) in its `bet.md` frontmatter, merge its spec deltas into current truth (if present, and only when it shipped), and move it to `oprim/bets/_closed/`. Closing a bet edits no other bet's file.
 
 **Interactive prompts:** Use the **AskUserQuestion tool** for every question in this skill — do not write questions as plain text.

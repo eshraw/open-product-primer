@@ -264,6 +264,7 @@ function verify(
       ...(typeof fm.rank === 'number' ? { rank: fm.rank } : {}),
       blocked_by: Array.isArray(fm.blocked_by) ? fm.blocked_by : [],
       closed,
+      outcomes: [],
       body: parsed.body,
     });
     if (!parsed.frontmatter) plan.problems.push(`${m.id}: planned frontmatter does not parse (${parsed.error})`);

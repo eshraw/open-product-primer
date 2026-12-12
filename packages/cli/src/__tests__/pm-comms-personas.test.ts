@@ -105,7 +105,7 @@ describe('comms content', () => {
       for (const audience of ['exec', 'eng', 'sales', 'customers']) expect(body).toContain(audience);
     }
     expect(renderSkillBody('stakeholder-update')).toContain('`2027-01` → `2027-01-31`');
-    expect(renderSkillBody('stakeholder-update')).toContain('oprim/reviews/');
+    expect(renderSkillBody('stakeholder-update')).toContain('### YYYY-MM-DD KPI review');
   });
 
   it('ask-first block is stripped in product rendering and kept in a portfolio install', async () => {
@@ -137,7 +137,8 @@ describe('publish content', () => {
     expect(body).toMatch(/Never call a Notion API or tool unless the user explicitly asks to upload/);
     expect(body).toMatch(/Never read changes back from Notion/);
     expect(body).toContain('oprim context --source <source>');
-    expect(body).toContain('criteria.yaml');
+    expect(body).toContain('`outcomes:` block');
+    expect(body).not.toContain('criteria.yaml');
   });
 });
 
@@ -201,32 +202,11 @@ describe('reviewer personas', () => {
     expect(() => loadWorkflowSchema('persona-c-level', tmpDir)).toThrow(/persona-c-level\.schema\.yaml.*claude\.agent/);
   });
 
-  it('a data-eng review appended as YAML comments leaves criteria.yaml data identical', () => {
-    const criteria = `bet: BET-042
-metrics:
-  - id: checkout_conversion
-    name: Checkout conversion
-    baseline: 0.31
-    target: 0.35
-    timeframe: 30d
-    source:
-      type: amplitude
-      definition:
-        event: checkout_completed
-        aggregation: unique_users
-        denominator_event: checkout_started
-`;
-    const reviewed =
-      criteria +
-      `
-# ## data-eng perspective (2026-11-22)
-# Verdict: Measurable with fixes — denominator double-counts retries.
-# - checkout_started fires on every retry; dedupe by session_id.
-`;
-    expect(yaml.load(reviewed)).toEqual(yaml.load(criteria));
-    // The persona's instructions require exactly that comment form.
+  it('data-eng reviews the outcomes: block and appends to bet.md, never inside the frontmatter (BET-086)', () => {
     const body = claudeAgents('portfolio')['data-eng'];
-    expect(body).toContain('# ## data-eng perspective (YYYY-MM-DD)');
-    expect(body).toMatch(/must parse to exactly the same data before and after/);
+    expect(body).toContain('`outcomes:` block');
+    expect(body).toContain('## data-eng perspective (YYYY-MM-DD)');
+    expect(body).toContain('Never write inside the frontmatter');
+    expect(body).not.toContain('criteria.yaml');
   });
 });

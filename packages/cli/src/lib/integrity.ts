@@ -7,6 +7,7 @@ import { renderContextFor } from './workflow-rules';
 import type { WorkspaceMode } from './workspace-mode';
 import { isQualifiedRef } from './portfolio/refs';
 import { loadBets, computeBoard, detectLayout, findBlockedByCycles } from './bets';
+import { findLegacyCriteria } from './migrate-fold';
 
 export interface Check {
   name: string;
@@ -34,6 +35,8 @@ export function checkBetIntegrity(projectRoot: string, checks: Check[]): void {
     });
     return;
   }
+
+  checkLegacyFoldArtifacts(projectRoot, checks);
 
   const { bets, problems, wipLimits } = loadBets(projectRoot);
   for (const p of problems) {
@@ -92,6 +95,26 @@ export function checkBetIntegrity(projectRoot: string, checks: Check[]): void {
       required: false,
     });
   }
+}
+
+/**
+ * BET-086 — notes, criteria contracts and KPI reviews now live in bet.md. A leftover
+ * `oprim/notes/`, bet `criteria.yaml` or `oprim/reviews/` is a required failure pointing at
+ * `oprim migrate` (criteria.yaml is never read as a fallback).
+ */
+export function checkLegacyFoldArtifacts(projectRoot: string, checks: Check[]): void {
+  const rel = (p: string): string => path.relative(projectRoot, p).split(path.sep).join('/');
+  const leftovers = [
+    ...['notes', 'reviews'].map((d) => path.join(projectRoot, 'oprim', d)).filter((p) => fs.existsSync(p)).map((p) => `${rel(p)}/`),
+    ...findLegacyCriteria(projectRoot).map(rel),
+  ];
+  if (leftovers.length === 0) return;
+  checks.push({
+    name: `bets: notes, criteria.yaml and reviews now live in bet.md — found ${leftovers.join(', ')}`,
+    pass: false,
+    note: "Run 'oprim migrate' to fold them into bet.md",
+    required: true,
+  });
 }
 
 export function checkSkillVersionDrift(projectRoot: string, checks: Check[]): void {

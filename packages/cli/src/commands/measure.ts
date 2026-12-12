@@ -1,11 +1,10 @@
 import { Command } from 'commander';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as yaml from 'js-yaml';
 import chalk from 'chalk';
 import {
-  CriteriaFile,
   CriteriaMetric,
+  loadBetOutcomes,
   MetricResult,
   generateAmplitudeDefinition,
   generateBigQuerySQL,
@@ -20,35 +19,22 @@ export function measureCommand(): Command {
     .description('Generate and run KPI measurements for a bet')
     .argument('<bet-id>', 'BET ID (e.g. BET-042)')
     .option('--dry-run', 'generate definition files without calling APIs')
-    .action(async (betId: string, opts: { dryRun?: boolean }) => {
+    .action(async (betIdInput: string, opts: { dryRun?: boolean }) => {
       const projectRoot = process.cwd();
-      const betDir = path.join(projectRoot, 'primer', 'bets', betId);
 
-      // 1.3 — bet directory validation
-      if (!fs.existsSync(betDir)) {
-        console.error(chalk.red(`Bet not found: primer/bets/${betId}/`));
-        console.error(`Use ${chalk.cyan('/oprim:bet')} to create the bet first.`);
+      // BET-086 — metrics come from the bet's outcomes: frontmatter block (open or closed bet).
+      const loaded = loadBetOutcomes(projectRoot, betIdInput);
+      if (!loaded.ok) {
+        console.error(chalk.red(loaded.message));
+        if (loaded.reason === 'not-found') console.error(`Use ${chalk.cyan('/oprim:bet')} to create the bet first.`);
+        if (loaded.reason === 'no-outcomes') {
+          console.error(`Run ${chalk.cyan('/oprim:criteria ' + betIdInput)} to add an outcomes: block.`);
+        }
         process.exit(1);
       }
-
-      // 1.4 — criteria.yaml validation
-      const criteriaPath = path.join(betDir, 'criteria.yaml');
-      if (!fs.existsSync(criteriaPath)) {
-        console.error(chalk.red(`No criteria.yaml found for ${betId}.`));
-        console.error(`Run ${chalk.cyan('/oprim:criteria ' + betId)} to create one.`);
-        process.exit(1);
-      }
-
-      let criteria: CriteriaFile;
-      try {
-        const raw = fs.readFileSync(criteriaPath, 'utf-8');
-        const parsed = yaml.load(raw) as CriteriaFile;
-        if (!parsed?.metrics) throw new Error('Missing metrics field');
-        criteria = parsed;
-      } catch (err) {
-        console.error(chalk.red(`Invalid criteria.yaml: ${(err as Error).message}`));
-        process.exit(1);
-      }
+      const { betId, betDir } = loaded;
+      const criteria = { metrics: loaded.metrics };
+      const relMeasurements = path.relative(projectRoot, path.join(betDir, 'measurements'));
 
       // 2.5 — create measurements/ directory
       const measurementsDir = path.join(betDir, 'measurements');
@@ -76,7 +62,7 @@ export function measureCommand(): Command {
       // 2.6 — dry-run exits after generation
       if (opts.dryRun) {
         console.log('\n' + chalk.dim('--dry-run: skipping API execution'));
-        console.log(`\nDefinition files written to primer/bets/${betId}/measurements/`);
+        console.log(`\nDefinition files written to ${relMeasurements}/`);
         return;
       }
 

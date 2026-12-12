@@ -53,7 +53,7 @@ export function renderPortfolioTerminal(view: PortfolioView): string[] {
   ]);
   section('HYGIENE', [
     ...view.hygiene.overdueReviews.map((r) => `${r.ref} review overdue (${r.date})`),
-    ...view.hygiene.missingCriteria.map((r) => `${r} promoted without criteria.yaml`),
+    ...view.hygiene.missingOutcomes.map((r) => `${r} promoted without outcomes`),
   ]);
   return lines;
 }
@@ -113,7 +113,7 @@ export function renderPortfolioMarkdown(view: PortfolioView): string {
     '',
     table(['Ref', 'Issue'], [
       ...view.hygiene.overdueReviews.map((r) => [r.ref, `review overdue (${r.date})`]),
-      ...view.hygiene.missingCriteria.map((r) => [r, 'promoted without criteria.yaml']),
+      ...view.hygiene.missingOutcomes.map((r) => [r, 'promoted without outcomes']),
     ]),
   ].join('\n');
 

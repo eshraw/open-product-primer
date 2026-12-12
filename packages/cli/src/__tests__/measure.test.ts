@@ -8,7 +8,7 @@ import {
   generateAmplitudeDefinition,
   generateBigQuerySQL,
   classifyStatus,
-  scanCriteriaForSourceType,
+  scanOutcomesForSourceType,
   CriteriaMetric,
 } from '../lib/measure';
 import { measureCommand } from '../commands/measure';
@@ -229,7 +229,23 @@ describe('classifyStatus', () => {
   });
 });
 
-// ─── 8.4b scanCriteriaForSourceType ──────────────────────────────────────────
+// ─── BET-086: metrics live in the bet's outcomes: frontmatter block ──────────
+
+/** Turns a `metrics:` YAML list into a bet.md whose frontmatter carries it as `outcomes:`. */
+function writeOutcomesBet(dir: string, metricsYaml: string | null, status: 'decided' | 'done' = 'decided'): void {
+  const metrics = metricsYaml ? (yaml.load(metricsYaml) as { metrics: unknown[] }).metrics : null;
+  const fm = [
+    `status: ${status}`,
+    ...(status === 'decided' ? ['lane: now', 'rank: 10'] : []),
+    'blocked_by: []',
+    ...(metrics ? [yaml.dump({ outcomes: metrics }).trimEnd()] : []),
+  ].join('\n');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'bet.md'),
+    `---\n${fm}\n---\n# Decision: ${path.basename(dir).slice(0, 7)} T\n\n## Kill criteria / rollback trigger\n- revert\n`
+  );
+}
 
 const amplitudeCriteria = `
 metrics:
@@ -248,33 +264,31 @@ metrics:
     segment: null
 `.trim();
 
-describe('scanCriteriaForSourceType', () => {
-  it('returns true when an active bet has a matching source type', () => {
-    const betDir = path.join(tmpDir, 'oprim', 'bets', 'pending', 'BET-007');
-    fs.mkdirSync(betDir, { recursive: true });
-    fs.writeFileSync(path.join(betDir, 'criteria.yaml'), amplitudeCriteria);
-
-    expect(scanCriteriaForSourceType(tmpDir, 'amplitude')).toBe(true);
+describe('scanOutcomesForSourceType', () => {
+  it('returns true when an open bet has a matching source type', () => {
+    writeOutcomesBet(path.join(tmpDir, 'oprim', 'bets', 'BET-007'), amplitudeCriteria);
+    expect(scanOutcomesForSourceType(tmpDir, 'amplitude')).toBe(true);
   });
 
-  it('returns false when no active bet has a matching source type', () => {
-    const betDir = path.join(tmpDir, 'oprim', 'bets', 'pending', 'BET-007');
-    fs.mkdirSync(betDir, { recursive: true });
-    fs.writeFileSync(path.join(betDir, 'criteria.yaml'), amplitudeCriteria);
-
-    expect(scanCriteriaForSourceType(tmpDir, 'bigquery')).toBe(false);
+  it('returns false when no open bet has a matching source type', () => {
+    writeOutcomesBet(path.join(tmpDir, 'oprim', 'bets', 'BET-007'), amplitudeCriteria);
+    expect(scanOutcomesForSourceType(tmpDir, 'bigquery')).toBe(false);
   });
 
-  it('returns false when the only matching criteria.yaml is in an archived bet', () => {
-    const archivedBetDir = path.join(tmpDir, 'oprim', 'bets', 'archived', 'BET-002');
-    fs.mkdirSync(archivedBetDir, { recursive: true });
-    fs.writeFileSync(path.join(archivedBetDir, 'criteria.yaml'), amplitudeCriteria);
-
-    expect(scanCriteriaForSourceType(tmpDir, 'amplitude')).toBe(false);
+  it('returns false when the only matching outcomes block is on a closed bet', () => {
+    writeOutcomesBet(path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-002'), amplitudeCriteria, 'done');
+    expect(scanOutcomesForSourceType(tmpDir, 'amplitude')).toBe(false);
   });
 
-  it('returns false when oprim/bets/pending/ does not exist', () => {
-    expect(scanCriteriaForSourceType(tmpDir, 'amplitude')).toBe(false);
+  it('ignores a criteria.yaml sidecar', () => {
+    const dir = path.join(tmpDir, 'oprim', 'bets', 'BET-007');
+    writeOutcomesBet(dir, null);
+    fs.writeFileSync(path.join(dir, 'criteria.yaml'), amplitudeCriteria);
+    expect(scanOutcomesForSourceType(tmpDir, 'amplitude')).toBe(false);
+  });
+
+  it('returns false when oprim/bets/ does not exist', () => {
+    expect(scanOutcomesForSourceType(tmpDir, 'amplitude')).toBe(false);
   });
 });
 
@@ -311,17 +325,22 @@ metrics:
         denominator_query: null
 `.trim();
 
+function expectExit(): ReturnType<typeof vi.spyOn> {
+  return vi.spyOn(process, 'exit').mockImplementation((() => {
+    throw new Error('process.exit called');
+  }) as never);
+}
+
 describe('oprim measure --dry-run', () => {
   beforeEach(() => {
-    const betDir = path.join(tmpDir, 'primer', 'bets', 'BET-001');
-    fs.mkdirSync(betDir, { recursive: true });
-    fs.writeFileSync(path.join(betDir, 'criteria.yaml'), fixtureCriteria);
+    writeOutcomesBet(path.join(tmpDir, 'oprim', 'bets', 'BET-001-activation'), fixtureCriteria);
   });
 
-  it('generates definition files without writing a run result', async () => {
+  it('generates definition files from the outcomes: block without writing a run result', async () => {
+    const before = fs.readFileSync(path.join(tmpDir, 'oprim', 'bets', 'BET-001-activation', 'bet.md'), 'utf-8');
     await measureCommand().parseAsync(['BET-001', '--dry-run'], { from: 'user' });
 
-    const measureDir = path.join(tmpDir, 'primer', 'bets', 'BET-001', 'measurements');
+    const measureDir = path.join(tmpDir, 'oprim', 'bets', 'BET-001-activation', 'measurements');
     expect(fs.existsSync(measureDir)).toBe(true);
 
     // Amplitude definition written
@@ -337,33 +356,39 @@ describe('oprim measure --dry-run', () => {
     const sql = fs.readFileSync(sqlPath, 'utf-8');
     expect(sql).toContain('SELECT SUM(revenue)');
 
-    // No run result written
+    // No run result written, bet.md untouched
     const runFiles = fs.readdirSync(measureDir).filter((f) => f.startsWith('run-'));
     expect(runFiles).toHaveLength(0);
+    expect(fs.readFileSync(path.join(tmpDir, 'oprim', 'bets', 'BET-001-activation', 'bet.md'), 'utf-8')).toBe(before);
+  });
+
+  it('resolves a closed bet', async () => {
+    writeOutcomesBet(path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-003-old'), fixtureCriteria, 'done');
+    await measureCommand().parseAsync(['3', '--dry-run'], { from: 'user' });
+    expect(
+      fs.existsSync(path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-003-old', 'measurements', 'amplitude-activation_rate.json'))
+    ).toBe(true);
   });
 
   it('exits non-zero when bet directory does not exist', async () => {
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
-      throw new Error('process.exit called');
-    }) as never);
-
+    const exitSpy = expectExit();
     await expect(measureCommand().parseAsync(['BET-999', '--dry-run'], { from: 'user' })).rejects.toThrow(
       'process.exit called'
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
-  it('exits non-zero when criteria.yaml is missing', async () => {
-    const betDir = path.join(tmpDir, 'primer', 'bets', 'BET-002');
-    fs.mkdirSync(betDir, { recursive: true });
+  it('exits non-zero, writing nothing, when the bet has no outcomes: block', async () => {
+    const dir = path.join(tmpDir, 'oprim', 'bets', 'BET-002');
+    writeOutcomesBet(dir, null);
+    // A leftover criteria.yaml is not a fallback.
+    fs.writeFileSync(path.join(dir, 'criteria.yaml'), fixtureCriteria);
 
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
-      throw new Error('process.exit called');
-    }) as never);
-
+    const exitSpy = expectExit();
     await expect(measureCommand().parseAsync(['BET-002', '--dry-run'], { from: 'user' })).rejects.toThrow(
       'process.exit called'
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(fs.existsSync(path.join(dir, 'measurements'))).toBe(false);
   });
 });

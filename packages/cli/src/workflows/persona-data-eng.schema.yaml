@@ -3,7 +3,7 @@ order: 32
 modes: [portfolio]
 skillName: null
 title: null
-description: Reviewer persona — a data engineer critiquing a bet's criteria.yaml (or its decision) for measurability and data availability
+description: Reviewer persona — a data engineer critiquing a bet's outcomes block (or its decision) for measurability and data availability
 claude:
   skill: false
   command: null

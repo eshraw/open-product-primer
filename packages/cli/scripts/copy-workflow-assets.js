@@ -8,6 +8,9 @@ const path = require('path');
 const srcDir = path.join(__dirname, '..', 'src', 'workflows');
 const distDir = path.join(__dirname, '..', 'dist', 'workflows');
 
+// Start clean so a workflow deleted from src/ (e.g. note.* in BET-086) does not linger in dist/ —
+// workflow-schema.ts enumerates this directory to decide what to install.
+fs.rmSync(distDir, { recursive: true, force: true });
 fs.mkdirSync(distDir, { recursive: true });
 
 for (const filename of fs.readdirSync(srcDir)) {

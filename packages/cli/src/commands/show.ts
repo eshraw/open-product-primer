@@ -3,10 +3,10 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { resolveBetDir, betFileIn, parseBetFile } from '../lib/bets';
-import { parseBetDecision, parsePdrFile, parseNoteFrontmatter, resolvePdrPath, resolveNotePath } from '../lib/artifacts';
+import { parseBetDecision, parsePdrFile, resolvePdrPath } from '../lib/artifacts';
 
 interface ShowResult {
-  type: 'bet' | 'decision' | 'note';
+  type: 'bet' | 'decision';
   id: string;
   path: string;
   fields: Record<string, unknown>;
@@ -59,42 +59,30 @@ function resolveDecision(projectRoot: string, idInput: string): ShowResult | nul
   };
 }
 
-function resolveNote(projectRoot: string, idInput: string): ShowResult | null {
-  const filePath = resolveNotePath(projectRoot, idInput);
-  if (!filePath) return null;
-
-  const content = fs.readFileSync(filePath, 'utf-8');
-  const { title, tags } = parseNoteFrontmatter(content);
-  const id = path.basename(filePath).match(/^(NOTE-\d+)/)?.[1] ?? idInput;
-
-  return {
-    type: 'note',
-    id,
-    path: path.relative(projectRoot, filePath),
-    fields: { title, tags },
-    content,
-  };
-}
-
 function resolveArtifact(projectRoot: string, idInput: string): ShowResult | null {
   const normalized = idInput.trim().toUpperCase();
   if (normalized.startsWith('BET')) return resolveBet(projectRoot, idInput);
   if (normalized.startsWith('PDR')) return resolveDecision(projectRoot, idInput);
-  if (normalized.startsWith('NOTE')) return resolveNote(projectRoot, idInput);
   return null;
 }
 
 export function showCommand(): Command {
   return new Command('show')
-    .description('Show a single oprim artifact (bet, decision, or note) resolved by ID')
-    .argument('<id>', 'artifact ID, e.g. BET-030, PDR-005, or NOTE-012')
+    .description('Show a single oprim artifact (bet or decision) resolved by ID')
+    .argument('<id>', 'artifact ID, e.g. BET-030 or PDR-005')
     .option('--json', 'print machine-readable JSON instead of the human-readable view')
     .action((idInput: string, opts) => {
       const projectRoot = process.cwd();
+      // BET-086 — notes were folded into bets.
+      if (/^NOTE/i.test(idInput.trim())) {
+        console.error(`${idInput}: notes are now exploring bets — run 'oprim migrate' to convert oprim/notes/.`);
+        process.exitCode = 1;
+        return;
+      }
       const result = resolveArtifact(projectRoot, idInput);
 
       if (!result) {
-        console.error(`${idInput} was not found — checked bets, decisions, and notes.`);
+        console.error(`${idInput} was not found — checked bets and decisions.`);
         process.exitCode = 1;
         return;
       }

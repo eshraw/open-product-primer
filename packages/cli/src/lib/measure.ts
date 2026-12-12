@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
+import { resolveBetDir, betFileIn, parseBetFile, validateOutcomes, loadBets } from './bets';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -32,8 +33,36 @@ export interface CriteriaMetric {
   segment?: string | null;
 }
 
-export interface CriteriaFile {
-  metrics: CriteriaMetric[];
+// ─── Loading a bet's outcomes: block (BET-086) ───────────────────────────────
+
+export type LoadedOutcomes =
+  | { ok: true; betId: string; betDir: string; metrics: CriteriaMetric[] }
+  | { ok: false; reason: 'not-found' | 'no-outcomes' | 'invalid'; message: string };
+
+/**
+ * The metrics in a bet's `outcomes:` frontmatter block. The bet is resolved open or closed via
+ * `resolveBetDir()`. `criteria.yaml` is never read — a leftover one is a doctor/validate failure
+ * pointing at `oprim migrate`.
+ */
+export function loadBetOutcomes(projectRoot: string, betIdInput: string): LoadedOutcomes {
+  const resolved = resolveBetDir(projectRoot, betIdInput);
+  const file = resolved ? betFileIn(resolved.dir) : null;
+  if (!resolved || !file) return { ok: false, reason: 'not-found', message: `Bet not found: ${betIdInput}` };
+
+  const { frontmatter, error } = parseBetFile(fs.readFileSync(file, 'utf-8'));
+  if (!frontmatter) return { ok: false, reason: 'invalid', message: `${resolved.id}: ${error}` };
+  const raw = frontmatter.outcomes;
+  if (raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)) {
+    const legacy = fs.existsSync(path.join(resolved.dir, 'criteria.yaml'))
+      ? " (it still has a criteria.yaml — run 'oprim migrate' to move it into bet.md)"
+      : '';
+    return { ok: false, reason: 'no-outcomes', message: `${resolved.id} has no outcomes to measure${legacy}` };
+  }
+  const problems = validateOutcomes(raw);
+  if (problems.length > 0) {
+    return { ok: false, reason: 'invalid', message: `${resolved.id}: invalid outcomes — ${problems.join('; ')}` };
+  }
+  return { ok: true, betId: resolved.id, betDir: resolved.dir, metrics: raw as CriteriaMetric[] };
 }
 
 export interface DateWindow {
@@ -187,7 +216,7 @@ export async function runAmplitudeMetric(
   };
 
   if (!def.window) {
-    return { actual: null, notes: 'No date window — set launch_date in criteria.yaml' };
+    return { actual: null, notes: "No date window — set launch_date in the bet's outcomes: block" };
   }
 
   const startDate = def.window.start.replace(/-/g, '');
@@ -277,22 +306,9 @@ export async function runBigQueryMetric(sqlPath: string): Promise<{ actual: numb
   return { actual: null, notes: 'Could not extract scalar from BigQuery result' };
 }
 
-// ─── Criteria scanner (used by doctor) ───────────────────────────────────────
+// ─── Outcomes scanner (used by doctor) ───────────────────────────────────────
 
-export function scanCriteriaForSourceType(projectRoot: string, sourceType: string): boolean {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(betsDir)) return false;
-  for (const entry of fs.readdirSync(betsDir)) {
-    const criteriaPath = path.join(betsDir, entry, 'criteria.yaml');
-    if (!fs.existsSync(criteriaPath)) continue;
-    try {
-      const parsed = yaml.load(fs.readFileSync(criteriaPath, 'utf-8')) as {
-        metrics?: Array<{ source?: { type?: string } }>;
-      };
-      if (parsed?.metrics?.some((m) => m.source?.type === sourceType)) return true;
-    } catch {
-      // skip malformed criteria files
-    }
-  }
-  return false;
+/** True when any open bet's `outcomes:` block has a metric with this `source.type`. */
+export function scanOutcomesForSourceType(projectRoot: string, sourceType: string): boolean {
+  return loadBets(projectRoot).bets.some((b) => !b.closed && b.outcomes.some((m) => m.source?.type === sourceType));
 }

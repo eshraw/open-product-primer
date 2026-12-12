@@ -2,7 +2,7 @@ id: reconcile
 order: 9
 skillName: oprim-reconcile
 title: "OPRIM: Reconcile"
-description: Detect and fix drift across linked oprim artifacts (PDR, bet, criteria, review)
+description: Detect and fix drift across linked oprim artifacts (PDR, bet, spec)
 claude:
   skill: true
   command: reconcile.md

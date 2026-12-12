@@ -67,9 +67,9 @@ describe('renderInlineSection / renderAgentInstructions', () => {
   it('assembles the full Codex/Gemini/Poolside inline instruction block', () => {
     const content = renderAgentInstructions();
     expect(content).toContain('## oprim workflows');
+    expect(content).not.toContain('### Note authoring (oprim-note)');
     for (const heading of [
       '### Bet authoring (oprim-bet)',
-      '### Note authoring (oprim-note)',
       '### Criteria authoring (oprim-criteria)',
       '### PDR authoring (oprim-pdr)',
       '### KPI review (oprim-review)',

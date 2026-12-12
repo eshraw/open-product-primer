@@ -162,26 +162,27 @@ describe('oprim init — templates', () => {
     expect(bet.startsWith('---\nstatus: decided\nlane: backlog\nrank: 10\nblocked_by: []\n---\n')).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'templates', 'bet-decision.md'))).toBe(false);
 
-    for (const file of ['pdr.md', 'kpi-review.md']) {
-      const content = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', file), 'utf-8');
-      expect(content.startsWith('---')).toBe(false);
-    }
+    const pdr = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'pdr.md'), 'utf-8');
+    expect(pdr.startsWith('---')).toBe(false);
 
-    // Notes keep their minimal frontmatter (until BET-086) — no description field
-    const noteContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'note.md'), 'utf-8');
-    expect(noteContent.startsWith('---\ntype: note')).toBe(true);
-    expect(noteContent).not.toContain('description:');
+    // BET-086 — notes, criteria contracts and reviews live in bet.md: no templates for them.
+    for (const file of ['note.md', 'criteria.yaml', 'kpi-review.md']) {
+      expect(fs.existsSync(path.join(tmpDir, 'oprim', 'templates', file))).toBe(false);
+    }
 
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'index.md'))).toBe(false);
   });
 });
 
-describe('oprim init — notes directory', () => {
-  it('creates oprim/notes/ with a .gitkeep', async () => {
+describe('oprim init — no notes/ or reviews/ (BET-086)', () => {
+  it('does not scaffold oprim/notes/, oprim/reviews/ or oprim/inbox.md', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
-    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'notes', '.gitkeep'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'notes'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'reviews'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'inbox.md'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'bets', '_closed'))).toBe(true);
   });
 });
 

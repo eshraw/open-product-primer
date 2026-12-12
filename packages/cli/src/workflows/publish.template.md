@@ -26,7 +26,7 @@ If it does not resolve, stop and say which paths were checked.
 ### 2. Gather the content
 For a **bet**:
 - `bet.md` — title, status, owner, review date, door type, risk profile, why now, alternatives, expected outcomes, kill criteria, links.
-- `criteria.yaml` if present — each metric's name, baseline, target, timeframe and source.
+- the `outcomes:` block in `bet.md` frontmatter, if present — each metric's name, baseline, target, timeframe and source; and any dated KPI review entries under `## Outcome`.
 - Specs if present — the bet's own deltas under `specs/<capability>/spec.md`, else the current-truth `oprim/specs/<capability>/spec.md` for capabilities it touches; plus `design.md` if present. If the bet links an OpenSpec change, include its proposal summary when readable.
 - Linked PDRs and objectives — title and one-line summary each.
 
@@ -43,7 +43,7 @@ Use only Notion-compatible markdown — headings, paragraphs, bullet and numbere
 # <title>
 ```
 
-where `<ref>` is exactly the reference the user gave, qualified if it was qualified (e.g. `Source of truth: checkout:BET-031 in git`). For a bet, then: **Summary** (status and lane from the frontmatter, owner, review date), **Problem and why now**, **Goals and success metrics** (from `criteria.yaml` as a table), **Requirements** (from the specs: requirement names and their SHALL statements; scenarios as nested bullets), **Design notes**, **Risks** (risk profile and door type), **Alternatives considered**, **Kill criteria**, **Links**. For a PDR: **Summary**, **Context**, **Decision**, **Consequences**, **Alternatives**, **Related bets**.
+where `<ref>` is exactly the reference the user gave, qualified if it was qualified (e.g. `Source of truth: checkout:BET-031 in git`). For a bet, then: **Summary** (status and lane from the frontmatter, owner, review date), **Problem and why now**, **Goals and success metrics** (from the `outcomes:` block as a table), **Requirements** (from the specs: requirement names and their SHALL statements; scenarios as nested bullets), **Design notes**, **Risks** (risk profile and door type), **Alternatives considered**, **Kill criteria**, **Links**. For a PDR: **Summary**, **Context**, **Decision**, **Consequences**, **Alternatives**, **Related bets**.
 
 ### 4. Optional upload — only when explicitly asked
 Ask: "Upload to Notion too? (y/N)" only if a Notion MCP tool is available in this session; otherwise skip silently. Only on an explicit yes, create (never update an existing page unless the user names it) a page with the file's content, and report its URL. Never read from Notion afterwards.

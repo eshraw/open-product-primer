@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: [BET-085]
 ---
 # Decision: BET-086 Fold notes, criteria and reviews into the bet file

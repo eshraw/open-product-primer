@@ -34,18 +34,6 @@ remote_context:
 `;
 }
 
-// Minimal frontmatter for notes (until BET-086 folds notes into bet.md).
-export function noteMinimalFrontmatter(titleHint: string): string {
-  return `---
-type: note
-title: "${titleHint}"
-tags: []
-timestamp: YYYY-MM-DDTHH:MM:SSZ
----
-
-`;
-}
-
 export const pdrTemplate = `# PDR-XXX: <Decision title>
 
 ## Status
@@ -76,8 +64,10 @@ Proposed | Accepted | Deprecated | Superseded by PDR-YYY
 - Supersedes: <PDR-ID or none>
 `;
 
-// BET-085 — the frontmatter is the bet's whole state: status (decided | done | killed), lane
-// (now | next | later | backlog), rank (lower first, sparse: 10, 20, 30 …) and blocked_by.
+// BET-085 / BET-086 — the frontmatter is the bet's whole state: status (exploring | decided | done |
+// killed), lane (now | next | later | backlog) and rank (lower first, sparse: 10, 20, 30 …) for a
+// decided bet, blocked_by, and optionally the measurement contract as outcomes:. A decided bet
+// needs a filled-in kill criterion; KPI reviews are appended under ## Outcome.
 export const betTemplate = `---
 status: decided
 lane: backlog
@@ -107,30 +97,8 @@ blocked_by: []
 ## Links
 - PDRs: <PDR-IDs>
 - OpenSpec change: <path once promoted>
-`;
 
-export const noteTemplate = `# Note: <Note title>
-
-<Capture the observation, idea, or connection while it's fresh.>
-
-## Bets
-- <BET-IDs this note relates to, or "None">
-`;
-
-export const criteriaTemplate = `metrics:
-  - id: metric_id
-    name: "Metric name"
-    baseline: 0.00
-    target: 0.00
-    timeframe: "30 days post-launch"
-    launch_date: "YYYY-MM-DD"
-    source:
-      type: amplitude
-      definition:
-        event: event_name
-        aggregation: unique_users
-        denominator_event: null
-    segment: null
+## Outcome
 `;
 
 export const discoveryTemplate = `# Discovery: BET-XXX <Bet title>
@@ -154,22 +122,4 @@ export const discoveryTemplate = `# Discovery: BET-XXX <Bet title>
 - [ ] <Question 1 — what needs to be answered before committing?>
 - [ ] <Question 2>
 - [ ] <Question 3>
-`;
-
-export const kpiReviewTemplate = `# KPI Review: BET-XXX
-
-**Review date:** YYYY-MM-DD
-**Reviewed by:** <name>
-
-| Metric | Baseline | Target | Actual | Status |
-|--------|----------|--------|--------|--------|
-| <metric name> | - | - | - | pending |
-
-## Decision quality
-<Did outcomes validate the decision? What would you do differently?>
-
-## Actions
-- [ ] Update bet-decision outcome section
-- [ ] Update affected PDRs
-- [ ] Re-sequence impacted bets
 `;
