@@ -28,14 +28,27 @@
 
 ## Expected outcomes
 - Files edited to create, prioritize or close a bet: up to 4 today → exactly 1 (plus the `_closed/` move on close), by the v4 release.
-- `oprim-reconcile` and the drift checks become unnecessary and are removed.
+- The board drift checks (`sequence.yaml` parsing, dangling `unlocks`, "not on board", view regeneration) are removed. `oprim-reconcile` loses its board/path checks here; removing it entirely moves to BET-086, because its remaining PDR, criteria and review link checks guard artifact types that 086 folds into `bet.md`.
 
 ## Kill criteria / rollback trigger
 - Ordering or dependency info can't be expressed per bet without losing what `sequence.yaml` gave → stop, keep `sequence.yaml` for order only.
 
 ## Links
 - PDRs: PDR-002, PDR-003
-- OpenSpec change: <to be filled when promoted>
+- OpenSpec change: None (native specs)
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/bet-archiving/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/bet-authoring/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/bet-pending-lifecycle/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/decisions-view-scaffold/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/doctor-sequence-integrity/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/okf-frontmatter/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/project-migration/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/sequence-view-scaffold/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/sequencing-board/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/sequencing-lifecycle-hooks/spec.md
+- Spec (delta): oprim/bets/pending/BET-085-move-bet-lifecycle-and-state-into-bet/specs/sequencing-view/spec.md
+- Design: design.md · Tasks: tasks.md
 
 ## Notes
 - 1-way door: format change. Needs a migration from v3; removing reconcile and the drift checks must be justified here (PDR-004 spirit).
+- Promoted 2026-12-12. Format decisions taken with the owner: `status: decided|done|killed` replaces `- Decision:`; sparse integer `rank`; OKF dropped entirely; migration via `oprim migrate` (verify, then write). See design.md.
