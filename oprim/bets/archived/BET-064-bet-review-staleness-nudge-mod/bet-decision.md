@@ -1,10 +1,13 @@
 # Decision: BET-064 Nudge overdue bet reviews at session start
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-09-16
 - Owner: Eshane Rawat
 - Review date: 2026-10-16
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): folded into BET-090 — `oprim status` shows overdue review dates.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

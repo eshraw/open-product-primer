@@ -2,10 +2,13 @@
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-08-18
 - Owner: Eshane
 - Review date: 2026-10-30
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): a per-agent native plugin contradicts PDR-002 (file format is the contract) and BET-089's single output format.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

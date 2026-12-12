@@ -34,3 +34,8 @@
 ## Links
 - PDRs: PDR-002, PDR-003
 - OpenSpec change: <to be filled when promoted>
+
+## Outcome (2026-12-12)
+- Expected outcome met: the pending list holds only v4 work (BET-085 → BET-096) and 5 deferred bets (BET-057, 067, 069, 070, 073; review 2027-06-01).
+- Killed and archived: BET-014 (→ BET-089), BET-019 (→ BET-086), BET-049, BET-055, BET-060, BET-064 (→ BET-090), BET-068, BET-082 (→ BET-093). Archived already-killed BET-005.
+- Verdict: done.

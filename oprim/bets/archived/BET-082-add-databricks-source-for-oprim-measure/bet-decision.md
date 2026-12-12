@@ -2,10 +2,13 @@
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-11-21
 - Owner: Eshane Rawat
 - Review date: 2027-03-01
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): folded into BET-093 as the Databricks measurement adapter.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

@@ -1,10 +1,13 @@
 # Decision: BET-068 Visualize bet lineage as a dependency graph
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-09-16
 - Owner: Eshane Rawat
 - Review date: 2026-10-16
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): lineage collapses into one `bet.md` (BET-086), so there is no chain to graph.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

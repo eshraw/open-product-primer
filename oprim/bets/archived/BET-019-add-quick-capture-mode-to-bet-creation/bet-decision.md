@@ -2,10 +2,13 @@
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: Build now
+- Decision: Kill
 - Date: 2026-06-27
 - Owner: Eshane
 - Review date: 2026-07-27
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): folded into BET-086 — `status: exploring` bets plus optional `oprim/inbox.md` cover quick capture.
 
 ## Why now
 - Current oprim-bet asks 8 fields in one pass — high cognitive load when capturing a fleeting idea

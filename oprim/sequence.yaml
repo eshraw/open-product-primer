@@ -2,11 +2,6 @@ wip_limits:
   now: 2
 
 now:
-  - id: BET-084
-    title: "Triage pending bets to freeze new surface area"
-    blocked_by: []
-    unlocks: [BET-095]
-    requires_pdrs: []
   - id: BET-085
     title: "Move bet lifecycle and state into bet frontmatter"
     blocked_by: []
@@ -63,63 +58,23 @@ later:
     requires_pdrs: []
   - id: BET-095
     title: "Cut the README to a lean v4 introduction"
-    blocked_by: [BET-084, BET-085, BET-086, BET-087, BET-088, BET-089, BET-090, BET-091, BET-092, BET-093, BET-094]
+    blocked_by: [BET-085, BET-086, BET-087, BET-088, BET-089, BET-090, BET-091, BET-092, BET-093, BET-094]
     unlocks: []
     requires_pdrs: []
-  - id: BET-082
-    title: "Add a Databricks source for oprim measure"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-  - id: BET-014
-    title: "Improve agent focus during bet discovery"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-  - id: BET-019
-    title: "Add quick-capture mode to bet creation to reduce idea abandonment"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-  - id: BET-055
-    title: "Streamline archive co-archival into single turn"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
+
+backlog:
   - id: BET-057
     title: "Surface remote-context staleness via banner mod"
     blocked_by: []
     unlocks: []
     requires_pdrs: []
-  - id: BET-060
-    title: "Pre-fill bet draft from note during promotion"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-  - id: BET-064
-    title: "Nudge overdue bet reviews at session start"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-
-backlog:
   - id: BET-096
     title: "Explore native specs versus OpenSpec only"
     blocked_by: []
     unlocks: []
     requires_pdrs: []
-  - id: BET-049
-    title: "Explore native dsh plugin for oprim workspace tools"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
   - id: BET-067
     title: "Render sequence board as a dependency graph"
-    blocked_by: []
-    unlocks: []
-    requires_pdrs: []
-  - id: BET-068
-    title: "Visualize bet lineage as a dependency graph"
     blocked_by: []
     unlocks: []
     requires_pdrs: []

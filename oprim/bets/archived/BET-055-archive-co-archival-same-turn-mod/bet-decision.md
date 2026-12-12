@@ -1,10 +1,13 @@
 # Decision: BET-055 Streamline archive co-archival into single turn
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-09-16
 - Owner: Eshane Rawat
 - Review date: 2026-10-16
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): `close_bet` (BET-088) and the native close replace the flag-file co-archival hooks.
 
 ## Door type
 - [ ] 2-way door

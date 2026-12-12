@@ -4,7 +4,10 @@
 - Decision: Defer
 - Date: 2026-09-16
 - Owner: Eshane Rawat
-- Review date: 2026-10-16
+- Review date: 2027-06-01
+
+## Reevaluation (2026-12-12)
+- Deferred in v4 triage (BET-084): mod-only surface; does not survive v4 unchanged.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

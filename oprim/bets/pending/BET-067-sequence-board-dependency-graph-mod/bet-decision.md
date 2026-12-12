@@ -4,7 +4,10 @@
 - Decision: Defer
 - Date: 2026-09-16
 - Owner: Eshane Rawat
-- Review date: 2026-10-16
+- Review date: 2027-06-01
+
+## Reevaluation (2026-12-12)
+- Deferred in v4 triage (BET-084): it reads `sequence.yaml`, which BET-085 removes; could return as a rendering of `oprim status`.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)

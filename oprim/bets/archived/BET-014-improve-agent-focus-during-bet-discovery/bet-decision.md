@@ -2,10 +2,13 @@
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: Build now
+- Decision: Kill
 - Date: 2026-06-27
 - Owner: Eshane
 - Review date: 2026-07-27
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): folded into BET-089 — the goal/focus anchor belongs in the `oprim-why` skill's reference file.
 
 ## Why now
 - Agents drift off-goal when exploring bets, leading to unfocused discovery sessions

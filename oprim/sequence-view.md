@@ -6,7 +6,6 @@
 ```mermaid
 graph TD
     subgraph Now
-        BET084["BET-084: Triage pending bets to freeze new sur..."]
         BET085["BET-085: Move bet lifecycle and state into bet..."]
     end
     subgraph Next
@@ -22,13 +21,6 @@ graph TD
         BET093["BET-093: Make measurement sources pluggable"]
         BET094["BET-094: Clean up the repo and examples for ne..."]
         BET095["BET-095: Cut the README to a lean v4 introduction"]
-        BET082["BET-082: Add a Databricks source for oprim mea..."]
-        BET014["BET-014: Improve agent focus during bet discovery"]
-        BET019["BET-019: Add quick-capture mode to bet creatio..."]
-        BET055["BET-055: Streamline archive co-archival into s..."]
-        BET057["BET-057: Surface remote-context staleness via ..."]
-        BET060["BET-060: Pre-fill bet draft from note during p..."]
-        BET064["BET-064: Nudge overdue bet reviews at session ..."]
     end
     BET086 --> [
     BET086 --> B
@@ -154,15 +146,6 @@ graph TD
     BET095 --> 
     BET095 --> 0
     BET095 --> 8
-    BET095 --> 4
-    BET095 --> ,
-    BET095 -->  
-    BET095 --> B
-    BET095 --> E
-    BET095 --> T
-    BET095 --> 
-    BET095 --> 0
-    BET095 --> 8
     BET095 --> 5
     BET095 --> ,
     BET095 -->  
@@ -249,10 +232,9 @@ graph TD
 ```
 
 ### Backlog
+- **BET-057**: Surface remote-context staleness via banner mod
 - **BET-096**: Explore native specs versus OpenSpec only
-- **BET-049**: Explore native dsh plugin for oprim workspace tools
 - **BET-067**: Render sequence board as a dependency graph
-- **BET-068**: Visualize bet lineage as a dependency graph
 - **BET-069**: Visualize session changes as a blast-radius graph
 - **BET-070**: Visualize cross-bet conflicts as a graph
 - **BET-073**: Visualize remote-context citations as a graph

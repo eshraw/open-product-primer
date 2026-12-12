@@ -1,10 +1,13 @@
 # Decision: BET-060 Pre-fill bet draft from note during promotion
 
 ## Status
-- Decision: Defer
+- Decision: Kill
 - Date: 2026-09-16
 - Owner: Eshane Rawat
 - Review date: 2026-10-16
+
+## Reevaluation (2026-12-12)
+- Killed in v4 triage (BET-084): notes are removed in BET-086; an exploring bet becomes decided in the same file, so there is nothing to pre-fill.
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)
