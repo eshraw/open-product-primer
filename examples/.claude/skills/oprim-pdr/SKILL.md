@@ -26,12 +26,7 @@ Ask: Context (what forced this decision), Decision (clear statement), Alternativ
 ### 4. Check for supersession
 Ask: "Does this supersede an existing PDR? If so, which ID? (Enter to skip)"
 
-### 4b. Check for OKF frontmatter
-Read `oprim/templates/pdr.md`. If it begins with a YAML frontmatter block (`---` ... `---`), this workspace has OKF frontmatter enabled. Ask for a one-line description and comma-separated tags (subject-area keywords). Prepare a frontmatter block with `type: pdr`, `title: <title>`, `description: <description>`, `tags: [<tags>]`, `timestamp: <today's date, ISO 8601>`, to prepend in step 5.
-If no frontmatter block is found in the template, skip this step — write the file with no frontmatter, matching current behavior.
-
 ### 5. Write the PDR file
-Prepend the frontmatter block from step 4b, if one was prepared.
 ```
 # PDR-NNN: <title>
 

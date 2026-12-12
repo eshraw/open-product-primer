@@ -42,11 +42,11 @@ export function checkPortfolioNoSpecs(projectRoot: string, checks: Check[]): voi
     });
   }
 
-  const pendingDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (fs.existsSync(pendingDir)) {
-    for (const entry of fs.readdirSync(pendingDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      if (fs.existsSync(path.join(pendingDir, entry.name, 'specs'))) {
+  const betsDir = path.join(projectRoot, 'oprim', 'bets');
+  if (fs.existsSync(betsDir)) {
+    for (const entry of fs.readdirSync(betsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !/^BET-\d+/.test(entry.name)) continue;
+      if (fs.existsSync(path.join(betsDir, entry.name, 'specs'))) {
         failed = true;
         checks.push({
           name: `portfolio: ${entry.name} has a specs/ directory (portfolio workspaces never hold specs — see PDR-001)`,

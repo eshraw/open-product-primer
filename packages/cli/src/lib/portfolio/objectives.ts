@@ -10,6 +10,7 @@ import type { Check } from '../integrity';
 import { readWorkspaceMode } from '../workspace-mode';
 import { readRemoteContextConfig, isPathSource, resolveIdentityOnly, type RemoteContextSource } from '../remote-context';
 import { parseRef, RefResolver, type ParsedRef } from './refs';
+import { loadBets } from '../bets';
 
 export interface ObjectiveSummary {
   id: string;
@@ -116,18 +117,12 @@ function parseObjectiveTokens(value: string): ParsedRef[] {
 }
 
 function collectBetObjectiveLinks(projectRoot: string): BetObjectiveLinks[] {
-  const pendingDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(pendingDir)) return [];
   const out: BetObjectiveLinks[] = [];
-  for (const entry of fs.readdirSync(pendingDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isDirectory()) continue;
-    const decision = path.join(pendingDir, entry.name, 'bet-decision.md');
-    if (!fs.existsSync(decision)) continue;
-    const bet = entry.name.match(/^BET-\d+/)?.[0] ?? entry.name;
-
+  const open = loadBets(projectRoot).bets.filter((b) => !b.closed && b.file !== '');
+  for (const { id: bet, body } of open.sort((a, b) => a.dirName.localeCompare(b.dirName))) {
     const refs: ParsedRef[] = [];
     let inLinks = false;
-    for (const line of fs.readFileSync(decision, 'utf-8').split('\n')) {
+    for (const line of body.split('\n')) {
       if (/^##\s/.test(line)) {
         inLinks = /^##\s+Links\s*$/.test(line);
         continue;

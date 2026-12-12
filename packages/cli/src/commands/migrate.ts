@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { readCurrentTruth, writeCurrentTruth, type RequirementBlock } from '../lib/spec-delta';
+import { planV4Migration, applyV4Migration, detectLayout } from '../lib/migrate-v4';
 
 export interface SpecMigrationReport {
   migrated: { capability: string; requirements: number; duplicates: string[] }[];
@@ -95,9 +96,39 @@ function runSpecMigration(projectRoot: string): void {
   if (report.failed.length > 0) process.exitCode = 1;
 }
 
+// BET-085 — v3 (sequence.yaml + bets/pending + bets/archived) → v4 (bet.md frontmatter).
+function runLayoutMigration(projectRoot: string): void {
+  if (detectLayout(projectRoot) === 'v4') {
+    console.log(chalk.green('✓') + ' oprim/ is already on the v4 layout (bet state in bet.md frontmatter) — nothing to migrate.');
+    return;
+  }
+
+  const plan = planV4Migration(projectRoot);
+  if (plan.problems.length > 0) {
+    console.error(chalk.red('✗') + ' Migration to the v4 layout stopped — no files were changed:');
+    for (const p of plan.problems) console.error('  ' + chalk.red('•') + ' ' + p);
+    process.exitCode = 1;
+    return;
+  }
+
+  applyV4Migration(projectRoot, plan);
+
+  const rel = (p: string): string => path.relative(projectRoot, p).split(path.sep).join('/');
+  for (const m of plan.moves) {
+    const where = m.status === 'decided' ? `${m.lane} #${m.rank}` : m.status;
+    console.log(chalk.green('✓') + ` ${m.id} → ${rel(m.toDir)}/bet.md (${where})`);
+    for (const n of m.notes) console.log(chalk.dim(`    ${n}`));
+  }
+  for (const n of plan.notes) console.log(chalk.yellow('!') + ' ' + n);
+  for (const d of plan.deletions) console.log(chalk.gray('  removed ') + d);
+  for (const w of plan.writes) console.log(chalk.gray('  wrote ') + w.path);
+  console.log(`\n${plan.moves.length} bets migrated to the v4 layout.`);
+  console.log('Run ' + chalk.cyan('oprim update') + ' to refresh your agent skills, then ' + chalk.cyan('oprim validate') + '.');
+}
+
 export function migrateCommand(): Command {
   return new Command('migrate')
-    .description('Rename primer/ to oprim/ in the current repository')
+    .description('Migrate the workspace: primer/ → oprim/, then the v3 layout (sequence.yaml) → bet.md frontmatter')
     .option('--specs', 'rewrite legacy current-truth specs (delta headings) in oprim/specs/ to the canonical format')
     .action((opts: { specs?: boolean }) => {
       const projectRoot = process.cwd();
@@ -110,18 +141,17 @@ export function migrateCommand(): Command {
       const legacyDir = path.join(projectRoot, 'primer');
       const targetDir = path.join(projectRoot, 'oprim');
 
-      if (fs.existsSync(targetDir)) {
-        console.log(chalk.green('✓') + ' oprim/ already exists — nothing to migrate.');
-        return;
+      if (!fs.existsSync(targetDir)) {
+        if (!fs.existsSync(legacyDir)) {
+          console.error(chalk.red('✗') + ' No primer/ directory found — run ' + chalk.cyan('oprim init') + ' to create oprim/.');
+          process.exit(1);
+        }
+        fs.renameSync(legacyDir, targetDir);
+        console.log(chalk.green('✓') + ' Renamed ' + chalk.gray('primer/') + ' → ' + chalk.gray('oprim/'));
+      } else {
+        console.log(chalk.green('✓') + ' oprim/ already exists — no primer/ rename needed.');
       }
 
-      if (!fs.existsSync(legacyDir)) {
-        console.error(chalk.red('✗') + ' No primer/ directory found — run ' + chalk.cyan('oprim init') + ' to create oprim/.');
-        process.exit(1);
-      }
-
-      fs.renameSync(legacyDir, targetDir);
-      console.log(chalk.green('✓') + ' Renamed ' + chalk.gray('primer/') + ' → ' + chalk.gray('oprim/'));
-      console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
+      runLayoutMigration(projectRoot);
     });
 }

@@ -8,7 +8,6 @@ import {
   parseRequirementHeaders,
   parseCurrentTruthHeaders,
   readCurrentTruth,
-  resolveBetDirectory,
   normalizeBetId,
 } from '../lib/spec-delta';
 
@@ -240,11 +239,11 @@ describe('findCrossBetConflicts', () => {
     expect(findCrossBetConflicts(betsDir)).toEqual([]);
   });
 
-  it('1.5 excludes archived bets from comparison', () => {
+  it('1.5 excludes closed bets (oprim/bets/_closed/) from comparison', () => {
     const betsDir = path.join(tmpDir, 'oprim', 'bets');
     const delta = `## ADDED Requirements\n\n### Requirement: The system SHALL do X\n\nBody.\n`;
     writeBetSpec(betsDir, 'BET-009-foo', 'checkout', delta);
-    writeBetSpec(path.join(betsDir, 'archived'), 'BET-010-bar', 'checkout', delta);
+    writeBetSpec(path.join(betsDir, '_closed'), 'BET-010-bar', 'checkout', delta);
 
     expect(findCrossBetConflicts(betsDir)).toEqual([]);
   });
@@ -254,25 +253,13 @@ describe('findCrossBetConflicts', () => {
   });
 });
 
-// ── resolveBetDirectory / normalizeBetId ─────────────────────────────────────
+// ── normalizeBetId (re-exported from lib/bets.ts) ────────────────────────────
 
-describe('resolveBetDirectory', () => {
+describe('normalizeBetId', () => {
   it('normalizes shorthand bet IDs', () => {
     expect(normalizeBetId('5')).toBe('BET-005');
     expect(normalizeBetId('bet-005')).toBe('BET-005');
     expect(normalizeBetId('BET-005')).toBe('BET-005');
-  });
-
-  it('resolves a slugged directory', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets');
-    fs.mkdirSync(path.join(betsDir, 'BET-030-foo'), { recursive: true });
-    expect(resolveBetDirectory(betsDir, '30')).toBe('BET-030-foo');
-  });
-
-  it('returns null when no directory matches', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets');
-    fs.mkdirSync(betsDir, { recursive: true });
-    expect(resolveBetDirectory(betsDir, '999')).toBeNull();
   });
 });
 

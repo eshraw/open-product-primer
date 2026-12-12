@@ -2,22 +2,66 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as yaml from 'js-yaml';
 import { ovwCommand } from '../commands/ovw';
 
 let tmpDir: string;
 let logLines: string[];
 let errLines: string[];
 
+// BET-085 — the board lives in each bet.md's frontmatter. Tests describe a board in the compact
+// sequence-style notation below, which is written out as one bet.md per bet (rank = position × 10;
+// an `unlocks` entry becomes a `blocked_by` on the target, as `oprim migrate` does).
+interface FixtureBet {
+  lane?: string;
+  rank?: number;
+  blocked_by: string[];
+  body: string;
+  slug?: string;
+  title: string;
+}
+let bets: Map<string, FixtureBet>;
+
+function flush(): void {
+  fs.rmSync(path.join(tmpDir, 'oprim', 'bets'), { recursive: true, force: true });
+  for (const [id, b] of bets) {
+    const dir = path.join(tmpDir, 'oprim', 'bets', b.slug ? `${id}-${b.slug}` : id);
+    fs.mkdirSync(dir, { recursive: true });
+    const fm = `---\nstatus: decided\nlane: ${b.lane ?? 'backlog'}\nrank: ${b.rank ?? 999}\nblocked_by: [${b.blocked_by.join(', ')}]\n---\n`;
+    const body = b.body || `# Decision: ${id} ${b.title}\n`;
+    fs.writeFileSync(path.join(dir, 'bet.md'), fm + body);
+  }
+}
+
+function bet(id: string): FixtureBet {
+  if (!bets.has(id)) bets.set(id, { blocked_by: [], body: '', title: id });
+  return bets.get(id)!;
+}
+
 function writeSequenceYaml(content: string): void {
-  const dir = path.join(tmpDir, 'oprim');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'sequence.yaml'), content);
+  fs.mkdirSync(path.join(tmpDir, 'oprim'), { recursive: true });
+  const doc = (yaml.load(content) ?? {}) as Record<string, Array<{ id: string; title?: string; blocked_by?: string[]; unlocks?: string[] }>>;
+  for (const lane of ['now', 'next', 'later', 'backlog']) {
+    (doc[lane] ?? []).forEach((e, i) => {
+      const b = bet(e.id);
+      b.lane = lane;
+      b.rank = (i + 1) * 10;
+      if (e.title) b.title = e.title;
+      for (const x of e.blocked_by ?? []) if (!b.blocked_by.includes(x)) b.blocked_by.push(x);
+      for (const target of e.unlocks ?? []) {
+        const t = bet(target);
+        if (!t.blocked_by.includes(e.id)) t.blocked_by.push(e.id);
+      }
+    });
+  }
+  flush();
 }
 
 function writeBetDecision(betId: string, slug: string, content: string): void {
-  const dir = path.join(tmpDir, 'oprim', 'bets', 'pending', `${betId}-${slug}`);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'bet-decision.md'), content);
+  const b = bet(betId);
+  b.slug = slug;
+  b.body = content.replace(/^# Decision\n/, `# Decision: ${betId} ${b.title}\n`);
+  flush();
 }
 
 function makeBetDecision(doorType: '2-way' | '1-way' | null, risks: {
@@ -35,6 +79,7 @@ async function runOvw(): Promise<void> {
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-ovw-test-'));
+  bets = new Map();
   vi.spyOn(process, 'cwd').mockReturnValue(tmpDir);
   logLines = [];
   errLines = [];
@@ -94,7 +139,7 @@ backlog:
     expect(emptyCount).toBe(4);
   });
 
-  it('shows [risk: unknown] for a now bet with no bet-decision.md', async () => {
+  it('shows [risk: unknown] for a now bet whose bet.md has no door type or risks', async () => {
     writeSequenceYaml(`now:\n  - id: BET-001\n    title: Alpha\n    blocked_by: []\n    unlocks: []\n`);
     await runOvw();
     expect(logLines.join('\n')).toContain('[risk: unknown]');
@@ -148,12 +193,12 @@ backlog:
   });
 });
 
-describe('oprim ovw — missing sequence.yaml', () => {
-  it('exits non-zero with clear error when sequence.yaml is absent', async () => {
+describe('oprim ovw — missing workspace', () => {
+  it('exits non-zero with clear error when oprim/ is absent', async () => {
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {}) as never);
     await runOvw();
     expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(errLines.join('\n')).toContain("No oprim/sequence.yaml found — run 'oprim init' first");
+    expect(errLines.join('\n')).toContain("No oprim/ workspace found — run 'oprim init' first");
   });
 });
 
@@ -183,6 +228,15 @@ now:
 `);
     await runOvw();
     expect(logLines.join('\n')).toContain('BET-001 may be stuck');
+  });
+
+  it('does not call a bet stuck when its blocker is closed (BET-085)', async () => {
+    writeSequenceYaml(`now:\n  - id: BET-001\n    title: Alpha\n    blocked_by: [BET-050]\n`);
+    const closed = path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-050');
+    fs.mkdirSync(closed, { recursive: true });
+    fs.writeFileSync(path.join(closed, 'bet.md'), '---\nstatus: done\nblocked_by: []\n---\n# Decision: BET-050 Old\n');
+    await runOvw();
+    expect(logLines.join('\n')).not.toContain('may be stuck');
   });
 });
 

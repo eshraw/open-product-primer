@@ -3,7 +3,7 @@ order: 19
 modes: [portfolio]
 skillName: oprim-prioritize
 title: "OPRIM: Prioritize"
-description: Rank pending bets by objective fit, risk profile and door type and propose a portfolio sequence.yaml diff — proposes only, never edits any board
+description: Rank open bets by objective fit, risk profile and door type and propose lane/rank moves for portfolio bets — proposes only, never edits any bet
 claude:
   skill: true
   command: prioritize.md

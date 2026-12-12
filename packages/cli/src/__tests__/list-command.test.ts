@@ -23,12 +23,13 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-function writeBet(sub: 'pending' | 'archived', dirName: string, title: string, status: string): void {
-  const dir = path.join(tmpDir, 'oprim', 'bets', sub, dirName);
+function writeBet(sub: 'open' | 'closed', dirName: string, title: string, status: string): void {
+  const dir = path.join(tmpDir, 'oprim', 'bets', ...(sub === 'closed' ? ['_closed'] : []), dirName);
   fs.mkdirSync(dir, { recursive: true });
+  const state = status === 'decided' ? 'status: decided\nlane: now\nrank: 10' : `status: ${status}`;
   fs.writeFileSync(
-    path.join(dir, 'bet-decision.md'),
-    `# Decision: ${dirName.match(/^BET-\d+/)![0]} ${title}\n\n## Status\n- Decision: ${status}\n`,
+    path.join(dir, 'bet.md'),
+    `---\n${state}\nblocked_by: []\n---\n# Decision: ${dirName.match(/^BET-\d+/)![0]} ${title}\n\n## Status\n- Date: 2026-01-01\n`,
     'utf-8'
   );
 }
@@ -55,7 +56,7 @@ async function runList(args: string[]): Promise<void> {
 
 describe('oprim list — type filters', () => {
   it('4.1 lists bets by default with no type flag', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha', 'Build now');
+    writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
     await runList(['--json']);
     const parsed = JSON.parse(logLines[0]!);
     expect(parsed.bets).toHaveLength(1);
@@ -64,7 +65,7 @@ describe('oprim list — type filters', () => {
   });
 
   it('4.1 lists only requested type when a single flag is passed', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha', 'Build now');
+    writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
     writeNote('NOTE-001-idea.md', 'An idea', ['tag1']);
     await runList(['--notes', '--json']);
     const parsed = JSON.parse(logLines[0]!);
@@ -73,7 +74,7 @@ describe('oprim list — type filters', () => {
   });
 
   it('4.1 combines multiple type flags', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha', 'Build now');
+    writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
     writeDecision('PDR-001-decision.md', 'A decision', 'Accepted');
     await runList(['--bets', '--decisions', '--json']);
     const parsed = JSON.parse(logLines[0]!);
@@ -83,17 +84,17 @@ describe('oprim list — type filters', () => {
   });
 
   it('4.1 human-readable table includes bet id, title, and status', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha bet', 'Build now');
+    writeBet('open', 'BET-001-alpha', 'Alpha bet', 'decided');
     await runList(['--bets']);
     const output = logLines.join('\n');
     expect(output).toContain('BET-001');
     expect(output).toContain('Alpha bet');
-    expect(output).toContain('Build now');
+    expect(output).toContain('decided');
   });
 
-  it('4.1 includes bets from both pending and archived', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha', 'Build now');
-    writeBet('archived', 'BET-002-beta', 'Beta', 'Build now');
+  it('4.1 includes bets from both oprim/bets/ and oprim/bets/_closed/', async () => {
+    writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
+    writeBet('closed', 'BET-002-beta', 'Beta', 'done');
     await runList(['--bets', '--json']);
     const parsed = JSON.parse(logLines[0]!);
     const ids = parsed.bets.map((b: { id: string }) => b.id);
@@ -103,11 +104,11 @@ describe('oprim list — type filters', () => {
 
 describe('oprim list — JSON output', () => {
   it('4.1 prints a single JSON document with { id, title, status, path } entries', async () => {
-    writeBet('pending', 'BET-001-alpha', 'Alpha', 'Build now');
+    writeBet('open', 'BET-001-alpha', 'Alpha', 'decided');
     await runList(['--bets', '--json']);
     expect(logLines).toHaveLength(1);
     const parsed = JSON.parse(logLines[0]!);
-    expect(parsed.bets[0]).toMatchObject({ id: 'BET-001', title: 'Alpha', status: 'Build now' });
+    expect(parsed.bets[0]).toMatchObject({ id: 'BET-001', title: 'Alpha', status: 'decided', lane: 'now', rank: 10 });
     expect(typeof parsed.bets[0].path).toBe('string');
   });
 });

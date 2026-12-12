@@ -19,6 +19,7 @@ import {
 } from '../remote-context';
 import { readProducts } from './products';
 import { parseRef, lookupArtifact, RefResolver, type ParsedRef } from './refs';
+import { loadBets, betFileIn } from '../bets';
 
 export const PENDING_HANDOFF = 'pending-handoff';
 
@@ -59,23 +60,19 @@ export function parseDelegatedTo(tokens: string[] | undefined): DelegationTarget
   return out;
 }
 
-/** `- Delegated from:` refs in a bet-decision.md (qualified BET refs only). */
+/** `- Delegated from:` refs in a bet.md (qualified BET refs only). */
 export function parseDelegatedFrom(content: string): ParsedRef[] {
   return (extractLinks(content).get('delegated from') ?? [])
     .map((t) => parseRef(t))
     .filter((r): r is ParsedRef => r !== null && r.source !== null && r.kind === 'BET');
 }
 
+/** Open bets' bodies, in ID order (v4 frontmatter; a v3 product is read through loadBets' v3 mode). */
 function pendingDecisions(projectRoot: string): Array<{ id: string; content: string }> {
-  const dir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(dir)) return [];
-  const out: Array<{ id: string; content: string }> = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const id = entry.isDirectory() ? entry.name.match(/^BET-\d+/)?.[0] : undefined;
-    const file = id ? path.join(dir, entry.name, 'bet-decision.md') : '';
-    if (id && fs.existsSync(file)) out.push({ id, content: fs.readFileSync(file, 'utf-8') });
-  }
-  return out;
+  return loadBets(projectRoot)
+    .bets.filter((b) => !b.closed && b.file !== '')
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((b) => ({ id: b.id, content: b.body }));
 }
 
 /** Every `Delegated to:` target on the portfolio's pending bets, in bet order. */
@@ -89,14 +86,9 @@ export function findDelegations(projectRoot: string): Delegation[] {
   return out;
 }
 
-/** `- Decision: <value>` from a bet-decision.md, or undefined. */
-export function extractDecision(content: string): string | undefined {
-  return content.match(/^\s*[-*]\s*Decision:\s*(.+?)\s*$/im)?.[1];
-}
-
 function readDecisionFile(betPath: string): string | null {
-  const file = path.join(betPath, 'bet-decision.md');
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null;
+  const file = betFileIn(betPath);
+  return file ? fs.readFileSync(file, 'utf-8') : null;
 }
 
 // ─── Does a product's qualifier name this portfolio? ────────────────────────

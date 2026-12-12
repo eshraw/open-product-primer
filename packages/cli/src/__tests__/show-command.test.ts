@@ -29,11 +29,13 @@ afterEach(() => {
 });
 
 function writeBet(dirName: string, title: string, status: string): void {
-  const dir = path.join(tmpDir, 'oprim', 'bets', 'pending', dirName);
+  const closed = status !== 'decided';
+  const dir = path.join(tmpDir, 'oprim', 'bets', ...(closed ? ['_closed'] : []), dirName);
   fs.mkdirSync(dir, { recursive: true });
+  const state = closed ? `status: ${status}` : `status: ${status}\nlane: next\nrank: 20`;
   fs.writeFileSync(
-    path.join(dir, 'bet-decision.md'),
-    `# Decision: ${dirName.match(/^BET-\d+/)![0]} ${title}\n\n## Status\n- Decision: ${status}\n\n## Links\n- PDRs: None\n`,
+    path.join(dir, 'bet.md'),
+    `---\n${state}\nblocked_by: [BET-001]\n---\n# Decision: ${dirName.match(/^BET-\d+/)![0]} ${title}\n\n## Status\n- Date: 2026-01-01\n\n## Links\n- PDRs: None\n`,
     'utf-8'
   );
 }
@@ -60,12 +62,13 @@ async function runShow(args: string[]): Promise<void> {
 
 describe('oprim show — resolves each artifact type', () => {
   it('4.2 shows a bet by ID', async () => {
-    writeBet('BET-030-foo', 'Some bet', 'Build now');
+    writeBet('BET-030-foo', 'Some bet', 'decided');
     await runShow(['BET-030']);
     const output = logLines.join('\n');
     expect(output).toContain('BET-030');
     expect(output).toContain('Some bet');
-    expect(output).toContain('Build now');
+    expect(output).toContain('decided');
+    expect(output).toContain('lane: next');
   });
 
   it('4.2 shows a decision by ID', async () => {
@@ -85,7 +88,7 @@ describe('oprim show — resolves each artifact type', () => {
   });
 
   it('4.2 resolves loosely formatted IDs (bet-30, 30)', async () => {
-    writeBet('BET-030-foo', 'Some bet', 'Build now');
+    writeBet('BET-030-foo', 'Some bet', 'decided');
     await runShow(['bet-30']);
     expect(logLines.join('\n')).toContain('Some bet');
   });
@@ -93,13 +96,24 @@ describe('oprim show — resolves each artifact type', () => {
 
 describe('oprim show — JSON output', () => {
   it('4.2 JSON shape includes type, id, path, fields, and content', async () => {
-    writeBet('BET-030-foo', 'Some bet', 'Build now');
+    writeBet('BET-030-foo', 'Some bet', 'decided');
     await runShow(['BET-030', '--json']);
     expect(logLines).toHaveLength(1);
     const parsed = JSON.parse(logLines[0]!);
-    expect(parsed).toMatchObject({ type: 'bet', id: 'BET-030', title: 'Some bet', status: 'Build now' });
+    expect(parsed).toMatchObject({ type: 'bet', id: 'BET-030', title: 'Some bet', status: 'decided', lane: 'next', rank: 20, blocked_by: ['BET-001'] });
+    expect(parsed.path).toBe(path.join('oprim', 'bets', 'BET-030-foo', 'bet.md'));
     expect(typeof parsed.path).toBe('string');
     expect(typeof parsed.content).toBe('string');
+  });
+});
+
+describe('oprim show — closed bets', () => {
+  it('resolves a bet under oprim/bets/_closed/', async () => {
+    writeBet('BET-012-old', 'Old bet', 'done');
+    await runShow(['BET-012', '--json']);
+    const parsed = JSON.parse(logLines[0]!);
+    expect(parsed).toMatchObject({ id: 'BET-012', status: 'done' });
+    expect(parsed.lane).toBeUndefined();
   });
 });
 

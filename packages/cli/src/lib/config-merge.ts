@@ -79,3 +79,70 @@ export function mergeSpecFramework(existingContent: string, framework: string): 
   lines.splice(integrationsIndex + 1, 0, `  spec_framework: ${framework}`);
   return { content: lines.join('\n'), changed: true };
 }
+
+// ─── BET-085 — raw-text edits used by `oprim migrate` ───────────────────────
+
+const isTopLevel = (line: string): boolean => /^[A-Za-z_][\w-]*:/.test(line);
+
+/** Removes a top-level key and its indented children (e.g. the dropped `okf:` block). */
+export function removeTopLevelKey(content: string, key: string): { content: string; changed: boolean } {
+  const lines = content.split('\n');
+  const start = lines.findIndex((l) => l.startsWith(`${key}:`));
+  if (start === -1) return { content, changed: false };
+  let end = start + 1;
+  while (end < lines.length && (lines[end].startsWith(' ') || lines[end].trim() === '')) end++;
+  // Keep blank lines that separate the next block (and the file's trailing newline).
+  while (end > start + 1 && lines[end - 1].trim() === '') end--;
+  lines.splice(start, end - start);
+  return { content: lines.join('\n'), changed: true };
+}
+
+/** `sequencing.wip_limits.<field>` as written in the raw text, or undefined. */
+export function readWipLimit(content: string, field: 'now' | 'portfolio_now'): number | undefined {
+  const lines = content.split('\n');
+  const seq = lines.findIndex((l) => /^sequencing:\s*$/.test(l));
+  if (seq === -1) return undefined;
+  let inWip = false;
+  for (let i = seq + 1; i < lines.length && !isTopLevel(lines[i]); i++) {
+    if (/^ {2}wip_limits:\s*$/.test(lines[i])) {
+      inWip = true;
+      continue;
+    }
+    if (/^ {2}\S/.test(lines[i])) inWip = false;
+    const m = inWip ? lines[i].match(new RegExp(`^ {4}${field}:\\s*(\\d+)\\s*$`)) : null;
+    if (m) return parseInt(m[1], 10);
+  }
+  return undefined;
+}
+
+/**
+ * Sets `sequencing.wip_limits.<field>: <value>` by editing only the lines it needs, creating the
+ * `sequencing:` / `wip_limits:` parents when missing. Untouched lines are never reformatted.
+ */
+export function setWipLimit(
+  content: string,
+  field: 'now' | 'portfolio_now',
+  value: number
+): { content: string; changed: boolean } {
+  if (readWipLimit(content, field) === value) return { content, changed: false };
+  const lines = content.split('\n');
+  const seq = lines.findIndex((l) => /^sequencing:\s*$/.test(l));
+  if (seq === -1) {
+    const separator = content.endsWith('\n') || content === '' ? '' : '\n';
+    return { content: content + separator + `sequencing:\n  wip_limits:\n    ${field}: ${value}\n`, changed: true };
+  }
+  let seqEnd = seq + 1;
+  while (seqEnd < lines.length && !isTopLevel(lines[seqEnd])) seqEnd++;
+  const wip = lines.slice(seq + 1, seqEnd).findIndex((l) => /^ {2}wip_limits:\s*$/.test(l));
+  if (wip === -1) {
+    lines.splice(seq + 1, 0, '  wip_limits:', `    ${field}: ${value}`);
+    return { content: lines.join('\n'), changed: true };
+  }
+  const wipLine = seq + 1 + wip;
+  let wipEnd = wipLine + 1;
+  while (wipEnd < seqEnd && /^ {4}/.test(lines[wipEnd])) wipEnd++;
+  const fieldLine = lines.slice(wipLine + 1, wipEnd).findIndex((l) => new RegExp(`^ {4}${field}:`).test(l));
+  if (fieldLine === -1) lines.splice(wipLine + 1, 0, `    ${field}: ${value}`);
+  else lines[wipLine + 1 + fieldLine] = `    ${field}: ${value}`;
+  return { content: lines.join('\n'), changed: true };
+}

@@ -16,6 +16,8 @@ import {
   type RemoteContextSource,
   type ResolvedContent,
 } from '../remote-context';
+import { loadBets, resolveBetDir, betFileIn, parseBetFile } from '../bets';
+import { isKillDecision } from '../bets-v3';
 
 export type RefKind = 'BET' | 'PDR' | 'OBJ' | 'NOTE';
 
@@ -96,11 +98,15 @@ export function lookupArtifact(
 ): { path: string; state?: string } | null {
   const oprimDir = path.join(workspaceRoot, 'oprim');
   if (ref.kind === 'BET') {
-    for (const state of ['pending', 'archived'] as const) {
-      const hit = findEntry(path.join(oprimDir, 'bets', state), ref.id, (e) => e.isDirectory());
-      if (hit) return { path: hit, state };
-    }
-    return null;
+    // BET-085: the bet's state is its frontmatter `status` (v3: derived from folder + Decision line).
+    const hit = resolveBetDir(workspaceRoot, ref.id);
+    if (!hit) return null;
+    const file = betFileIn(hit.dir);
+    const content = file ? fs.readFileSync(file, 'utf-8') : '';
+    const status = parseBetFile(content).frontmatter?.status;
+    const state =
+      typeof status === 'string' ? status : hit.closed ? (isKillDecision(content) ? 'killed' : 'done') : 'decided';
+    return { path: hit.dir, state };
   }
   const hit = findEntry(path.join(oprimDir, MD_DIRS[ref.kind]), ref.id, (e) => e.isFile() && e.name.endsWith('.md'));
   if (!hit) return null;
@@ -175,46 +181,20 @@ export interface CollectedRef {
   origin: string;
 }
 
-const SEQUENCE_LANES = ['now', 'next', 'later', 'backlog'] as const;
-const SEQUENCE_FIELDS = ['blocked_by', 'unlocks', 'requires_pdrs'] as const;
 const LINK_LABELS = ['PDRs', 'Objectives', 'Delegated to', 'Delegated from', 'Cross-product'];
 const LINK_LINE = new RegExp(`^\\s*[-*]\\s*(${LINK_LABELS.join('|')})\\s*:\\s*(.*)$`, 'i');
 
-function collectFromSequence(projectRoot: string, out: CollectedRef[]): void {
-  const p = path.join(projectRoot, 'oprim', 'sequence.yaml');
-  if (!fs.existsSync(p)) return;
-  let seq: Record<string, unknown>;
-  try {
-    seq = (yaml.load(fs.readFileSync(p, 'utf-8')) as Record<string, unknown>) ?? {};
-  } catch {
-    return; // checkSequenceIntegrity reports the parse error
-  }
-  for (const lane of SEQUENCE_LANES) {
-    const entries = seq[lane];
-    if (!Array.isArray(entries)) continue;
-    for (const entry of entries as Array<Record<string, unknown>>) {
-      for (const field of SEQUENCE_FIELDS) {
-        const values = entry?.[field];
-        if (!Array.isArray(values)) continue;
-        for (const v of values) {
-          const ref = typeof v === 'string' ? parseRef(v) : null;
-          if (ref) out.push({ ref, origin: `sequence.yaml ${entry.id ?? '?'} ${field}` });
-        }
-      }
+// Open bets' frontmatter `blocked_by` and `## Links` (BET-085: there is no sequence.yaml).
+function collectFromBets(projectRoot: string, out: CollectedRef[]): void {
+  for (const bet of loadBets(projectRoot).bets) {
+    if (bet.closed) continue;
+    for (const v of bet.blocked_by) {
+      const ref = typeof v === 'string' ? parseRef(v) : null;
+      if (ref) out.push({ ref, origin: `${bet.id} blocked_by` });
     }
-  }
-}
-
-function collectFromBetLinks(projectRoot: string, out: CollectedRef[]): void {
-  const pendingDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(pendingDir)) return;
-  for (const entry of fs.readdirSync(pendingDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const decision = path.join(pendingDir, entry.name, 'bet-decision.md');
-    if (!fs.existsSync(decision)) continue;
 
     let inLinks = false;
-    for (const line of fs.readFileSync(decision, 'utf-8').split('\n')) {
+    for (const line of bet.body.split('\n')) {
       if (/^##\s/.test(line)) {
         inLinks = /^##\s+Links\s*$/.test(line);
         continue;
@@ -225,7 +205,7 @@ function collectFromBetLinks(projectRoot: string, out: CollectedRef[]): void {
       // Non-matching tokens (prose such as "None", placeholders) are ignored.
       for (const token of m[2].split(',')) {
         const ref = parseRef(token.replace(/[`[\]]/g, '').trim());
-        if (ref) out.push({ ref, origin: `${entry.name} Links (${m[1]})` });
+        if (ref) out.push({ ref, origin: `${bet.dirName} Links (${m[1]})` });
       }
     }
   }
@@ -251,11 +231,10 @@ function collectFromProducts(projectRoot: string, out: CollectedRef[]): void {
   }
 }
 
-/** Every parseable reference (qualified and local) in sequence.yaml, pending bets' `## Links` and `products:`. */
+/** Every parseable reference (qualified and local) in open bets' `blocked_by` and `## Links`, and `products:`. */
 export function collectRefs(projectRoot: string): CollectedRef[] {
   const out: CollectedRef[] = [];
-  collectFromSequence(projectRoot, out);
-  collectFromBetLinks(projectRoot, out);
+  collectFromBets(projectRoot, out);
   collectFromProducts(projectRoot, out);
   return out;
 }

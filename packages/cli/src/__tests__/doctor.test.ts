@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { doctorCommand } from '../commands/doctor';
+import { writeBet } from './helpers/bets';
 
 let tmpDir: string;
 let logLines: string[];
@@ -22,12 +23,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('oprim doctor — archived bet exclusion', () => {
-  it('does not emit a discovery check for bets under oprim/bets/archived/', async () => {
-    const archivedBetDir = path.join(tmpDir, 'oprim', 'bets', 'archived', 'BET-002');
-    fs.mkdirSync(archivedBetDir, { recursive: true });
-    fs.writeFileSync(path.join(archivedBetDir, 'bet-decision.md'), '# BET-002\n');
-    // No discovery.md — if doctor scanned archived bets, it would warn here
+describe('oprim doctor — closed bet exclusion', () => {
+  it('does not emit a discovery check for bets under oprim/bets/_closed/', async () => {
+    writeBet(tmpDir, { id: 'BET-002', status: 'done' });
+    // No discovery.md — if doctor scanned closed bets, it would warn here
 
     await doctorCommand().parseAsync([], { from: 'user' });
 
@@ -36,9 +35,7 @@ describe('oprim doctor — archived bet exclusion', () => {
   });
 
   it('still emits a discovery warning for active bets missing discovery.md', async () => {
-    const activeBetDir = path.join(tmpDir, 'oprim', 'bets', 'pending', 'BET-005');
-    fs.mkdirSync(activeBetDir, { recursive: true });
-    fs.writeFileSync(path.join(activeBetDir, 'bet-decision.md'), '# BET-005\n');
+    writeBet(tmpDir, { id: 'BET-005' });
     // No discovery.md — doctor should warn
 
     await doctorCommand().parseAsync([], { from: 'user' });

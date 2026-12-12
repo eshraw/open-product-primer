@@ -1,12 +1,12 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import * as yaml from 'js-yaml';
 import { OPRIM_CONTEXT_SKILL_STEP } from './install-agent';
 import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
 import { renderSkillBody } from './workflow-renderer';
 import { renderContextFor } from './workflow-rules';
 import type { WorkspaceMode } from './workspace-mode';
 import { isQualifiedRef } from './portfolio/refs';
+import { loadBets, computeBoard, detectLayout, findBlockedByCycles } from './bets';
 
 export interface Check {
   name: string;
@@ -15,86 +15,82 @@ export interface Check {
   required: boolean;
 }
 
-interface SequenceEntry {
-  id: string;
-  blocked_by?: string[];
-  unlocks?: string[];
-}
+/**
+ * BET-085 — bet state lives in each `bet.md`'s frontmatter. Required: a local v3 layout, missing
+ * or invalid frontmatter, status ⇔ `_closed/` disagreement, duplicate IDs. Non-required: stale
+ * lane/rank on closed bets, dangling or map-shaped `blocked_by` entries, `blocked_by` cycles among
+ * open bets, and the Now lane above `sequencing.wip_limits.now`. Qualified `<source>:<ID>` entries
+ * are left to checkCrossProductRefs.
+ */
+export function checkBetIntegrity(projectRoot: string, checks: Check[]): void {
+  if (!fs.existsSync(path.join(projectRoot, 'oprim'))) return;
 
-interface SequenceDoc {
-  wip_limits?: { now?: number };
-  now?: SequenceEntry[];
-  next?: SequenceEntry[];
-  later?: SequenceEntry[];
-  backlog?: SequenceEntry[];
-}
-
-export function checkSequenceIntegrity(projectRoot: string, checks: Check[]): void {
-  const sequencePath = path.join(projectRoot, 'oprim', 'sequence.yaml');
-  if (!fs.existsSync(sequencePath)) return;
-
-  let seq: SequenceDoc;
-  try {
-    seq = yaml.load(fs.readFileSync(sequencePath, 'utf-8')) as SequenceDoc;
-  } catch {
+  if (detectLayout(projectRoot) === 'v3') {
     checks.push({
-      name: 'sequence: could not parse sequence.yaml',
+      name: 'bets: workspace is on the v3 layout (sequence.yaml / bets/pending / bets/archived)',
       pass: false,
-      note: 'Fix YAML syntax errors in oprim/sequence.yaml',
-      required: false,
+      note: "Run 'oprim migrate' to move bet state into bet.md frontmatter",
+      required: true,
     });
     return;
   }
 
-  const lanes: SequenceEntry[][] = [seq.now, seq.next, seq.later, seq.backlog].filter(
-    (l): l is SequenceEntry[] => Array.isArray(l)
-  );
+  const { bets, problems, wipLimits } = loadBets(projectRoot);
+  for (const p of problems) {
+    checks.push({ name: `bets: ${p.message}`, pass: false, note: p.file, required: p.required });
+  }
+  if (!problems.some((p) => p.required)) {
+    const open = bets.filter((b) => !b.closed).length;
+    checks.push({ name: `bets: ${open} open, ${bets.length - open} closed — frontmatter valid`, pass: true, required: true });
+  }
 
-  const allIds = new Set<string>(lanes.flat().map((e) => e.id));
-
-  const wipLimit = seq.wip_limits?.now;
-  const nowCount = seq.now?.length ?? 0;
-  if (wipLimit !== undefined && nowCount > wipLimit) {
+  const board = computeBoard(bets);
+  const wipLimit = wipLimits.now;
+  if (wipLimit !== undefined && board.now.length > wipLimit) {
     checks.push({
-      name: `sequence: WIP limit exceeded (${nowCount} active, limit ${wipLimit})`,
+      name: `sequence: WIP limit exceeded (${board.now.length} active, limit ${wipLimit})`,
       pass: false,
-      note: 'Move items out of now: to respect wip_limits.now',
+      note: 'Move a bet out of lane: now, or raise sequencing.wip_limits.now in oprim/config.yaml',
       required: false,
     });
   }
 
-  for (const lane of lanes) {
-    for (const entry of lane) {
-      for (const field of ['blocked_by', 'unlocks'] as const) {
-        const values = entry[field];
-        if (!Array.isArray(values)) continue;
-        for (const ref of values as unknown[]) {
-          // BET-076: `checkout: BET-012` (with a space) is a YAML map, not a reference.
-          if (ref !== null && typeof ref === 'object' && !Array.isArray(ref)) {
-            const suggestion = Object.entries(ref as Record<string, unknown>)
-              .map(([k, v]) => `${k}:${String(v)}`)
-              .join(', ');
-            checks.push({
-              name: `sequence: ${entry.id} ${field} entry parsed as a map — write it as ${suggestion}`,
-              pass: false,
-              note: 'Remove the space after the colon so YAML reads it as a <source>:<ID> reference',
-              required: false,
-            });
-            continue;
-          }
-          // Qualified <source>:<ID> references are resolved by checkCrossProductRefs instead.
-          if (isQualifiedRef(ref)) continue;
-          if (!allIds.has(ref as string)) {
-            checks.push({
-              name: `sequence: dangling ${field} reference ${String(ref)}`,
-              pass: false,
-              note: `${entry.id} references ${String(ref)} which is not in the sequence`,
-              required: false,
-            });
-          }
-        }
+  const known = new Set(bets.map((b) => b.id));
+  for (const bet of bets) {
+    if (bet.closed) continue;
+    for (const ref of bet.blocked_by) {
+      // BET-076: `checkout: BET-012` (with a space) is a YAML map, not a reference.
+      if (ref !== null && typeof ref === 'object' && !Array.isArray(ref)) {
+        const suggestion = Object.entries(ref as Record<string, unknown>)
+          .map(([k, v]) => `${k}:${String(v)}`)
+          .join(', ');
+        checks.push({
+          name: `sequence: ${bet.id} blocked_by entry parsed as a map — write it as ${suggestion}`,
+          pass: false,
+          note: 'Remove the space after the colon so YAML reads it as a <source>:<ID> reference',
+          required: false,
+        });
+        continue;
+      }
+      if (isQualifiedRef(ref)) continue;
+      if (!known.has(String(ref).trim())) {
+        checks.push({
+          name: `sequence: dangling blocked_by reference ${String(ref)}`,
+          pass: false,
+          note: `${bet.id} is blocked by ${String(ref)}, which matches no bet in oprim/bets/ or oprim/bets/_closed/`,
+          required: false,
+        });
       }
     }
+  }
+
+  for (const cycle of findBlockedByCycles(bets)) {
+    checks.push({
+      name: `sequence: blocked_by cycle ${cycle.join(' → ')}`,
+      pass: false,
+      note: 'None of these bets can start until one of the blocked_by entries is removed',
+      required: false,
+    });
   }
 }
 

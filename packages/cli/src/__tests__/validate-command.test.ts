@@ -43,17 +43,8 @@ describe('oprim validate — exit codes', () => {
   });
 
   it('4.5 exits non-zero when a required check fails', async () => {
-    writeSequence(`
-wip_limits:
-  now: 2
-now:
-  - id: BET-001
-    blocked_by: [BET-999]
-    unlocks: []
-`);
-    // dangling blocked_by is required: false in checkSequenceIntegrity, so use a
-    // spec-delta drift failure (required: true) to exercise the required-failure path.
-    const betsDir = path.join(tmpDir, 'oprim', 'bets', 'pending');
+    // A spec-delta drift failure (required: true) exercises the required-failure path.
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
     fs.mkdirSync(path.join(betsDir, 'BET-040-foo', 'specs', 'checkout'), { recursive: true });
     fs.writeFileSync(
       path.join(betsDir, 'BET-040-foo', 'specs', 'checkout', 'spec.md'),
@@ -62,6 +53,14 @@ now:
     );
 
     await validateCommand().parseAsync([], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('exits non-zero on a local v3 layout, pointing at oprim migrate', async () => {
+    writeSequence('now: []\n');
+    await validateCommand().parseAsync(['--json'], { from: 'user' });
+    const parsed = JSON.parse(logLines[0]!);
+    expect(parsed.checks).toContainEqual(expect.objectContaining({ pass: false, required: true, note: expect.stringContaining('oprim migrate') }));
     expect(process.exitCode).toBe(1);
   });
 
@@ -110,7 +109,7 @@ describe('oprim validate — --diff', () => {
     fs.writeFileSync(currentTruthPath, '## Requirements\n\n### Requirement: A\n\nBody A.\n', 'utf-8');
     const before = fs.readFileSync(currentTruthPath, 'utf-8');
 
-    const betDeltaDir = path.join(tmpDir, 'oprim', 'bets', 'pending', 'BET-030-foo', 'specs', 'checkout');
+    const betDeltaDir = path.join(tmpDir, 'oprim', 'bets', 'BET-030-foo', 'specs', 'checkout');
     fs.mkdirSync(betDeltaDir, { recursive: true });
     fs.writeFileSync(
       path.join(betDeltaDir, 'spec.md'),
@@ -127,7 +126,7 @@ describe('oprim validate — --diff', () => {
   });
 
   it('4.6 reports no spec deltas when the bet has no specs/ directory', async () => {
-    fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets', 'pending', 'BET-031-bar'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets', 'BET-031-bar'), { recursive: true });
 
     await validateCommand().parseAsync(['--diff', 'BET-031'], { from: 'user' });
 
@@ -137,7 +136,7 @@ describe('oprim validate — --diff', () => {
   });
 
   it('4.6 reports an error and exits non-zero for an unresolvable bet ID', async () => {
-    fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets', 'pending'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets'), { recursive: true });
 
     await validateCommand().parseAsync(['--diff', 'BET-999'], { from: 'user' });
 

@@ -17,10 +17,10 @@ Read `oprim/config.yaml`. If it has a non-empty `rules.review` value, treat it a
 
 ### 2. Load criteria and check for a run result
 
-Read `oprim/bets/pending/BET-NNN/criteria.yaml` if it exists (pre-fills baseline and target).
+Read `oprim/bets/BET-NNN/criteria.yaml` if it exists (pre-fills baseline and target).
 If not found: inform user and continue with empty metrics list.
 
-**Check for measurement run result:** Scan `oprim/bets/pending/BET-NNN/measurements/` for files matching `run-*.yaml`. If any exist, sort by filename (date-based) and read the most recent.
+**Check for measurement run result:** Scan `oprim/bets/BET-NNN/measurements/` for files matching `run-*.yaml`. If any exist, sort by filename (date-based) and read the most recent.
 
 **If a run result exists:** use it to pre-populate actuals and status for every metric. Skip step 3 for those metrics. Note the run date — include "Actuals from run: YYYY-MM-DD" in the review artifact.
 
@@ -40,12 +40,7 @@ Ask: reviewer name, decision quality notes.
 ### 5. Output path
 `oprim/reviews/YYYY-MM-DD-BET-NNN-kpi.md` (today's date)
 
-### 5b. Check for OKF frontmatter
-Read `oprim/templates/kpi-review.md`. If it begins with a YAML frontmatter block (`---` ... `---`), this workspace has OKF frontmatter enabled. Ask for a one-line description and comma-separated tags (derived from the reviewed bet's subject area). Prepare a frontmatter block with `type: kpi-review`, `title: <bet ID and title>`, `description: <description>`, `tags: [<tags>]`, `timestamp: <review date, ISO 8601>`, to prepend in step 6.
-If no frontmatter block is found in the template, skip this step — write the file with no frontmatter, matching current behavior.
-
 ### 6. Write the review file
-Prepend the frontmatter block from step 5b, if one was prepared.
 ```markdown
 # KPI Review: BET-NNN
 
@@ -61,7 +56,7 @@ Prepend the frontmatter block from step 5b, if one was prepared.
 <notes>
 
 ## Actions
-- [ ] Update bet-decision outcome section
+- [ ] Update bet.md outcome section
 - [ ] Update affected PDRs
 - [ ] Re-sequence impacted bets
 ```

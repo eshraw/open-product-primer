@@ -2,9 +2,10 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { type Check, checkSequenceIntegrity, checkSkillVersionDrift } from '../lib/integrity';
+import { type Check, checkBetIntegrity, checkSkillVersionDrift } from '../lib/integrity';
 import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts } from '../lib/validate-checks';
-import { foldDelta, resolveBetDirectory } from '../lib/spec-delta';
+import { foldDelta } from '../lib/spec-delta';
+import { resolveBetDir } from '../lib/bets';
 import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
 import { checkCrossProductRefs, RefResolver } from '../lib/portfolio/refs';
 import { checkObjectiveLinks } from '../lib/portfolio/objectives';
@@ -15,7 +16,7 @@ import { readWorkspaceMode } from '../lib/workspace-mode';
 function runChecks(projectRoot: string): Check[] {
   const checks: Check[] = [];
   runWorkspaceModeChecks(projectRoot, checks);
-  checkSequenceIntegrity(projectRoot, checks);
+  checkBetIntegrity(projectRoot, checks);
   const resolver = new RefResolver(projectRoot);
   checkCrossProductRefs(projectRoot, checks, resolver);
   checkObjectiveLinks(projectRoot, checks, resolver);
@@ -45,16 +46,16 @@ function printReport(checks: Check[]): void {
 }
 
 function runDiff(projectRoot: string, betIdInput: string): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  const resolvedDir = resolveBetDirectory(betsDir, betIdInput);
+  const resolved = resolveBetDir(projectRoot, betIdInput, { openOnly: true });
 
-  if (!resolvedDir) {
-    console.error(chalk.red(`Bet ${betIdInput} was not found in oprim/bets/pending/.`));
+  if (!resolved) {
+    console.error(chalk.red(`Bet ${betIdInput} was not found among the open bets in oprim/bets/.`));
     process.exitCode = 1;
     return;
   }
 
-  const specsDir = path.join(betsDir, resolvedDir, 'specs');
+  const resolvedDir = resolved.dirName;
+  const specsDir = path.join(resolved.dir, 'specs');
   if (!fs.existsSync(specsDir)) {
     console.log(`${resolvedDir} has no spec deltas to preview.`);
     return;

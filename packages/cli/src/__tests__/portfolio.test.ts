@@ -39,8 +39,8 @@ afterEach(() => {
   vi.mocked(select).mockReset().mockResolvedValue('openspec');
 });
 
-async function initPortfolio(okf = false, agents: string[] = ['claude']): Promise<void> {
-  vi.mocked(confirm).mockResolvedValueOnce(okf).mockResolvedValue(false);
+async function initPortfolio(agents: string[] = ['claude']): Promise<void> {
+  vi.mocked(confirm).mockResolvedValue(false);
   const args = ['--name', 'acme', '--mode', 'portfolio'];
   for (const a of agents) args.push('--agent', a);
   await initCommand().parseAsync(args, { from: 'user' });
@@ -51,9 +51,10 @@ describe('oprim init --mode portfolio', () => {
     await initPortfolio();
 
     // product scaffold still there
-    for (const rel of ['oprim/config.yaml', 'oprim/sequence.yaml', 'oprim/templates/bet-decision.md', 'oprim/decisions']) {
+    for (const rel of ['oprim/config.yaml', 'oprim/bets/_closed', 'oprim/templates/bet.md', 'oprim/decisions']) {
       expect(fs.existsSync(p(rel)), rel).toBe(true);
     }
+    expect(fs.existsSync(p('oprim/sequence.yaml'))).toBe(false);
     // portfolio layout
     for (const rel of [
       'oprim/handbook/overview.md',
@@ -99,18 +100,8 @@ describe('oprim init --mode portfolio', () => {
     expect(vi.mocked(select)).not.toHaveBeenCalled();
   });
 
-  it('OKF on: handbook and personal files carry typed frontmatter', async () => {
-    await initPortfolio(true);
-    const glossary = read('oprim', 'handbook', 'glossary.md');
-    expect(glossary.startsWith('---\n')).toBe(true);
-    expect(glossary).toContain('type: handbook');
-    expect(read('STATE.md')).toContain('type: pm-state');
-    expect(read('inbox.md')).toContain('type: inbox');
-    expect(read('wiki', 'log.md')).toContain('type: wiki-log');
-  });
-
-  it('OKF off: no frontmatter', async () => {
-    await initPortfolio(false);
+  it('handbook and personal files carry no frontmatter (OKF removed in BET-085)', async () => {
+    await initPortfolio();
     for (const rel of ['oprim/handbook/glossary.md', 'STATE.md', 'inbox.md', 'wiki/log.md']) {
       expect(read(rel).startsWith('# '), rel).toBe(true);
     }
@@ -131,7 +122,7 @@ describe('oprim init --mode portfolio', () => {
   });
 
   it('does not install the oprim-spec skill even if spec_framework is native', async () => {
-    await initPortfolio(false, ['claude', 'cursor']);
+    await initPortfolio(['claude', 'cursor']);
     installAgentSkills('claude', tmpDir, 'native');
     installAgentSkills('cursor', tmpDir, 'native');
     expect(fs.existsSync(p('.claude', 'skills', 'oprim-spec'))).toBe(false);
@@ -213,9 +204,9 @@ describe('portfolio checks', () => {
     });
   });
 
-  it('a specs/ directory under a pending bet is a required failure', async () => {
+  it('a specs/ directory under an open bet is a required failure', async () => {
     await initPortfolio();
-    fs.mkdirSync(p('oprim', 'bets', 'pending', 'BET-001-x', 'specs', 'cap'), { recursive: true });
+    fs.mkdirSync(p('oprim', 'bets', 'BET-001-x', 'specs', 'cap'), { recursive: true });
     const checks: Check[] = [];
     checkPortfolioNoSpecs(tmpDir, checks);
     expect(checks.some((c) => !c.pass && c.required && c.name.includes('BET-001-x'))).toBe(true);
@@ -298,7 +289,7 @@ describe('mode-gated workflow install', () => {
   });
 
   it('a portfolio-only workflow is installed in portfolio mode', async () => {
-    await initPortfolio(false, []);
+    await initPortfolio([]);
     overrideModes('explore', '[portfolio]');
     installAgentSkills('claude', tmpDir);
     expect(fs.existsSync(p('.claude', 'skills', 'oprim-explore', 'SKILL.md'))).toBe(true);

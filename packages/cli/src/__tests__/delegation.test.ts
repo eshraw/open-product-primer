@@ -11,6 +11,7 @@ import {
   qualifierNamesPortfolio,
 } from '../lib/portfolio/delegation';
 import { buildPortfolioView } from '../lib/portfolio/view';
+import { writeBet as writeBetFixture } from './helpers/bets';
 import { renderPortfolioTerminal } from '../lib/portfolio/render';
 import { checkCrossProductRefs } from '../lib/portfolio/refs';
 import { loadWorkflowSchema, workflowIdsFor } from '../lib/workflow-schema';
@@ -40,28 +41,29 @@ afterEach(() => {
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
-function writeBet(root: string, state: 'pending' | 'archived', dir: string, links: string[], decision = 'Build now'): void {
-  const betDir = path.join(root, 'oprim', 'bets', state, dir);
-  fs.mkdirSync(betDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(betDir, 'bet-decision.md'),
-    [`# Decision: ${dir.slice(0, 7)}`, '', '## Status', `- Decision: ${decision}`, '', '## Links', '- PDRs: None', ...links, ''].join('\n')
-  );
+/** A v4 bet: `open` → `status: decided` in `lane`; `done` → `bets/_closed/`. */
+function writeBet(root: string, state: 'open' | 'done', dir: string, links: string[], lane: 'now' | 'backlog' = 'backlog'): void {
+  writeBetFixture(root, {
+    id: dir.slice(0, 7),
+    slug: dir.slice(8),
+    status: state === 'open' ? 'decided' : 'done',
+    lane,
+    body: ['', '## Links', '- PDRs: None', ...links, ''].join('\n'),
+  });
 }
 
-function writeWorkspace(root: string, name: string, sequence = 'now: []\n', config = 'version: 1\n'): void {
+function writeWorkspace(root: string, name: string, config = 'version: 1\n'): void {
   fs.mkdirSync(path.join(root, '.oprim-context'), { recursive: true });
   fs.writeFileSync(path.join(root, '.oprim-context', 'context.yaml'), `name: ${name}\nversion: "1"\n`);
-  fs.mkdirSync(path.join(root, 'oprim'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'oprim', 'sequence.yaml'), sequence);
+  fs.mkdirSync(path.join(root, 'oprim', 'bets'), { recursive: true });
   fs.writeFileSync(path.join(root, 'oprim', 'config.yaml'), config);
 }
 
 /** A local product that registers the portfolio as `registeredAs` (default `acme-portfolio`, ≠ identity `acme`). */
-function product(name: string, sequence = 'now: []\n', registeredAs = 'acme-portfolio'): string {
+function product(name: string, registeredAs = 'acme-portfolio'): string {
   const dir = path.join(tmpRoot, name);
   const config = yaml.dump({ version: 1, remote_context: { enabled: true, sources: [{ name: registeredAs, path: '../acme' }] } });
-  writeWorkspace(dir, name, sequence, config);
+  writeWorkspace(dir, name, config);
   return dir;
 }
 
@@ -72,7 +74,7 @@ function writePortfolio(products: string[]): void {
       remote_context: { enabled: true, sources: products.map((p) => ({ name: p, path: `../${p}` })) },
       products: products.map((source) => ({ source })),
     });
-  writeWorkspace(portfolio, 'acme', 'now:\n  - id: BET-004\n    title: Payments\n', config);
+  writeWorkspace(portfolio, 'acme', config);
 }
 
 function run(): Check[] {
@@ -95,11 +97,11 @@ describe('parseDelegatedTo', () => {
 
   it('findDelegations reads one entry per product, across lines and comma lists', () => {
     writePortfolio(['checkout', 'search']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', [
+    writeBet(portfolio, 'open', 'BET-004-payments', [
       '- Delegated to: checkout:BET-031',
       '- Delegated to: search:pending-handoff',
     ]);
-    writeBet(portfolio, 'pending', 'BET-005-other', ['- Delegated to: `checkout:BET-032`, None']);
+    writeBet(portfolio, 'open', 'BET-005-other', ['- Delegated to: `checkout:BET-032`, None']);
     expect(findDelegations(portfolio).map((d) => [d.portfolioBet, 'raw' in d.target ? d.target.raw : 'handoff'])).toEqual([
       ['BET-004', 'checkout:BET-031'],
       ['BET-004', 'handoff'],
@@ -114,30 +116,30 @@ describe('checkDelegationLinks', () => {
   it('passes a matching pair, comparing the back-link qualifier by identity rather than string', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
 
     expect(qualifierNamesPortfolio(checkout, 'acme-portfolio', portfolio)).toBe(true);
     expect(qualifierNamesPortfolio(checkout, 'someone-else', portfolio)).toBe(false);
 
     const checks = run();
     expect(failures(checks)).toEqual([]);
-    expect(checks.map((c) => c.name)).toContain('delegation: BET-004 ↔ checkout:BET-031 (pending)');
+    expect(checks.map((c) => c.name)).toContain('delegation: BET-004 ↔ checkout:BET-031 (decided)');
   });
 
   it('also accepts the portfolio identity name as qualifier', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme:BET-004']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme:BET-004']);
     expect(failures(run())).toEqual([]);
   });
 
   it('back-link missing on the product side is a required failure', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', []);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', []);
 
     expect(failures(run())).toEqual([
       expect.objectContaining({ name: 'delegation: checkout:BET-031 has no back-link to BET-004', required: true }),
@@ -147,8 +149,8 @@ describe('checkDelegationLinks', () => {
   it('back-link pointing at another portfolio bet is a required failure naming both IDs', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-009']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-009']);
 
     const [f] = failures(run());
     expect(f.required).toBe(true);
@@ -157,14 +159,14 @@ describe('checkDelegationLinks', () => {
   });
 
   it('a back-link qualifier that resolves to a different workspace does not count', () => {
-    const checkout = product('checkout', 'now: []\n', 'elsewhere');
+    const checkout = product('checkout', 'elsewhere');
     writePortfolio(['checkout']);
     // `elsewhere` points at ../acme in the fixture; repoint it at a different workspace.
     writeWorkspace(path.join(tmpRoot, 'other'), 'other');
     const cfg = yaml.dump({ version: 1, remote_context: { enabled: true, sources: [{ name: 'elsewhere', path: '../other' }] } });
     fs.writeFileSync(path.join(checkout, 'oprim', 'config.yaml'), cfg);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: elsewhere:BET-004']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: elsewhere:BET-004']);
 
     expect(failures(run())[0]).toMatchObject({ required: true });
   });
@@ -172,7 +174,7 @@ describe('checkDelegationLinks', () => {
   it('a missing product bet is a required failure', () => {
     product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
     expect(failures(run())).toEqual([
       expect.objectContaining({ name: 'delegation: checkout:BET-031 not found in checkout', required: true }),
     ]);
@@ -180,7 +182,7 @@ describe('checkDelegationLinks', () => {
 
   it('a delegation to an unregistered source is a required failure', () => {
     writePortfolio([]);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: nowhere:pending-handoff']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: nowhere:pending-handoff']);
     expect(failures(run())).toEqual([expect.objectContaining({ required: true })]);
     expect(failures(run())[0].name).toContain('unknown source "nowhere"');
   });
@@ -188,7 +190,7 @@ describe('checkDelegationLinks', () => {
   it('a pending handoff passes, annotated pending handoff', () => {
     product('search');
     writePortfolio(['search']);
-    writeBet(portfolio, 'pending', 'BET-006-search', ['- Delegated to: search:pending-handoff']);
+    writeBet(portfolio, 'open', 'BET-006-search', ['- Delegated to: search:pending-handoff']);
     const checks = run();
     expect(failures(checks)).toEqual([]);
     expect(checks.map((c) => c.name)).toEqual(['delegation: BET-006 → search (pending handoff)']);
@@ -202,30 +204,30 @@ describe('checkDelegationLinks', () => {
     const checkout = product('checkout');
     const search = product('search');
     writePortfolio(['checkout', 'search']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031, search:BET-014']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
-    writeBet(search, 'pending', 'BET-014-index', []);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031, search:BET-014']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
+    writeBet(search, 'open', 'BET-014-index', []);
 
     const checks = run();
-    expect(checks.filter((c) => c.pass).map((c) => c.name)).toEqual(['delegation: BET-004 ↔ checkout:BET-031 (pending)']);
+    expect(checks.filter((c) => c.pass).map((c) => c.name)).toEqual(['delegation: BET-004 ↔ checkout:BET-031 (decided)']);
     expect(failures(checks).map((c) => c.name)).toEqual(['delegation: search:BET-014 has no back-link to BET-004']);
   });
 
-  it('an archived product bet still satisfies the pair', () => {
+  it('a closed (done) product bet still satisfies the pair', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'archived', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'done', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
     const checks = run();
     expect(failures(checks)).toEqual([]);
-    expect(checks[0].name).toContain('(archived)');
+    expect(checks[0].name).toContain('(done)');
   });
 
   it('a product back-link with no forward link is a required failure (pair on one side only)', () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', []);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
+    writeBet(portfolio, 'open', 'BET-004-payments', []);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
     expect(failures(run())).toEqual([
       expect.objectContaining({
         name: 'delegation: checkout:BET-031 says "Delegated from: acme-portfolio:BET-004" but BET-004 does not delegate to it',
@@ -237,8 +239,8 @@ describe('checkDelegationLinks', () => {
   it('an applied handoff not yet linked is a non-required nudge to run --link', () => {
     const search = product('search');
     writePortfolio(['search']);
-    writeBet(portfolio, 'pending', 'BET-006-search', ['- Delegated to: search:pending-handoff']);
-    writeBet(search, 'pending', 'BET-014-index', ['- Delegated from: acme-portfolio:BET-006']);
+    writeBet(portfolio, 'open', 'BET-006-search', ['- Delegated to: search:pending-handoff']);
+    writeBet(search, 'open', 'BET-014-index', ['- Delegated from: acme-portfolio:BET-006']);
     const [f] = failures(run());
     expect(f).toMatchObject({ required: false });
     expect(f.note).toBe('run /oprim:delegate BET-006 --to search --link BET-014');
@@ -247,8 +249,8 @@ describe('checkDelegationLinks', () => {
   it('oprim validate exits non-zero on a broken pair in a portfolio workspace', async () => {
     const checkout = product('checkout');
     writePortfolio(['checkout']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', []);
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031']);
+    writeBet(checkout, 'open', 'BET-031-wallet', []);
     vi.spyOn(process, 'cwd').mockReturnValue(portfolio);
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await validateCommand().parseAsync(['--json'], { from: 'user' });
@@ -273,30 +275,26 @@ function snapshotTree(dir: string): Record<string, string> {
 }
 
 describe('delegated status in the portfolio view', () => {
-  it('follows the product bet live: archiving it changes the view without touching any portfolio file', () => {
-    const checkout = product('checkout', 'now:\n  - id: BET-031\n    title: Wallet\n');
+  it('follows the product bet live: closing it changes the view without touching any portfolio file', () => {
+    const checkout = product('checkout');
     product('search');
     writePortfolio(['checkout', 'search']);
-    writeBet(portfolio, 'pending', 'BET-004-payments', ['- Delegated to: checkout:BET-031, search:pending-handoff']);
-    writeBet(checkout, 'pending', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004'], 'Defer');
+    writeBet(portfolio, 'open', 'BET-004-payments', ['- Delegated to: checkout:BET-031, search:pending-handoff']);
+    writeBet(checkout, 'open', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004'], 'now');
 
     const before = snapshotTree(portfolio);
     expect(buildPortfolioView(portfolio, '2027-01-01').delegations).toEqual([
-      { bet: 'BET-004', target: 'checkout:BET-031', state: 'now', decision: 'Defer' },
+      { bet: 'BET-004', target: 'checkout:BET-031', state: 'now' },
       { bet: 'BET-004', target: 'search', state: 'pending handoff' },
     ]);
 
-    // The product archives its bet: moves the directory and drops it from the board.
-    fs.mkdirSync(path.join(checkout, 'oprim', 'bets', 'archived'), { recursive: true });
-    fs.renameSync(
-      path.join(checkout, 'oprim', 'bets', 'pending', 'BET-031-wallet'),
-      path.join(checkout, 'oprim', 'bets', 'archived', 'BET-031-wallet')
-    );
-    fs.writeFileSync(path.join(checkout, 'oprim', 'sequence.yaml'), 'now: []\n');
+    // The product closes its bet: sets status: done, drops lane/rank and moves it to _closed/.
+    fs.rmSync(path.join(checkout, 'oprim', 'bets', 'BET-031-wallet'), { recursive: true });
+    writeBet(checkout, 'done', 'BET-031-wallet', ['- Delegated from: acme-portfolio:BET-004']);
 
     const view = buildPortfolioView(portfolio, '2027-01-01');
-    expect(view.delegations[0]).toEqual({ bet: 'BET-004', target: 'checkout:BET-031', state: 'archived' });
-    expect(renderPortfolioTerminal(view).join('\n')).toContain('BET-004 delegated → checkout:BET-031 (archived)');
+    expect(view.delegations[0]).toEqual({ bet: 'BET-004', target: 'checkout:BET-031', state: 'closed' });
+    expect(renderPortfolioTerminal(view).join('\n')).toContain('BET-004 delegated → checkout:BET-031 (closed)');
     expect(snapshotTree(portfolio)).toEqual(before);
   });
 });

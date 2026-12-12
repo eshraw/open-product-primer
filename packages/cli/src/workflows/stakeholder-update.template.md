@@ -31,7 +31,7 @@ Before drafting, ask 2–3 questions about what this audience already believes a
 - `oprim ovw --portfolio --json` — boards, delegations, objective coverage, overdue reviews.
 - `oprim/objectives/OBJ-*.md` — Active objectives and their key results.
 - KPI reviews under each workspace's `oprim/reviews/` — this portfolio's directly, each product's via `oprim context --source <product>` — keeping reviews dated inside the period.
-- Bet decisions for every bet mentioned (`## Status`, `## Expected outcomes`, `## Kill criteria`), plus `oprim/bets/archived/` entries archived inside the period (what shipped or was killed).
+- Bet decisions for every bet mentioned (`## Status`, `## Expected outcomes`, `## Kill criteria`), plus `oprim/bets/_closed/` entries closed inside the period (`status: done` shipped, `status: killed` was killed).
 - `rules.stakeholder-update` in `oprim/config.yaml`: if it is a string, or a map with a `text` key, apply that text as additional guidance.
 
 ### 4. Write the draft
@@ -49,7 +49,7 @@ Write `outputs/<YYYY-MM-DD>-stakeholder-update-<audience>.md`, where the date is
 <per Active objective: progress from reviews, with refs>
 
 ## Shipped and learned
-<archived bets and KPI review verdicts in the period, with refs>
+<closed bets and KPI review verdicts in the period, with refs>
 
 ## Now and next
 <what is in flight, with refs>

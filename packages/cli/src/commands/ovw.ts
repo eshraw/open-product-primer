@@ -2,11 +2,10 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import * as yaml from 'js-yaml';
 import { hyperlinkBetEntry } from '../lib/hyperlink';
 import { loadBetMeta, type BetMeta, type RiskLevel } from '../lib/bet-meta';
 import { readWorkspaceMode } from '../lib/workspace-mode';
-import { readOkfEnabledFromConfig } from '../lib/detect';
+import { loadBets, computeBoard, deriveUnlocks, type Bet } from '../lib/bets';
 import { buildPortfolioView } from '../lib/portfolio/view';
 import { renderPortfolioTerminal, renderPortfolioMarkdown } from '../lib/portfolio/render';
 
@@ -22,6 +21,37 @@ interface SequenceBoard {
   next?: SequenceBet[];
   later?: SequenceBet[];
   backlog?: SequenceBet[];
+}
+
+/**
+ * BET-085 — the board computed from bet.md frontmatter, in the shape the renderers use.
+ * `unlocks` is derived from other bets' `blocked_by`. Null (after printing why) when there is no
+ * workspace.
+ */
+function readBoard(projectRoot: string): { board: SequenceBoard; closed: Set<string> } | null {
+  if (!fs.existsSync(path.join(projectRoot, 'oprim'))) {
+    console.error("No oprim/ workspace found — run 'oprim init' first");
+    return null;
+  }
+  const { bets, layout } = loadBets(projectRoot);
+  if (layout === 'v3') console.error(chalk.yellow("This workspace is on the v3 layout — run 'oprim migrate'."));
+  const unlocks = deriveUnlocks(bets);
+  const toRow = (b: Bet): SequenceBet => ({
+    id: b.id,
+    title: b.title,
+    blocked_by: b.blocked_by.filter((r): r is string => typeof r === 'string'),
+    unlocks: unlocks.get(b.id) ?? [],
+  });
+  const computed = computeBoard(bets);
+  return {
+    board: {
+      now: computed.now.map(toRow),
+      next: computed.next.map(toRow),
+      later: computed.later.map(toRow),
+      backlog: computed.backlog.map(toRow),
+    },
+    closed: new Set(bets.filter((b) => b.closed).map((b) => b.id)),
+  };
 }
 
 function abbreviate(level: RiskLevel): string {
@@ -47,7 +77,7 @@ function renderBlockers(bet: SequenceBet): string {
 function renderLane(
   label: string,
   bets: SequenceBet[],
-  betsDir: string,
+  projectRoot: string,
   showMeta: boolean
 ): void {
   console.log(chalk.bold.cyan(`\n── ${label.toUpperCase()} ──`));
@@ -56,9 +86,9 @@ function renderLane(
     return;
   }
   for (const bet of bets) {
-    const entry = hyperlinkBetEntry(betsDir, bet.id, `${bet.id}  ${bet.title}`);
+    const entry = hyperlinkBetEntry(projectRoot, bet.id, `${bet.id}  ${bet.title}`);
     if (showMeta) {
-      const meta = loadBetMeta(betsDir, bet.id);
+      const meta = loadBetMeta(projectRoot, bet.id);
       const inline = renderInlineMeta(meta);
       const blockers = renderBlockers(bet);
       console.log(`  ${entry}  ${inline}${blockers}`);
@@ -73,7 +103,7 @@ function isElevated(level: RiskLevel): boolean {
   return level === 'Medium' || level === 'High';
 }
 
-function buildAdvisory(board: SequenceBoard, betsDir: string): string[] {
+function buildAdvisory(board: SequenceBoard, projectRoot: string, closed: Set<string>): string[] {
   const nudges: string[] = [];
   const now = board.now ?? [];
   const next = board.next ?? [];
@@ -89,7 +119,8 @@ function buildAdvisory(board: SequenceBoard, betsDir: string): string[] {
     const blockers = bet.blocked_by ?? [];
     const inFlightIds = new Set([...now.map((b) => b.id), ...next.map((b) => b.id)]);
     for (const blocker of blockers) {
-      if (!inFlightIds.has(blocker)) {
+      // A closed blocker is satisfied (BET-085).
+      if (!inFlightIds.has(blocker) && !closed.has(blocker)) {
         nudges.push(`${bet.id} may be stuck — its blocker ${blocker} is not in a flight lane`);
       }
     }
@@ -99,7 +130,7 @@ function buildAdvisory(board: SequenceBoard, betsDir: string): string[] {
   const inFlightIds = new Set([...now.map((b) => b.id), ...next.map((b) => b.id)]);
   const metaCache = new Map<string, BetMeta>();
   const getMeta = (betId: string): BetMeta => {
-    if (!metaCache.has(betId)) metaCache.set(betId, loadBetMeta(betsDir, betId));
+    if (!metaCache.has(betId)) metaCache.set(betId, loadBetMeta(projectRoot, betId));
     return metaCache.get(betId)!;
   };
 
@@ -192,7 +223,7 @@ function runPortfolioView(projectRoot: string, opts: OvwOptions): void {
 
   if (opts.write) {
     const out = path.join(projectRoot, 'oprim', 'portfolio-view.md');
-    fs.writeFileSync(out, renderPortfolioMarkdown(view, readOkfEnabledFromConfig(projectRoot)));
+    fs.writeFileSync(out, renderPortfolioMarkdown(view));
     if (!opts.json) console.log('Written: oprim/portfolio-view.md');
   }
   if (opts.json) {
@@ -219,23 +250,12 @@ export function ovwCommand(): Command {
         process.exit(1);
         return;
       }
-      const sequencePath = path.join(projectRoot, 'oprim', 'sequence.yaml');
-      const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-
-      if (!fs.existsSync(sequencePath)) {
-        console.error("No oprim/sequence.yaml found — run 'oprim init' first");
+      const loaded = readBoard(projectRoot);
+      if (!loaded) {
         process.exit(1);
         return;
       }
-
-      let board: SequenceBoard;
-      try {
-        board = (yaml.load(fs.readFileSync(sequencePath, 'utf-8')) as SequenceBoard) ?? {};
-      } catch {
-        console.error('Failed to parse oprim/sequence.yaml');
-        process.exit(1);
-        return;
-      }
+      const { board, closed } = loaded;
 
       const lanes: Array<{ key: keyof SequenceBoard; label: string; showMeta: boolean }> = [
         { key: 'now', label: 'now', showMeta: true },
@@ -245,10 +265,10 @@ export function ovwCommand(): Command {
       ];
 
       for (const { key, label, showMeta } of lanes) {
-        renderLane(label, board[key] ?? [], betsDir, showMeta);
+        renderLane(label, board[key] ?? [], projectRoot, showMeta);
       }
 
-      const nudges = buildAdvisory(board, betsDir);
+      const nudges = buildAdvisory(board, projectRoot, closed);
       if (nudges.length > 0) {
         console.log(chalk.bold.yellow('\n── ADVISORY ──'));
         for (const nudge of nudges) {

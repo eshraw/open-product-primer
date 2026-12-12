@@ -622,41 +622,60 @@ describe('installAgentSkills', () => {
 // oprim-note skill content ─────────────────────────────────────────────────────
 
 describe('oprim-note skill', () => {
-  it('instructs NOTE-NNN id scanning, self-seeding tags, and the OKF-tier check', () => {
+  it('instructs NOTE-NNN id scanning and self-seeding tags, with no OKF tier (BET-085)', () => {
     const content = CLAUDE_SKILLS['oprim-note'];
     expect(content).toContain('name: oprim-note');
     expect(content).toContain('NOTE-(\\d+)-');
     expect(content).toContain('notes.tags');
     expect(content).toContain('accepted, never rejected');
-    expect(content).toContain('oprim/templates/note.md');
-    expect(content).toContain('description:');
+    expect(content).not.toContain('OKF');
+    expect(content).not.toContain('okf');
   });
 });
 
-// bet-032 — bets live under oprim/bets/pending/, ID scanning spans pending+archived ─
+// BET-085 — bets live in oprim/bets/ (open) and oprim/bets/_closed/; state is bet.md frontmatter ─
 
-describe('oprim-bet skill — bet ID scanning spans pending/ and archived/ (bet-032)', () => {
-  it('creates new bet directories under oprim/bets/pending/', () => {
+describe('oprim-bet skill — v4 layout (BET-085)', () => {
+  it('creates oprim/bets/BET-NNN-<slug>/bet.md with backlog frontmatter and edits no other file', () => {
     const content = CLAUDE_SKILLS['oprim-bet'];
-    expect(content).toContain('oprim/bets/pending/BET-NNN-<slug>/bet-decision.md');
+    expect(content).toContain('oprim/bets/BET-NNN-<slug>/bet.md');
+    expect(content).toContain('status: decided\nlane: backlog\nrank: <rank from step 4b>\nblocked_by: []');
+    expect(content).toContain('Do not edit any other file');
+    expect(content).not.toContain('sequence.yaml backlog');
+    expect(content).not.toMatch(/^- Decision:/m);
   });
 
-  it('scans both oprim/bets/pending/ and oprim/bets/archived/ for the next BET ID', () => {
+  it('scans both oprim/bets/ and oprim/bets/_closed/ for the next BET ID', () => {
     const content = CLAUDE_SKILLS['oprim-bet'];
-    expect(content).toContain('Scan both \`oprim/bets/pending/\` and \`oprim/bets/archived/\`');
+    expect(content).toContain('Scan both \`oprim/bets/\` (open bets) and \`oprim/bets/_closed/\` (closed bets)');
   });
 });
 
-describe('oprim-archive skill — moves from oprim/bets/pending/, not the flat directory (bet-032)', () => {
-  it('resolves the bet directory under oprim/bets/pending/', () => {
+describe('oprim-archive skill — closes a bet in its own frontmatter (BET-085)', () => {
+  it('sets status, drops lane/rank and moves the bet to _closed/', () => {
     const content = CLAUDE_SKILLS['oprim-archive'];
-    expect(content).toContain('oprim/bets/pending/');
-    expect(content).not.toContain('oprim/bets/<resolved-dir>');
+    expect(content).toContain('set the frontmatter `status:` to `done` (or `killed`) and delete the `lane:` and `rank:` lines');
+    expect(content).toContain('mv oprim/bets/<resolved-dir> oprim/bets/_closed/<resolved-dir>');
+    // bets/pending is only named to detect a v3 workspace and point at `oprim migrate`.
+    expect(content).not.toContain('bets/pending/<');
+    expect(content).not.toContain('bets/archived');
+    expect(content).toContain('oprim migrate');
   });
 
-  it('moves the resolved bet directory from pending/ to archived/', () => {
+  it('warns on dependents from other bets\' blocked_by without editing them', () => {
     const content = CLAUDE_SKILLS['oprim-archive'];
-    expect(content).toContain('mv oprim/bets/pending/<resolved-dir> oprim/bets/archived/<resolved-dir>');
+    expect(content).toContain('whose `blocked_by` list contains the target bet ID');
+    expect(content).toContain('Do **not** edit the dependent bets');
+  });
+});
+
+describe('oprim-sequence skill — moves edit one bet (BET-085)', () => {
+  it('computes the board from frontmatter and edits only the moved bet\'s lane/rank', () => {
+    const content = CLAUDE_SKILLS['oprim-sequence'];
+    expect(content).toContain('change only `lane:` and `rank:` in the frontmatter');
+    expect(content).toContain('between 10 and 20 → 15');
+    expect(content).not.toContain('generate-sequence-view');
+    expect(content).not.toContain('Write sequence.yaml');
   });
 });
 
@@ -696,21 +715,21 @@ describe('rules.<artifact> guidance in generated skill content', () => {
   });
 });
 
-// bet-031 — oprim-pdr regenerates the decisions rollup view after writing a PDR ────
+// BET-085 — the generated decisions view is gone; no workflow regenerates it ────────
 
-describe('decisions-view regeneration in oprim-pdr', () => {
-  it('Claude oprim-pdr skill runs generate-decisions-view.js', () => {
-    expect(CLAUDE_SKILLS['oprim-pdr']).toContain('generate-decisions-view.js');
-  });
-
-  it('Cursor oprim-pdr command wrapper runs generate-decisions-view.js', () => {
-    expect(CURSOR_COMMANDS['oprim-pdr.md']).toContain('generate-decisions-view.js');
-  });
-
-  it('Codex/Gemini/Poolside/Vibe/Qwen/Kimi/DSH inline workflow text runs generate-decisions-view.js', () => {
-    for (const instructions of [codexInstructions(), geminiInstructions(), poolsideInstructions(), vibeInstructions(), qwenInstructions(), kimiInstructions(), dshInstructions()]) {
-      expect(instructions).toContain('generate-decisions-view.js');
-    }
+describe('no generated views (BET-085)', () => {
+  it('no installed workflow mentions the view scripts', () => {
+    const all = [
+      ...Object.values(CLAUDE_SKILLS),
+      ...Object.values(CURSOR_COMMANDS),
+      codexInstructions(),
+      geminiInstructions(),
+      poolsideInstructions(),
+    ].join('\n');
+    expect(all).not.toContain('generate-decisions-view');
+    expect(all).not.toContain('generate-sequence-view');
+    expect(all).not.toMatch(/oprim\/bets\/pending\/(BET|<)/);
+    expect(all).not.toContain('oprim/bets/archived');
   });
 });
 
@@ -993,7 +1012,7 @@ describe('promote command branches on speccing framework', () => {
 // bet-024 — spec-dir lifecycle: delta authoring writes under the bet dir ───────
 
 describe('oprim-spec skill — delta authoring scoped to an active bet (bet-024)', () => {
-  it('resolves an active bet and writes the delta under oprim/bets/pending/, not oprim/specs/ directly', () => {
+  it('resolves an open bet and writes the delta under oprim/bets/<dir>/, not oprim/specs/ directly', () => {
     installAgentSkills('claude', tmpDir, 'native');
     const content = fs.readFileSync(
       path.join(tmpDir, '.claude', 'skills', 'oprim-spec', 'SKILL.md'),
@@ -1001,7 +1020,7 @@ describe('oprim-spec skill — delta authoring scoped to an active bet (bet-024)
     );
 
     expect(content).toContain('Which bet is this spec change for?');
-    expect(content).toContain('oprim/bets/pending/<resolved-bet-dir>/specs/<capability>/spec.md');
+    expect(content).toContain('oprim/bets/<resolved-bet-dir>/specs/<capability>/spec.md');
     expect(content).toContain('never writes to \`oprim/specs/\` directly');
     expect(content).toContain('## ADDED Requirements');
     expect(content).toContain('## MODIFIED Requirements');
@@ -1024,7 +1043,7 @@ describe('promote (native): links a delta path, not a direct current-truth write
   it('promote.md tells the agent to write a delta and defer merge to archive', () => {
     installAgentSkills('claude', tmpDir, 'native');
     const content = fs.readFileSync(path.join(tmpDir, '.claude', 'commands', 'oprim', 'promote.md'), 'utf-8');
-    expect(content).toContain('oprim/bets/pending/BET-XXX/specs/<capability>/spec.md');
+    expect(content).toContain('oprim/bets/BET-XXX/specs/<capability>/spec.md');
     expect(content).toContain('Spec (delta):');
     expect(content).toContain('merge-on-archive will fold the delta');
   });
@@ -1040,7 +1059,7 @@ describe('oprim-archive skill — merge-on-archive spec-delta folding (bet-024)'
 
   it('detects a specs/ directory on the bet before moving it', () => {
     const content = readArchiveSkill();
-    expect(content).toContain('oprim/bets/pending/<resolved-dir>/specs/');
+    expect(content).toContain('oprim/bets/<resolved-dir>/specs/');
     expect(content).toContain('Fold spec deltas into current truth');
   });
 
@@ -1090,8 +1109,8 @@ describe('oprim-archive skill — merge-on-archive spec-delta folding (bet-024)'
   it('reports merged capabilities alongside the existing archive report fields', () => {
     const content = readArchiveSkill();
     expect(content).toContain('**Spec deltas merged:**');
-    expect(content).toContain('**Archived to:**');
-    expect(content).toContain('**Removed from sequence.yaml:**');
+    expect(content).toContain('**Moved to:** oprim/bets/_closed/<resolved-dir>/');
+    expect(content).toContain('**Status:** done | killed');
   });
 });
 
@@ -1114,7 +1133,7 @@ describe('oprim-spec skill — proposal/design/tasks generation gate (bet-033)',
   it('checks for existing design/tasks before writing the spec delta', () => {
     const content = readSpecSkill();
     expect(content).toContain('Check for existing design/tasks artifacts');
-    expect(content).toContain('already exist in `oprim/bets/pending/<resolved-bet-dir>/`');
+    expect(content).toContain('already exist in `oprim/bets/<resolved-bet-dir>/`');
     expect(content).not.toContain('proposal.md');
   });
 
@@ -1352,7 +1371,7 @@ describe('oprim-explore skill installation (bet-029)', () => {
     const skillPath = path.join(tmpDir, '.claude', 'skills', 'oprim-explore', 'SKILL.md');
     expect(fs.existsSync(skillPath)).toBe(true);
     const content = fs.readFileSync(skillPath, 'utf-8');
-    expect(content).toContain('never writes a `bet-decision.md`');
+    expect(content).toContain('never writes a `bet.md`');
     expect(content).toContain('/oprim:bet');
 
     const cmdPath = path.join(tmpDir, '.claude', 'commands', 'oprim', 'explore.md');

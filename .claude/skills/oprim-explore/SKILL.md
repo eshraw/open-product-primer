@@ -9,7 +9,7 @@ Investigate a problem or opportunity and compare candidate framings, before any 
 
 ## What you're doing
 
-Explore is read-only and non-committal: it never writes a `bet-decision.md`. Use it when you've noticed a problem or opportunity but haven't yet converged on what to build, or when there are multiple plausible approaches worth weighing before committing to one. Once a candidate framing is worth committing to, hand off to `/oprim:bet` to draft the decision artifact — that boundary is deliberate, so explore doesn't duplicate `oprim-bet`'s job or drift into writing decisions itself.
+Explore is read-only and non-committal: it never writes a `bet.md`. Use it when you've noticed a problem or opportunity but haven't yet converged on what to build, or when there are multiple plausible approaches worth weighing before committing to one. Once a candidate framing is worth committing to, hand off to `/oprim:bet` to draft the decision artifact — that boundary is deliberate, so explore doesn't duplicate `oprim-bet`'s job or drift into writing decisions itself.
 
 ## Steps
 
@@ -33,12 +33,12 @@ Scan `oprim/notes/` for files matching `NOTE-*.md`. Using the same keywords from
 If `oprim/notes/` is empty or missing, or nothing matches, state that plainly and continue.
 
 ### 4. Surface related bets
-Scan `oprim/bets/pending/` and `oprim/bets/archived/` for `bet-decision.md` files whose title or `## Why now` section mentions the keywords from step 2. List matches, noting whether each is pending or archived:
+Scan `oprim/bets/` and `oprim/bets/_closed/` for `bet.md` files whose title or `## Why now` section mentions the keywords from step 2. List matches, noting whether each is open or closed:
 
 **Related bets:**
-- BET-NNN: <title> — <pending/archived> (`oprim/bets/<pending|archived>/BET-NNN.../bet-decision.md`)
+- BET-NNN: <title> — <open/closed> (`oprim/bets/[_closed/]BET-NNN.../bet.md`)
 
-An archived match with a similar problem statement is worth flagging explicitly — it may mean this ground has been covered before.
+A closed match with a similar problem statement is worth flagging explicitly — it may mean this ground has been covered before.
 
 ### 5. Gather candidate framings
 Ask: "What are the candidate approaches or framings worth comparing? (list as many as you'd like — one is fine if you already have a clear direction)"

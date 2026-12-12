@@ -4,8 +4,9 @@ import * as fs from 'fs';
 import chalk from 'chalk';
 import { readAgentsFromConfig } from '../lib/detect';
 import { scanCriteriaForSourceType } from '../lib/measure';
-import { type Check, checkSequenceIntegrity, checkSkillVersionDrift } from '../lib/integrity';
+import { type Check, checkBetIntegrity, checkSkillVersionDrift } from '../lib/integrity';
 import { checkLegacySpecFormat } from '../lib/validate-checks';
+import { loadBets } from '../lib/bets';
 import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
 import { checkCrossProductRefs, RefResolver } from '../lib/portfolio/refs';
 import { checkObjectiveLinks } from '../lib/portfolio/objectives';
@@ -181,14 +182,6 @@ export function doctorCommand(): Command {
       // BET-075 — invalid mode value always; portfolio scaffold + no-specs only in portfolio mode.
       runWorkspaceModeChecks(projectRoot, checks);
 
-      const sequenceExists = fs.existsSync(path.join(primerDir, 'sequence.yaml'));
-      checks.push({
-        name: 'config: oprim/sequence.yaml',
-        pass: sequenceExists,
-        note: sequenceExists ? undefined : "Run 'oprim init' to create",
-        required: true,
-      });
-
       const openspecPresent = fs.existsSync(path.join(projectRoot, 'openspec'));
       checks.push({
         name: 'integration: OpenSpec',
@@ -236,27 +229,19 @@ export function doctorCommand(): Command {
       });
 
       // ── Discovery checks — warn if bet is missing discovery.md ───────────────
-      const betsDir = path.join(primerDir, 'bets', 'pending');
-      if (fs.existsSync(betsDir)) {
-        const betEntries = fs.readdirSync(betsDir, { withFileTypes: true });
-        for (const entry of betEntries) {
-          if (!entry.isDirectory()) continue;
-          if (entry.name === 'archived') continue;
-          const betDir = path.join(betsDir, entry.name);
-          const hasDecision = fs.existsSync(path.join(betDir, 'bet-decision.md'));
-          if (!hasDecision) continue;
-          const hasDiscovery = fs.existsSync(path.join(betDir, 'discovery.md'));
-          checks.push({
-            name: `discovery: ${entry.name}/discovery.md`,
-            pass: hasDiscovery,
-            note: hasDiscovery ? undefined : 'discovery.md missing — consider adding discovery context',
-            required: false,
-          });
-        }
+      for (const bet of loadBets(projectRoot).bets) {
+        if (bet.closed || !bet.file) continue;
+        const hasDiscovery = fs.existsSync(path.join(bet.dir, 'discovery.md'));
+        checks.push({
+          name: `discovery: ${bet.dirName}/discovery.md`,
+          pass: hasDiscovery,
+          note: hasDiscovery ? undefined : 'discovery.md missing — consider adding discovery context',
+          required: false,
+        });
       }
 
-      // ── Sequence integrity checks ─────────────────────────────────────────────
-      checkSequenceIntegrity(projectRoot, checks);
+      // ── Bet frontmatter + board integrity (BET-085) ───────────────────────────
+      checkBetIntegrity(projectRoot, checks);
 
       // ── Skill version drift checks ────────────────────────────────────────────
       checkSkillVersionDrift(projectRoot, checks);

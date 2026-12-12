@@ -21,7 +21,7 @@ Usage: `/oprim:delegate <BET-NNN> --to <product>` (and later, for a git product,
 Read `oprim/config.yaml`. If `mode:` is not `portfolio`, stop: "Delegation runs from a portfolio workspace (`oprim init --mode portfolio`)."
 
 ### 2. Resolve the portfolio bet
-Parse `<BET-NNN>` from the arguments (accept `BET-4`, `bet-004`, `4` → `BET-004`). Find `oprim/bets/pending/BET-NNN-*/bet-decision.md`. If it is missing (or only archived), stop and say so. If no ID was given, list the pending bets and ask which one.
+Parse `<BET-NNN>` from the arguments (accept `BET-4`, `bet-004`, `4` → `BET-004`). Find `oprim/bets/BET-NNN-*/bet.md`. If it is missing (or only closed, under `oprim/bets/_closed/`), stop and say so. If no ID was given, list the open bets and ask which one.
 
 ### 3. Resolve the product
 Parse `--to <product>`; if absent, list the `products:` entries in `oprim/config.yaml` (skip `status: sunset`) and ask which one.
@@ -38,7 +38,7 @@ Only when `--link` is given:
 3. Suggest deleting `outputs/handoffs/<product>-BET-NNN.md`, which has served its purpose. Stop here.
 
 ### 4. Work out the product's IDs and qualifier
-- **Product bet ID:** scan the product's `oprim/bets/pending/` and `oprim/bets/archived/` for directories matching `BET-(\d+)(-[^/]*)?` — the same rule as `oprim-bet` — and take max+1, zero-padded to 3 digits (`001` if none). For a git product, read these from `oprim context --source <product>` and mark the ID as *proposed*: the product team assigns the final ID when they apply the handoff.
+- **Product bet ID:** scan the product's `oprim/bets/` and `oprim/bets/_closed/` for directories matching `BET-(\d+)(-[^/]*)?` — the same rule as `oprim-bet` — and take max+1, zero-padded to 3 digits (`001` if none). For a git product, read these from `oprim context --source <product>` and mark the ID as *proposed*: the product team assigns the final ID when they apply the handoff.
 - **Portfolio qualifier:** the back-link must use the name *the product* registered this portfolio under. Read the product's `oprim/config.yaml` `remote_context.sources` and find the entry pointing at this workspace (a `path:` that resolves here, or a `git:` URL for this repo). If none exists, use this workspace's identity name from `.oprim-context/context.yaml` and tell the user the product must register the portfolio under that name (`oprim context register … --name <name>`) for the link to validate.
 
 ### 5. Draft the product bet
@@ -47,11 +47,20 @@ Propose from the portfolio bet, then let the user edit each:
 - **Why now**, **Expected outcomes**, **Kill criteria / rollback trigger**.
 - **Objectives:** the portfolio bet's objectives, qualified to the portfolio — `OBJ-003` becomes `<qualifier>:OBJ-003`.
 
-Ask fresh, because the product owns them: **Owner**, **Review date**, **Decision** (default `Defer` — the product team decides whether to build), **Door type** and the four **risk** levels with rationale.
+Ask fresh, because the product owns them: **Owner**, **Review date**, **Door type** and the four **risk** levels with rationale. The product bet always lands at the end of the product's backlog — the product team decides whether and when to build it.
 
 Slug: as `oprim-bet` (lowercase, non-alphanumerics → `-`, collapse, trim, max 40 chars at a hyphen boundary).
 
-The draft uses the `oprim-bet` bet-decision layout, with these `## Links`:
+The draft uses the `oprim-bet` layout. Its frontmatter places it at the end of the product's backlog — `rank` is the highest `rank` among the product's open bets with `lane: backlog`, plus 10 (`10` if none):
+```
+---
+status: decided
+lane: backlog
+rank: <rank>
+blocked_by: []
+---
+```
+and these `## Links`:
 ```
 ## Links
 - PDRs: None
@@ -59,22 +68,14 @@ The draft uses the `oprim-bet` bet-decision layout, with these `## Links`:
 - Delegated from: <qualifier>:BET-NNN
 - OpenSpec change: <to be filled when promoted>
 ```
-and this backlog entry for the product's `oprim/sequence.yaml`:
-```yaml
-- title: "<title>"
-  id: BET-MMM
-  blocked_by: []
-  unlocks: []
-  requires_pdrs: []
-```
+Nothing else in the product changes: there is no `sequence.yaml` — the frontmatter is the product's board entry. If the product still has `oprim/sequence.yaml` or `oprim/bets/pending/`, it is on the v3 layout: stop and tell the user its team must run `oprim migrate` first.
 
 ### 6. Local product — confirm, then write
-1. Re-scan the product's `oprim/bets/{pending,archived}/` immediately before confirming (another session may have created a bet) and recompute `BET-MMM` if needed.
-2. Show the user, in full: the target path `<product path>/oprim/bets/pending/BET-MMM-<slug>/bet-decision.md`, the complete file content, the backlog entry, and the one line that will be added to the portfolio bet (`- Delegated to: <product>:BET-MMM`).
+1. Re-scan the product's `oprim/bets/` and `oprim/bets/_closed/` immediately before confirming (another session may have created a bet) and recompute `BET-MMM` if needed.
+2. Show the user, in full: the target path `<product path>/oprim/bets/BET-MMM-<slug>/bet.md`, the complete file content (frontmatter included), and the one line that will be added to the portfolio bet (`- Delegated to: <product>:BET-MMM`).
 3. Ask: "Write these files to <product>? (y/N)". Anything other than an explicit yes means **no**: write nothing anywhere, change nothing in the portfolio bet, and stop.
 4. On yes, and only then:
-   - create `<product path>/oprim/bets/pending/BET-MMM-<slug>/bet-decision.md`;
-   - append the backlog entry to `<product path>/oprim/sequence.yaml` (read → parse → append to `backlog` → write back, 2-space indentation; if the file does not exist, stop before writing anything and tell the user to run `oprim init` in the product);
+   - create `<product path>/oprim/bets/BET-MMM-<slug>/bet.md`;
    - add `- Delegated to: <product>:BET-MMM` to the portfolio bet's `## Links` (above `- OpenSpec change:`), keeping any existing `Delegated to:` lines for other products.
 5. Do not stage, commit or push in the product repository — tell the user the product team reviews and commits the change themselves.
 
@@ -85,15 +86,12 @@ Write `outputs/handoffs/<product>-BET-NNN.md` in **this** workspace (create `out
 
 <2–4 sentence note to the product owner: what the portfolio is asking for, the objective it serves, and that the team owns the decision, owner, review date and risks.>
 
-## 1. Create oprim/bets/pending/BET-MMM-<slug>/bet-decision.md
+## 1. Create oprim/bets/BET-MMM-<slug>/bet.md
 (BET-MMM is proposed — use your next free ID if it is taken.)
 
-<the complete bet-decision.md from step 5, including "- Delegated from: <qualifier>:BET-NNN">
+<the complete bet.md from step 5, frontmatter included (recompute `rank` against your own backlog), with "- Delegated from: <qualifier>:BET-NNN">
 
-## 2. Append to oprim/sequence.yaml backlog
-<the YAML backlog entry>
-
-## 3. Tell the portfolio
+## 2. Tell the portfolio
 Once committed, the portfolio PM runs:
 /oprim:delegate BET-NNN --to <product> --link <your BET ID>
 ```

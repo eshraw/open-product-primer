@@ -1,6 +1,6 @@
 // BET-075 / PDR-001 — portfolio-only scaffold templates. Kept out of lib/templates.ts so the
 // product templates' diff stays zero.
-import { configTemplate, okfFrontmatter } from '../templates';
+import { configTemplate } from '../templates';
 
 /**
  * Product config + `mode: portfolio` (right after `version:`) + `products: []`. The portfolio
@@ -9,15 +9,10 @@ import { configTemplate, okfFrontmatter } from '../templates';
 export function portfolioConfigTemplate(
   projectName: string,
   openspecEnabled: boolean,
-  graphifyEnabled: boolean,
-  okfEnabled: boolean
+  graphifyEnabled: boolean
 ): string {
-  const base = configTemplate(projectName, openspecEnabled, graphifyEnabled, okfEnabled, 'none');
+  const base = configTemplate(projectName, openspecEnabled, graphifyEnabled, 'none');
   return base.replace(/^version: 1\n/, 'version: 1\nmode: portfolio\n') + 'products: []\n';
-}
-
-function withFrontmatter(okfEnabled: boolean, type: string, title: string, body: string): string {
-  return okfEnabled ? okfFrontmatter(type, title) + body : body;
 }
 
 const handbookOverviewBody = `# Overview
@@ -101,13 +96,8 @@ Active
 <why this objective, why this period; link the PDR or handbook principle it serves>
 `;
 
-export function objectiveTemplate(okfEnabled: boolean): string {
-  if (!okfEnabled) return objectiveBody;
-  const frontmatter = okfFrontmatter('objective', '<Objective title>').replace(
-    /\n---\n\n$/,
-    '\nperiod: "<e.g. 2027-Q1>"\nstatus: Active\n---\n\n'
-  );
-  return frontmatter + objectiveBody;
+export function objectiveTemplate(): string {
+  return objectiveBody;
 }
 
 export interface PortfolioScaffoldFile {
@@ -117,16 +107,16 @@ export interface PortfolioScaffoldFile {
 }
 
 /** Every file the portfolio scaffold writes (never overwriting) on top of the product scaffold. */
-export function portfolioScaffoldFiles(okfEnabled: boolean): PortfolioScaffoldFile[] {
+export function portfolioScaffoldFiles(): PortfolioScaffoldFile[] {
   return [
-    { path: 'oprim/handbook/overview.md', content: withFrontmatter(okfEnabled, 'handbook', 'Overview', handbookOverviewBody) },
-    { path: 'oprim/handbook/principles.md', content: withFrontmatter(okfEnabled, 'handbook', 'Principles', handbookPrinciplesBody) },
-    { path: 'oprim/handbook/glossary.md', content: withFrontmatter(okfEnabled, 'handbook', 'Glossary', handbookGlossaryBody) },
+    { path: 'oprim/handbook/overview.md', content: handbookOverviewBody },
+    { path: 'oprim/handbook/principles.md', content: handbookPrinciplesBody },
+    { path: 'oprim/handbook/glossary.md', content: handbookGlossaryBody },
     { path: 'oprim/objectives/.gitkeep', content: '' },
-    { path: 'oprim/templates/objective.md', content: objectiveTemplate(okfEnabled) },
-    { path: 'STATE.md', content: withFrontmatter(okfEnabled, 'pm-state', 'State', stateBody) },
-    { path: 'inbox.md', content: withFrontmatter(okfEnabled, 'inbox', 'Inbox', inboxBody) },
-    { path: 'wiki/log.md', content: withFrontmatter(okfEnabled, 'wiki-log', 'Wiki log', wikiLogBody) },
+    { path: 'oprim/templates/objective.md', content: objectiveTemplate() },
+    { path: 'STATE.md', content: stateBody },
+    { path: 'inbox.md', content: inboxBody },
+    { path: 'wiki/log.md', content: wikiLogBody },
     { path: 'wiki/people/.gitkeep', content: '' },
     { path: 'wiki/products/.gitkeep', content: '' },
     { path: 'wiki/decisions/.gitkeep', content: '' },

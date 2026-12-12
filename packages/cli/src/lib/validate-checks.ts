@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import { type Check } from './integrity';
+import { BET_FILE } from './bets';
 import { parseRequirementHeaders, parseCurrentTruthHeaders, findCrossBetConflicts, readCurrentTruth } from './spec-delta';
 
 function normalizeHeader(header: string): string {
@@ -12,11 +13,13 @@ function extractBetId(dirName: string): string {
   return match ? match[1]! : dirName;
 }
 
+/** Open bet directories: `oprim/bets/BET-*` (closed bets live in `oprim/bets/_closed/`). */
 function activeBetDirs(betsDir: string): fs.Dirent[] {
   if (!fs.existsSync(betsDir)) return [];
   return fs
     .readdirSync(betsDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name !== 'archived');
+    .filter((e) => e.isDirectory() && /^BET-\d+/.test(e.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function isPromoted(betDecisionContent: string): boolean {
@@ -33,15 +36,15 @@ export function isPromoted(betDecisionContent: string): boolean {
 }
 
 /**
- * Flags a promoted bet (one whose bet-decision.md links a non-placeholder OpenSpec
+ * Flags a promoted bet (one whose bet.md links a non-placeholder OpenSpec
  * change) that has no criteria.yaml alongside it. Un-promoted bets are not checked.
  */
 export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
+  const betsDir = path.join(projectRoot, 'oprim', 'bets');
 
   for (const entry of activeBetDirs(betsDir)) {
     const betDir = path.join(betsDir, entry.name);
-    const decisionPath = path.join(betDir, 'bet-decision.md');
+    const decisionPath = path.join(betDir, BET_FILE);
     if (!fs.existsSync(decisionPath)) continue;
 
     const content = fs.readFileSync(decisionPath, 'utf-8');
@@ -53,7 +56,7 @@ export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): 
       checks.push({
         name: `bet: ${betId} promoted without criteria.yaml`,
         pass: false,
-        note: `Add criteria.yaml to oprim/bets/pending/${entry.name}/, or run the oprim-criteria skill`,
+        note: `Add criteria.yaml to oprim/bets/${entry.name}/, or run the oprim-criteria skill`,
         required: false,
       });
     }
@@ -65,7 +68,7 @@ export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): 
  * longer text-matches (whitespace-insensitive) current truth.
  */
 export function checkSpecDeltaDrift(projectRoot: string, checks: Check[]): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
+  const betsDir = path.join(projectRoot, 'oprim', 'bets');
 
   for (const entry of activeBetDirs(betsDir)) {
     const betId = extractBetId(entry.name);
@@ -102,7 +105,7 @@ export function checkSpecDeltaDrift(projectRoot: string, checks: Check[]): void 
 
 /** Surfaces overlapping requirement headers across active bets' spec deltas. */
 export function checkCrossBetConflicts(projectRoot: string, checks: Check[]): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
+  const betsDir = path.join(projectRoot, 'oprim', 'bets');
   for (const conflict of findCrossBetConflicts(betsDir)) {
     checks.push({
       name: `spec-delta: ${extractBetId(conflict.betA)} and ${extractBetId(conflict.betB)} both touch "${conflict.header}" in ${conflict.capability} [criticality: ${conflict.criticality}]`,

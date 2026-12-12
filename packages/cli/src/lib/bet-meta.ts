@@ -1,7 +1,7 @@
-// BET-079 — bet-decision.md parsing shared by `oprim ovw` (single board) and the portfolio view.
+// BET-079 — bet.md parsing shared by `oprim ovw` (single board) and the portfolio view.
 // Pure string parsing plus one directory lookup; no behaviour of its own.
 import * as fs from 'fs';
-import * as path from 'path';
+import { resolveBetDir, betFileIn } from './bets';
 
 export type RiskLevel = 'Low' | 'Medium' | 'High' | null;
 
@@ -17,17 +17,10 @@ export interface BetMeta {
   risks: RiskProfile | null;
 }
 
-/** `oprim/bets/pending/<BET-NNN-slug>/bet-decision.md` for `betId`, or null. `BET-01` never matches `BET-012`. */
-export function resolveBetDecisionPath(betsDir: string, betId: string): string | null {
-  if (!fs.existsSync(betsDir)) return null;
-  const entries = fs.readdirSync(betsDir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isDirectory() && (entry.name === betId || entry.name.startsWith(`${betId}-`))) {
-      const candidate = path.join(betsDir, entry.name, 'bet-decision.md');
-      if (fs.existsSync(candidate)) return candidate;
-    }
-  }
-  return null;
+/** The `bet.md` of `betId` (open or closed), or null. `BET-01` never matches `BET-012`. */
+export function resolveBetFile(projectRoot: string, betId: string): string | null {
+  const resolved = resolveBetDir(projectRoot, betId);
+  return resolved ? betFileIn(resolved.dir) : null;
 }
 
 export function extractDoorType(content: string): '2-way' | '1-way' | null {
@@ -55,18 +48,21 @@ export function extractRiskProfile(content: string): RiskProfile {
   };
 }
 
-export function loadBetMeta(betsDir: string, betId: string): BetMeta {
-  const decisionPath = resolveBetDecisionPath(betsDir, betId);
+export function loadBetMeta(projectRoot: string, betId: string): BetMeta {
+  const decisionPath = resolveBetFile(projectRoot, betId);
   if (!decisionPath) return { doorType: null, risks: null };
   try {
     const content = fs.readFileSync(decisionPath, 'utf-8');
-    return { doorType: extractDoorType(content), risks: extractRiskProfile(content) };
+    const risks = extractRiskProfile(content);
+    // A bet.md with no risk profile at all reads the same as one with no file: unknown.
+    const anyRisk = Object.values(risks).some((r) => r !== null);
+    return { doorType: extractDoorType(content), risks: anyRisk ? risks : null };
   } catch {
     return { doorType: null, risks: null };
   }
 }
 
-/** `- Review date: YYYY-MM-DD` (the bet-decision template's line), or null when absent or a placeholder. */
+/** `- Review date: YYYY-MM-DD` (the bet template's line), or null when absent or a placeholder. */
 export function extractReviewDate(content: string): string | null {
   const m = content.match(/^\s*[-*]?\s*\**Review date:?\**:?\s*(\d{4}-\d{2}-\d{2})\b/im);
   return m ? m[1] : null;

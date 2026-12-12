@@ -30,7 +30,7 @@ Before drafting, ask 2–3 questions about what this audience needs from the roa
 
 ### 3. Gather inputs (read-only)
 - `oprim ovw --portfolio --json` — every board's `now`/`next`, cross-product dependencies, delegations, objective coverage.
-- The portfolio's `oprim/sequence.yaml` `later`/`backlog` lanes, and each product's via `oprim context --source <product>`.
+- The portfolio's `later`/`backlog` lanes (`oprim status --json`, computed from bet frontmatter), and each product's via `oprim context --source <product>` (each bet's `lane` in its `bet.md` frontmatter).
 - `oprim/objectives/OBJ-*.md` — which Active objective each bet serves (from its `## Links`).
 - Bet decisions for each bet mentioned (`## Why now`, `## Expected outcomes`, `## Door type`).
 - `rules.roadmap-comms` in `oprim/config.yaml`: if it is a string, or a map with a `text` key, apply that text as additional guidance.

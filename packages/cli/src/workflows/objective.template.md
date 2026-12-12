@@ -26,12 +26,7 @@ Ask: Period (e.g. `2027-Q1` or `2027-H1`), Key results (2–4, each `metric: bas
 ### 4. Check for supersession
 Ask: "Does this supersede an existing objective? If so, which OBJ ID? (Enter to skip)"
 
-### 4b. Check for OKF frontmatter
-Read `oprim/templates/objective.md`. If it begins with a YAML frontmatter block (`---` ... `---`), this workspace has OKF frontmatter enabled. Ask for a one-line description and comma-separated tags (subject-area keywords). Prepare a frontmatter block with `type: objective`, `title: <title>`, `description: <description>`, `tags: [<tags>]`, `timestamp: <today's date, ISO 8601>`, `period: <period>`, `status: Active`, to prepend in step 5.
-If no frontmatter block is found in the template, skip this step — write the file with no frontmatter.
-
 ### 5. Write the objective file
-Prepend the frontmatter block from step 4b, if one was prepared.
 ```
 # OBJ-NNN: <title>
 

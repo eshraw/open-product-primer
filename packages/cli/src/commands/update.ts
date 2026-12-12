@@ -3,9 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { installAgentSkills, promptAgentSelection, promptFrameworkSelection, promptPdrSurfacing, resolveSpecFramework, Agent } from '../lib/install-agent';
-import { readAgentsFromConfig, writeAgentsToConfig, readOkfEnabledFromConfig } from '../lib/detect';
-import { ensureDir, writeFile } from '../lib/scaffold';
-import { sequenceViewScriptTemplate, decisionsViewScriptTemplate } from '../lib/templates';
+import { readAgentsFromConfig, writeAgentsToConfig } from '../lib/detect';
+import { detectLayout } from '../lib/bets';
 import { mergeConfigSchema, mergePortfolioConfigSchema, mergeSpecFramework } from '../lib/config-merge';
 import { readWorkspaceMode } from '../lib/workspace-mode';
 
@@ -29,15 +28,14 @@ export function updateCommand(): Command {
 
       const configAgents = readAgentsFromConfig(projectRoot);
 
-      // okf.enabled is persisted at init time; update reads it (no re-prompt) since
-      // already-scaffolded oprim/templates/*.md files are never rewritten here.
-      const okfEnabled = readOkfEnabledFromConfig(projectRoot);
-      console.log(chalk.dim(`OKF frontmatter: ${okfEnabled ? 'enabled' : 'disabled'} (persisted from init)`));
-
       const primerDir = path.join(projectRoot, 'oprim');
-      ensureDir(path.join(primerDir, 'scripts'));
-      writeFile(path.join(primerDir, 'scripts', 'generate-sequence-view.js'), sequenceViewScriptTemplate);
-      writeFile(path.join(primerDir, 'scripts', 'generate-decisions-view.js'), decisionsViewScriptTemplate);
+      // BET-085 — never migrate implicitly; point at the command that does.
+      if (fs.existsSync(primerDir) && detectLayout(projectRoot) === 'v3') {
+        console.log(
+          chalk.yellow('!') +
+            " This workspace is on the v3 layout (sequence.yaml / bets/pending). Run 'oprim migrate' to move bet state into bet.md frontmatter."
+        );
+      }
 
       const configPath = path.join(primerDir, 'config.yaml');
       const portfolio = readWorkspaceMode(projectRoot) === 'portfolio';

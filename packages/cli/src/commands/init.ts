@@ -9,7 +9,6 @@ import {
   promptAgentSelection,
   promptFrameworkSelection,
   promptPdrSurfacing,
-  promptOkfFrontmatter,
   promptClaudeModsSelection,
   promptEnableFunctionHooks,
   isFunctionHooksActive,
@@ -21,16 +20,11 @@ import {
 } from '../lib/install-agent';
 import {
   configTemplate,
-  sequenceTemplate,
   pdrTemplate,
-  betDecisionTemplate,
+  betTemplate,
   criteriaTemplate,
   kpiReviewTemplate,
   discoveryTemplate,
-  sequenceViewScriptTemplate,
-  decisionsViewScriptTemplate,
-  okfFrontmatter,
-  indexTemplate,
   noteTemplate,
   noteMinimalFrontmatter,
 } from '../lib/templates';
@@ -81,68 +75,43 @@ export function initCommand(): Command {
       if (graphify.detected) console.log(chalk.green('✓') + ' Graphify detected');
 
       console.log('');
-      const okfEnabled = await promptOkfFrontmatter();
       // PDR-001 §5 — a portfolio never holds specs, so it never asks for a framework.
       const specFramework = portfolio ? 'none' : await promptFrameworkSelection(projectRoot);
 
       const primerDir = path.join(projectRoot, 'oprim');
       ensureDir(path.join(primerDir, 'decisions'));
-      ensureDir(path.join(primerDir, 'bets', 'pending'));
+      ensureDir(path.join(primerDir, 'bets', '_closed'));
       ensureDir(path.join(primerDir, 'reviews'));
       ensureDir(path.join(primerDir, 'notes'));
       ensureDir(path.join(primerDir, 'templates'));
-      ensureDir(path.join(primerDir, 'scripts'));
 
       const configWritten = writeFileIfAbsent(
         path.join(primerDir, 'config.yaml'),
         portfolio
-          ? portfolioConfigTemplate(projectName, openspec.detected, graphify.detected, okfEnabled)
-          : configTemplate(projectName, openspec.detected, graphify.detected, okfEnabled, specFramework)
+          ? portfolioConfigTemplate(projectName, openspec.detected, graphify.detected)
+          : configTemplate(projectName, openspec.detected, graphify.detected, specFramework)
       );
-      const sequenceWritten = writeFileIfAbsent(path.join(primerDir, 'sequence.yaml'), sequenceTemplate);
 
-      const pdrContent = okfEnabled ? okfFrontmatter('pdr', '<Decision title>') + pdrTemplate : pdrTemplate;
-      const betContent = okfEnabled
-        ? okfFrontmatter('bet-decision', '<Bet title>') + betDecisionTemplate
-        : betDecisionTemplate;
-      const kpiContent = okfEnabled
-        ? okfFrontmatter('kpi-review', 'KPI Review: BET-XXX') + kpiReviewTemplate
-        : kpiReviewTemplate;
-      // Notes always carry frontmatter — minimal tier by default, OKF tier (adds `description`)
-      // when opted in — unlike the other three templates, which have no frontmatter when disabled.
-      const noteContent = okfEnabled
-        ? okfFrontmatter('note', '<Note title>') + noteTemplate
-        : noteMinimalFrontmatter('<Note title>') + noteTemplate;
-
-      writeFile(path.join(primerDir, 'templates', 'pdr.md'), pdrContent);
-      writeFile(path.join(primerDir, 'templates', 'bet-decision.md'), betContent);
+      // BET-085 — no sequence.yaml, no generated views: each bet's state is its bet.md frontmatter.
+      writeFile(path.join(primerDir, 'templates', 'pdr.md'), pdrTemplate);
+      writeFile(path.join(primerDir, 'templates', 'bet.md'), betTemplate);
       writeFile(path.join(primerDir, 'templates', 'criteria.yaml'), criteriaTemplate);
-      writeFile(path.join(primerDir, 'templates', 'kpi-review.md'), kpiContent);
+      writeFile(path.join(primerDir, 'templates', 'kpi-review.md'), kpiReviewTemplate);
       writeFile(path.join(primerDir, 'templates', 'discovery.md'), discoveryTemplate);
-      writeFile(path.join(primerDir, 'templates', 'note.md'), noteContent);
-      writeFile(path.join(primerDir, 'scripts', 'generate-sequence-view.js'), sequenceViewScriptTemplate);
-      writeFile(path.join(primerDir, 'scripts', 'generate-decisions-view.js'), decisionsViewScriptTemplate);
-
-      if (okfEnabled) {
-        writeFile(path.join(primerDir, 'index.md'), indexTemplate(projectName));
-      }
+      writeFile(path.join(primerDir, 'templates', 'note.md'), noteMinimalFrontmatter('<Note title>') + noteTemplate);
 
       writeFileIfAbsent(path.join(primerDir, 'decisions', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'bets', 'pending', '.gitkeep'), '');
+      writeFileIfAbsent(path.join(primerDir, 'bets', '_closed', '.gitkeep'), '');
       writeFileIfAbsent(path.join(primerDir, 'reviews', '.gitkeep'), '');
       writeFileIfAbsent(path.join(primerDir, 'notes', '.gitkeep'), '');
 
       console.log('\n' + chalk.green('✓') + ' oprim/ workspace created');
       const configStatus = configWritten ? 'written' : 'preserved (already exists)';
-      const sequenceStatus = sequenceWritten ? 'written' : 'preserved (already exists)';
       console.log('  ' + chalk.gray('oprim/config.yaml') + ' — ' + configStatus);
-      console.log('  ' + chalk.gray('oprim/sequence.yaml') + ' — ' + sequenceStatus);
       console.log('  ' + chalk.gray('oprim/templates/') + ' — refreshed');
-      console.log('  ' + chalk.gray('oprim/scripts/') + ' — refreshed');
-      console.log('  ' + chalk.gray('OKF frontmatter') + ' — ' + (okfEnabled ? 'enabled' : 'disabled'));
 
       if (portfolio) {
-        const written = scaffoldPortfolio(projectRoot, { okf: okfEnabled });
+        const written = scaffoldPortfolio(projectRoot);
         console.log(chalk.green('✓') + ' portfolio workspace scaffolded (mode: portfolio, spec_framework: none)');
         console.log('  ' + chalk.gray('oprim/handbook/, oprim/objectives/') + ' — citable by products via remote context');
         console.log('  ' + chalk.gray('STATE.md, inbox.md, wiki/, outputs/') + ' — personal, never exported');

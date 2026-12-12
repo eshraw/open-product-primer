@@ -75,14 +75,14 @@ describe('prioritize / comms / publish install', () => {
 });
 
 describe('prioritize content', () => {
-  it('forbids writing any sequence.yaml on every surface and only proposes a diff', () => {
+  it('forbids editing any bet.md (the board) on every surface and only proposes a diff', () => {
     const surfaces = [
       renderSkillBody('prioritize'),
       renderCursorCommand('prioritize'),
       renderAgentInstructions('portfolio'),
     ];
     for (const text of surfaces) {
-      expect(text).toMatch(/[Nn]ever write, edit or create any `sequence\.yaml`/);
+      expect(text).toMatch(/[Nn]ever write or edit any `bet\.md`/);
     }
     const body = renderSkillBody('prioritize');
     expect(body).toContain('oprim ovw --portfolio --json');

@@ -262,7 +262,7 @@ export function foldDelta(currentTruth: string | null, delta: string, label = 'c
 }
 
 /**
- * Scans all active bet directories (excluding archived/) pairwise for overlapping
+ * Scans all open bet directories (`oprim/bets/BET-*`, never `_closed/`) pairwise for overlapping
  * `### Requirement:` headers within the same capability's spec delta.
  */
 export function findCrossBetConflicts(betsDir: string): CrossBetConflict[] {
@@ -270,8 +270,9 @@ export function findCrossBetConflicts(betsDir: string): CrossBetConflict[] {
 
   const betNames = fs
     .readdirSync(betsDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name !== 'archived')
-    .map((e) => e.name);
+    .filter((e) => e.isDirectory() && /^BET-\d+/.test(e.name))
+    .map((e) => e.name)
+    .sort();
 
   const betCapHeaders = new Map<string, Map<string, HeaderInfo[]>>();
 
@@ -327,25 +328,5 @@ export function findCrossBetConflicts(betsDir: string): CrossBetConflict[] {
   return conflicts;
 }
 
-export function normalizeBetId(input: string): string {
-  const digits = input.replace(/[^0-9]/g, '');
-  return `BET-${digits.padStart(3, '0')}`;
-}
-
-/** Resolves a bet ID (accepting `bet-005`, `005`, `5`, or `BET-005`) to its directory name under `betsDir`. */
-export function resolveBetDirectory(betsDir: string, betIdInput: string): string | null {
-  if (!fs.existsSync(betsDir)) return null;
-  const betId = normalizeBetId(betIdInput);
-
-  const entries = fs
-    .readdirSync(betsDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name !== 'archived');
-
-  const exact = entries.find((e) => e.name === betId);
-  if (exact) return exact.name;
-
-  const slugMatches = entries.filter((e) => e.name.startsWith(`${betId}-`));
-  if (slugMatches.length === 1) return slugMatches[0]!.name;
-
-  return null;
-}
+// Bet-ID normalisation and directory resolution live in lib/bets.ts (BET-085).
+export { normalizeBetId } from './bets';

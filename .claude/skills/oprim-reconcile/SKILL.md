@@ -13,8 +13,8 @@ oprim artifacts reference each other (a bet's `## Links` section names PDRs, not
 
 ## Steps
 
-### 1. Scan bet-decision `## Links` sections
-For every `bet-decision.md` under `oprim/bets/pending/` and `oprim/bets/archived/`, read its `## Links` section and check each reference:
+### 1. Scan `bet.md` `## Links` sections
+For every `bet.md` under `oprim/bets/` and `oprim/bets/_closed/`, read its `## Links` section and check each reference:
 - `PDRs: PDR-NNN, ...` — for each ID (skip "None"), verify a matching `oprim/decisions/PDR-NNN-*.md` exists
 - `Notes: NOTE-NNN, ...` — for each ID, verify a matching `oprim/notes/NOTE-NNN-*.md` exists
 - `Spec (delta): <path>` — verify the path exists
@@ -23,10 +23,10 @@ For every `bet-decision.md` under `oprim/bets/pending/` and `oprim/bets/archived
 Record a drift entry for every reference that fails to resolve: which bet, which link line, which ID/path is missing.
 
 ### 2. Scan review filenames against bets
-For every `oprim/reviews/YYYY-MM-DD-BET-NNN-kpi.md` file, extract `BET-NNN` and verify a matching bet directory exists in either `oprim/bets/pending/` or `oprim/bets/archived/`. Record a drift entry for any review whose bet can't be found.
+For every `oprim/reviews/YYYY-MM-DD-BET-NNN-kpi.md` file, extract `BET-NNN` and verify a matching bet directory exists in either `oprim/bets/` or `oprim/bets/_closed/`. Record a drift entry for any review whose bet can't be found.
 
 ### 3. Scan criteria.yaml placement
-For every `oprim/bets/pending/BET-NNN.../criteria.yaml`, this is only valid while the bet is pending — it's expected to travel with the bet directory on archive, so no separate reference check is needed here. Skip this step; it exists to document why criteria.yaml isn't independently checked.
+For every `oprim/bets/BET-NNN.../criteria.yaml`, this is only valid while the bet is open — it's expected to travel with the bet directory on archive, so no separate reference check is needed here. Skip this step; it exists to document why criteria.yaml isn't independently checked.
 
 ### 4. Report detected drift
 If no drift was found in steps 1–2, report "No drift detected across PDR/bet/criteria/review links" and stop.
@@ -35,7 +35,7 @@ Otherwise, list every drift entry found:
 
 **Detected drift:**
 - BET-NNN `## Links`: `PDRs` references PDR-XXX, which does not exist at `oprim/decisions/PDR-XXX-*.md`
-- `oprim/reviews/<file>` references BET-NNN, which does not exist in `oprim/bets/pending/` or `oprim/bets/archived/`
+- `oprim/reviews/<file>` references BET-NNN, which does not exist in `oprim/bets/` or `oprim/bets/_closed/`
 
 ### 5. Propose and confirm a fix, one item at a time
 For each drift entry, propose a specific fix:

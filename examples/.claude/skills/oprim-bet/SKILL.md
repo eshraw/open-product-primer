@@ -1,9 +1,9 @@
 ---
 name: oprim-bet
-description: Create a new bet directory and bet-decision artifact in oprim/bets/pending/, and add the bet to oprim/sequence.yaml backlog
+description: Create a new bet directory and bet.md in oprim/bets/, placed at the end of the backlog lane by its own frontmatter
 ---
 
-Create a new bet in `oprim/bets/pending/` and register it on the sequencing board.
+Create a new bet in `oprim/bets/`. Its `bet.md` frontmatter places it on the sequencing board — creating a bet writes no other file.
 
 **Interactive prompts:** Use the **AskUserQuestion tool** for every question in this skill — do not write questions as plain text.
 
@@ -30,19 +30,19 @@ After receiving the title, validate: if fewer than 4 words OR fewer than 25 char
   - If "y": proceed with the original title
 
 ### 2. Assign the next BET ID
-Scan both `oprim/bets/pending/` and `oprim/bets/archived/` for directories whose names match `BET-(\d+)(-[^/]*)?` (handles both `BET-NNN/` and `BET-NNN-<slug>/`). Extract the numeric part from each match. Assign max+1, zero-padded to 3 digits. Default `001` if none found in either location.
+Scan both `oprim/bets/` (open bets) and `oprim/bets/_closed/` (closed bets) for directories whose names match `BET-(\d+)(-[^/]*)?` (handles both `BET-NNN/` and `BET-NNN-<slug>/`). Extract the numeric part from each match. Assign max+1, zero-padded to 3 digits. Default `001` if none found in either location.
 
 ### 2b. Derive the slug
 From the bet title: lowercase all characters, replace any character that is not a letter or digit with a hyphen, collapse consecutive hyphens to one, strip leading/trailing hyphens, truncate to 40 characters at the last hyphen boundary. This becomes `<slug>`. Example: "Add title slugs to bet directories for scannability" → `add-title-slugs-to-bet-dirs-for`.
 
-### 3. Check sequence.yaml exists
-If `oprim/sequence.yaml` not found: report and stop — advise `oprim init`.
+### 3. Check the workspace
+If `oprim/` is not found: report and stop — advise `oprim init`. If `oprim/sequence.yaml` or `oprim/bets/pending/` exists, the workspace is still on the v3 layout: report and stop — advise `oprim migrate`.
 
 ### 3b. Check for custom rules
-Read `oprim/config.yaml`. If it has a non-empty `rules.bet` value, treat it as additional guidance from the team — factor it into the questions you ask in step 4 and reflect it in the generated `bet-decision.md` content. If `rules.bet` is absent or empty, skip this step; behavior is unchanged.
+Read `oprim/config.yaml`. If it has a non-empty `rules.bet` value, treat it as additional guidance from the team — factor it into the questions you ask in step 4 and reflect it in the generated `bet.md` content. If `rules.bet` is absent or empty, skip this step; behavior is unchanged.
 
 ### 4. Gather content
-Ask: Decision (Build now / Defer / Kill, default Build now), Owner, Review date (YYYY-MM-DD), Why now, Alternatives considered, Expected outcomes (metric: baseline → target in timeframe), Kill criteria / rollback trigger, PDR links (optional).
+Ask: Owner, Review date (YYYY-MM-DD), Why now, Alternatives considered, Expected outcomes (metric: baseline → target in timeframe), Kill criteria / rollback trigger, PDR links (optional).
 
 Then ask about reversibility:
 - "Is this a **2-way door** (reversible — easy to undo, safe to try) or a **1-way door** (hard to reverse — requires high confidence)?"
@@ -53,18 +53,26 @@ Then ask about each of the four risk dimensions (Low / Medium / High + short rat
 - "**Feasibility risk**: Can we build this with our current skills, time, and technology? (Low / Medium / High — and why?)"
 - "**Business viability risk**: Does this solution work for the business (revenue, legal, ops)? (Low / Medium / High — and why?)"
 
-### 4b. Check for OKF frontmatter
-Read `oprim/templates/bet-decision.md`. If it begins with a YAML frontmatter block (`---` ... `---`), this workspace has OKF frontmatter enabled. Ask for a one-line description and comma-separated tags (subject-area keywords). Prepare a frontmatter block with `type: bet-decision`, `title: <title>`, `description: <description>`, `tags: [<tags>]`, `timestamp: <today's date, ISO 8601>`, to prepend in step 5.
-If no frontmatter block is found in the template, skip this step — write the file with no frontmatter, matching current behavior.
+### 4a. Link objectives (only where a portfolio exists)
+This step applies only if `oprim/config.yaml` has `mode: portfolio`, or `oprim context list` labels at least one registered source `portfolio`. Otherwise skip it and leave the `- Objectives:` line out of the file in step 5.
+List the available objectives — this workspace's `oprim/objectives/OBJ-NNN-*.md` and/or the portfolio source's (`oprim context --source <name>`), showing only those whose `## Status` is `Active` — and ask: "Which objective(s) does this bet serve? (comma-separated, or Enter for none)". Write each as `OBJ-NNN` when it lives in this workspace and as `<source>:OBJ-NNN` when it lives in the portfolio source. If the user picks none, write `None` (`oprim doctor` will warn that the bet is not linked to any objective).
 
-### 5. Write oprim/bets/pending/BET-NNN-<slug>/bet-decision.md
-Prepend the frontmatter block from step 4b, if one was prepared.
+### 4b. Compute the board position
+A new bet joins the end of the backlog. Read the frontmatter of every `oprim/bets/BET-*/bet.md` (not `_closed/`). Take the highest `rank` among bets with `lane: backlog` and add 10; use `10` if the backlog is empty. Ranks are sparse integers — never renumber other bets.
+
+### 5. Write oprim/bets/BET-NNN-<slug>/bet.md
+The frontmatter is the bet's whole state (lifecycle, lane, order, dependencies) and is mandatory. Keep it to exactly these four keys:
 ```
+---
+status: decided
+lane: backlog
+rank: <rank from step 4b>
+blocked_by: []
+---
 # Decision: BET-NNN <title>
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: <decision>
 - Date: <today YYYY-MM-DD>
 - Owner: <owner>
 - Review date: <review date>
@@ -93,22 +101,16 @@ Prepend the frontmatter block from step 4b, if one was prepared.
 
 ## Links
 - PDRs: <PDR-IDs or "None">
+- Objectives: <OBJ refs or "None" — only if step 4a applied; omit this line otherwise>
 - OpenSpec change: <to be filled when promoted>
 ```
 
-### 6. Append to oprim/sequence.yaml backlog
-Read → parse YAML → append → write back (2-space indentation):
-```yaml
-- id: BET-NNN
-  title: "<title>"
-  blocked_by: []
-  unlocks: []
-  requires_pdrs: []
-```
+### 6. Do not edit any other file
+There is no `sequence.yaml` and no generated view: `oprim status` computes the board from bet frontmatter. If the bet depends on another, put the ID in `blocked_by` (e.g. `blocked_by: [BET-012]`, or `[checkout:BET-012]` for another product — no space after the colon). Moving the bet out of the backlog is `/oprim:sequence`'s job.
 
 ### 7. Prompt for optional discovery scaffolding
 Ask: "Do you want to scaffold a discovery.md now? (y/N)"
-- If "y": write `oprim/bets/pending/BET-NNN-<slug>/discovery.md` from the discovery template (same structure as `oprim/templates/discovery.md`).
+- If "y": write `oprim/bets/BET-NNN-<slug>/discovery.md` from the discovery template (same structure as `oprim/templates/discovery.md`).
 - If "n" or Enter: skip silently.
 
 ### 8. Report what was created

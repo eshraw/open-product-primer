@@ -18,7 +18,7 @@ afterEach(() => {
 function writeBetDecision(betDir: string, linksBody: string): void {
   fs.mkdirSync(betDir, { recursive: true });
   fs.writeFileSync(
-    path.join(betDir, 'bet-decision.md'),
+    path.join(betDir, 'bet.md'),
     `# Decision: Foo\n\n## Status\n- Decision: Build now\n\n## Links\n${linksBody}\n`,
     'utf-8'
   );
@@ -28,7 +28,7 @@ function writeBetDecision(betDir: string, linksBody: string): void {
 
 describe('checkBetDefinitionOfDone', () => {
   it('2.2 flags a promoted bet missing criteria.yaml', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets', 'pending');
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
     writeBetDecision(
       path.join(betsDir, 'BET-030-foo'),
       "- OpenSpec change: `openspec/changes/bet-030-foo/`\n"
@@ -43,7 +43,7 @@ describe('checkBetDefinitionOfDone', () => {
   });
 
   it('2.2 does not flag a promoted bet that has criteria.yaml', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets', 'pending');
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
     const betDir = path.join(betsDir, 'BET-030-foo');
     writeBetDecision(betDir, "- OpenSpec change: `openspec/changes/bet-030-foo/`\n");
     fs.writeFileSync(path.join(betDir, 'criteria.yaml'), 'bet: BET-030\n', 'utf-8');
@@ -55,7 +55,7 @@ describe('checkBetDefinitionOfDone', () => {
   });
 
   it('2.2 does not flag an un-promoted bet regardless of criteria.yaml', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets', 'pending');
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
     writeBetDecision(path.join(betsDir, 'BET-031-bar'), '- OpenSpec change: to be filled when promoted\n');
 
     const checks: Check[] = [];
@@ -65,7 +65,7 @@ describe('checkBetDefinitionOfDone', () => {
   });
 
   it('2.2 does not flag an un-promoted bet using the angle-bracket placeholder', () => {
-    const betsDir = path.join(tmpDir, 'oprim', 'bets', 'pending');
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
     writeBetDecision(path.join(betsDir, 'BET-032-baz'), '- OpenSpec change: <to be filled when promoted>\n');
 
     const checks: Check[] = [];
@@ -74,9 +74,9 @@ describe('checkBetDefinitionOfDone', () => {
     expect(checks.some((c) => c.name.includes('BET-032'))).toBe(false);
   });
 
-  it('2.2 excludes archived bets', () => {
+  it('2.2 excludes closed bets', () => {
     writeBetDecision(
-      path.join(tmpDir, 'oprim', 'bets', 'archived', 'BET-033-qux'),
+      path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-033-qux'),
       "- OpenSpec change: `openspec/changes/bet-033-qux/`\n"
     );
 
@@ -96,7 +96,7 @@ function writeCurrentTruth(projectRoot: string, capability: string, content: str
 }
 
 function writeBetDelta(projectRoot: string, betDirName: string, capability: string, content: string): void {
-  const dir = path.join(projectRoot, 'oprim', 'bets', 'pending', betDirName, 'specs', capability);
+  const dir = path.join(projectRoot, 'oprim', 'bets', betDirName, 'specs', capability);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'spec.md'), content, 'utf-8');
 }

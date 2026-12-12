@@ -86,10 +86,10 @@ describe('oprim migrate --specs', () => {
     expect(fs.readFileSync(p, 'utf-8')).toBe(content);
   });
 
-  it('plain migrate is unchanged when oprim/ exists', async () => {
+  it('plain migrate is a no-op on a v4 workspace', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim'));
     await migrateCommand().parseAsync([], { from: 'user' });
-    expect(logLines.join('\n')).toContain('oprim/ already exists — nothing to migrate.');
+    expect(logLines.join('\n')).toContain('already on the v4 layout');
   });
 });
 

@@ -108,11 +108,12 @@ describe('PM workflow content', () => {
     expect(body).toMatch(/separate confirmation/);
   });
 
-  it('start-day and plan-week fall back to sequence.yaml and treat calendar/chat as optional', () => {
+  it('start-day and plan-week fall back to oprim status --json and treat calendar/chat as optional', () => {
     for (const id of ['start-day', 'plan-week']) {
       const body = renderSkillBody(id);
       expect(body).toContain('oprim ovw --portfolio --json');
-      expect(body).toContain('oprim/sequence.yaml');
+      expect(body).toContain('oprim status --json');
+      expect(body).not.toContain('sequence.yaml');
       expect(body).toMatch(/only if such tools are available/);
       expect(body).toMatch(/skip this step silently/);
       for (const h of ['## Focus', '## In progress', '## Blockers', '## Last commands']) expect(body).toContain(h);

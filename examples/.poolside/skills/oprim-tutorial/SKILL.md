@@ -10,7 +10,7 @@ Walk the user through one full oprim workflow cycle — bet → spec → archive
 ## Before you start
 
 Orient the user in 2-3 sentences before Step 1:
-- This workspace (`oprim/`) already has a working example: `PDR-001`/`PDR-002` record two early product decisions, `BET-001` (archived) shipped the core add/complete/delete loop, and `oprim/specs/task-management/spec.md` is that feature's current-truth spec. `BET-002` (pending) is a backlog idea for later.
+- This workspace (`oprim/`) already has a working example: `PDR-001`/`PDR-002` record two early product decisions, `BET-001` (closed, `status: done`) shipped the core add/complete/delete loop, and `oprim/specs/task-management/spec.md` is that feature's current-truth spec. `BET-002` (open, `lane: backlog`) is a backlog idea for later.
 - This tutorial adds a new bet on top of that foundation — due dates — and carries it all the way through the cycle: bet decision → spec delta → archive.
 
 ## Steps
@@ -18,7 +18,7 @@ Orient the user in 2-3 sentences before Step 1:
 ### 1. Create the bet
 Invoke the **`oprim-bet`** skill using the Skill tool. Suggest (but do not force) the title **"Add due dates to tasks"** if the user doesn't already have one in mind, and note that PDR-001 (flat lists) and PDR-002 (local-only storage) are the relevant prior decisions to link.
 
-After the skill finishes, confirm the new bet's ID (it will be the next available `BET-NNN` — `BET-003` if this is the first tutorial run) and its directory under `oprim/bets/pending/`.
+After the skill finishes, confirm the new bet's ID (it will be the next available `BET-NNN` — `BET-003` if this is the first tutorial run) and its directory under `oprim/bets/`.
 
 ### 2. Author the spec delta
 Invoke the **`oprim-spec`** skill using the Skill tool, passing the bet ID from Step 1. When it asks for a capability name, suggest **"task-management"** — the same capability `BET-001` shipped — since due dates extend that existing surface rather than introducing a new one. When it asks whether each requirement is ADDED/MODIFIED/REMOVED, this is an ADDED requirement (due dates are new, nothing existing changes).
@@ -27,9 +27,9 @@ This also scaffolds `design.md` and `tasks.md` for the bet (first `oprim-spec` i
 
 ### 3. Note the pre-archive state
 Before archiving, briefly show the user what's about to change:
-- `oprim/bets/pending/BET-NNN-.../` will move to `oprim/bets/archived/`
+- `oprim/bets/BET-NNN-.../` will move to `oprim/bets/_closed/`
 - The new ADDED requirement(s) will be appended to the existing `oprim/specs/task-management/spec.md` (current truth), alongside the three requirements `BET-001` already put there
-- The bet's entry will be removed from `oprim/sequence.yaml`
+- The bet's `bet.md` frontmatter will change to `status: done` (its `lane`/`rank` are removed), which takes it off the board
 
 This is the same fold `/oprim:archive` performs on any real project — nothing tutorial-specific happens here.
 
@@ -38,8 +38,8 @@ Invoke the **`oprim-archive`** skill using the Skill tool, passing the bet ID fr
 
 ### 5. Show the result
 Report what changed, pointing at real file paths:
-- `oprim/bets/archived/BET-NNN-.../` — the completed bet, in full
+- `oprim/bets/_closed/BET-NNN-.../` — the completed bet, in full
 - `oprim/specs/task-management/spec.md` — now includes the due-date requirement(s) alongside `BET-001`'s original three
-- `oprim/sequence.yaml` — no longer lists `BET-NNN`
+- `oprim status` — no longer lists `BET-NNN`
 
 Close by telling the user they just completed a full oprim cycle — the same one this tool uses on itself (see this repository's own `oprim/` workspace) — and that running it again works identically on their own project after `oprim init`.

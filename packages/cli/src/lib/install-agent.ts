@@ -259,14 +259,6 @@ export async function promptPdrSurfacing(): Promise<boolean> {
   return confirm({ message: 'Enable proactive PDR surfacing in skills? (Y/n)', default: true });
 }
 
-export async function promptOkfFrontmatter(): Promise<boolean> {
-  const { confirm } = await import('@inquirer/prompts');
-  return confirm({
-    message: 'Enable OKF (Open Knowledge Format) frontmatter on scaffolded artifacts? (y/N)',
-    default: false,
-  });
-}
-
 // BET-075 — which workflows each agent surface installs is derived from the bundled schemas
 // (`order:` + agent targets + `modes:`) via workflowIdsFor(), not hard-coded per agent. See
 // packages/cli/src/workflows/. spec-authoring has no `order` and is installed separately below,
@@ -857,19 +849,6 @@ if [ -f "$nudge_flag" ]; then
       printf '\\n💡 A bet was promoted to an OpenSpec change. Run \`/oprim:sequence\` to verify the board reflects this.\\n'
       ;;
   esac
-fi
-
-# --- Open Now slot check ---
-if [ -f "oprim/sequence.yaml" ]; then
-  wip_limit=$(awk '/^wip_limits:/{in_wip=1} in_wip && /^  now:/{print $2; exit} /^[^ ]/{in_wip=0}' oprim/sequence.yaml 2>/dev/null)
-  now_count=$(awk '/^now:/{in_now=1; next} in_now && /^[^ ]/{in_now=0} in_now && /^  - id:/{count++} END{print count+0}' oprim/sequence.yaml 2>/dev/null)
-  next_count=$(awk '/^next:/{in_next=1; next} in_next && /^[^ ]/{in_next=0} in_next && /^  - id:/{count++} END{print count+0}' oprim/sequence.yaml 2>/dev/null)
-
-  if [ -n "$wip_limit" ] && [ -n "$now_count" ] && [ -n "$next_count" ]; then
-    if [ "$now_count" -lt "$wip_limit" ] 2>/dev/null && [ "$next_count" -gt 0 ] 2>/dev/null; then
-      printf '\\n💡 Now lane has capacity (%s/%s). Run \`/oprim:sequence\` to pull something from Next.\\n' "$now_count" "$wip_limit"
-    fi
-  fi
 fi
 `;
 

@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { resolveBetDirectory } from '../lib/spec-delta';
+import { resolveBetDir, betFileIn, parseBetFile } from '../lib/bets';
 import { parseBetDecision, parsePdrFile, parseNoteFrontmatter, resolvePdrPath, resolveNotePath } from '../lib/artifacts';
 
 interface ShowResult {
@@ -19,25 +19,27 @@ function extractLinks(content: string): string | null {
 }
 
 function resolveBet(projectRoot: string, idInput: string): ShowResult | null {
-  for (const sub of ['pending', 'archived']) {
-    const betsDir = path.join(projectRoot, 'oprim', 'bets', sub);
-    const resolved = resolveBetDirectory(betsDir, idInput);
-    if (!resolved) continue;
+  const resolved = resolveBetDir(projectRoot, idInput);
+  const decisionPath = resolved ? betFileIn(resolved.dir) : null;
+  if (!resolved || !decisionPath) return null;
 
-    const decisionPath = path.join(betsDir, resolved, 'bet-decision.md');
-    if (!fs.existsSync(decisionPath)) continue;
-
-    const content = fs.readFileSync(decisionPath, 'utf-8');
-    const { title, status } = parseBetDecision(content);
-    return {
-      type: 'bet',
-      id: resolved.match(/^BET-\d+/)?.[0] ?? resolved,
-      path: path.relative(projectRoot, decisionPath),
-      fields: { title, status, links: extractLinks(content) },
-      content,
-    };
+  const content = fs.readFileSync(decisionPath, 'utf-8');
+  const { frontmatter } = parseBetFile(content);
+  const { title, status } = parseBetDecision(content);
+  const fields: Record<string, unknown> = { title, status };
+  if (!resolved.closed && frontmatter) {
+    if (frontmatter.lane !== undefined) fields.lane = frontmatter.lane;
+    if (frontmatter.rank !== undefined) fields.rank = frontmatter.rank;
   }
-  return null;
+  if (Array.isArray(frontmatter?.blocked_by) && frontmatter.blocked_by.length > 0) fields.blocked_by = frontmatter.blocked_by;
+  fields.links = extractLinks(content);
+  return {
+    type: 'bet',
+    id: resolved.id,
+    path: path.relative(projectRoot, decisionPath),
+    fields,
+    content,
+  };
 }
 
 function resolveDecision(projectRoot: string, idInput: string): ShowResult | null {

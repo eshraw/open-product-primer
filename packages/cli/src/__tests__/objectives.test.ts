@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { writeBet as writeBetFixture } from './helpers/bets';
 import { initCommand } from '../commands/init';
 import { validateCommand } from '../commands/validate';
 import { checkbox, confirm, select } from '@inquirer/prompts';
@@ -57,12 +58,11 @@ function writeObjective(root: string, file: string, status: string, opts: { okf?
 }
 
 function writeBet(dir: string, links: string[]): void {
-  const betDir = p('oprim', 'bets', 'pending', dir);
-  fs.mkdirSync(betDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(betDir, 'bet-decision.md'),
-    `# Decision: ${dir}\n\n## Status\n- Decision: Build now\n\n## Links\n${links.join('\n')}\n- OpenSpec change: <to be filled when promoted>\n`
-  );
+  writeBetFixture(project, {
+    id: dir.slice(0, 7),
+    slug: dir.slice(8),
+    body: `\n## Links\n${links.join('\n')}\n- OpenSpec change: <to be filled when promoted>\n`,
+  });
 }
 
 function writeConfig(body: string): void {
@@ -96,21 +96,15 @@ const objectiveChecks = (checks: Check[]): Check[] => checks.filter((c) => c.nam
 // ─── artifact ────────────────────────────────────────────────────────────────
 
 describe('objective artifact', () => {
-  it('template: OKF off has no frontmatter; OKF on carries type, period and status', () => {
-    expect(objectiveTemplate(false).startsWith('# OBJ-XXX:')).toBe(true);
-    const okf = objectiveTemplate(true);
-    expect(okf.startsWith('---\n')).toBe(true);
-    const fm = okf.split('\n---\n')[0];
-    for (const key of ['type: objective', 'title:', 'description:', 'tags:', 'timestamp:', 'period:', 'status: Active']) {
-      expect(fm).toContain(key);
-    }
-    for (const h of ['## Status', '## Period', '## Key results', '## Rationale']) expect(okf).toContain(h);
+  it('template has no frontmatter (OKF removed in BET-085) and carries every section', () => {
+    const t = objectiveTemplate();
+    expect(t.startsWith('# OBJ-XXX:')).toBe(true);
+    for (const h of ['## Status', '## Period', '## Key results', '## Rationale']) expect(t).toContain(h);
   });
 
   it('init --mode portfolio scaffolds oprim/templates/objective.md; product init does not', async () => {
-    vi.mocked(confirm).mockResolvedValueOnce(true).mockResolvedValue(false);
     await initCommand().parseAsync(['--name', 'acme', '--mode', 'portfolio'], { from: 'user' });
-    expect(fs.readFileSync(p('oprim', 'templates', 'objective.md'), 'utf-8')).toBe(objectiveTemplate(true));
+    expect(fs.readFileSync(p('oprim', 'templates', 'objective.md'), 'utf-8')).toBe(objectiveTemplate());
 
     fs.rmSync(project, { recursive: true, force: true });
     fs.mkdirSync(project, { recursive: true });
@@ -118,7 +112,7 @@ describe('objective artifact', () => {
     expect(fs.existsSync(p('oprim', 'templates', 'objective.md'))).toBe(false);
   });
 
-  it('listObjectives parses OKF and non-OKF files, sorted by ID, ignoring non-objective files', () => {
+  it('listObjectives parses legacy-frontmatter and plain files, sorted by ID, ignoring non-objective files', () => {
     writeObjective(project, 'OBJ-010-later.md', 'Active', { period: '2027-Q2' });
     writeObjective(project, 'OBJ-002-grow.md', 'Superseded by OBJ-010', { okf: true });
     fs.writeFileSync(p('oprim', 'objectives', '.gitkeep'), '');
@@ -180,7 +174,7 @@ describe('oprim-objective workflow', () => {
     expect(body).toMatch(/Assign max\+1, zero-padded to 3 digits/);
     expect(body).toContain('rules.objective');
     expect(body).toContain('Superseded by OBJ-NNN');
-    expect(body).toContain('oprim/templates/objective.md');
+    expect(body).not.toContain('OKF');
   });
 
   it('the bet workflow adds an Objectives line only where a portfolio exists', () => {

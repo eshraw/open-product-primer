@@ -6,17 +6,16 @@
 // references (IDs) plus titles as display labels.
 import * as fs from 'fs';
 import * as path from 'path';
-import * as yaml from 'js-yaml';
 import { readIdentity } from '../remote-context';
 import { extractLinks, extractReviewDate } from '../bet-meta';
 import { isPromoted } from '../validate-checks';
 import { readProducts, type ProductStatus } from './products';
 import { listObjectives, isInactiveObjectiveStatus } from './objectives';
 import { parseRef, RefResolver, type ParsedRef } from './refs';
-import { parseDelegatedTo, isPendingHandoff, extractDecision, type DelegationTarget } from './delegation';
+import { parseDelegatedTo, isPendingHandoff, type DelegationTarget } from './delegation';
+import { loadBets, computeBoard, LANES, type Bet, type Lane } from '../bets';
 
-export type Lane = 'now' | 'next' | 'later' | 'backlog';
-const LANES: readonly Lane[] = ['now', 'next', 'later', 'backlog'];
+export type { Lane } from '../bets';
 
 export interface BetRow {
   id: string;
@@ -41,7 +40,7 @@ export interface Dependency {
   from: string;
   fromLane: Lane;
   blocker: string;
-  /** Lane name, `archived`, `not on board`, `missing`, `unreachable` or `unknown source`. */
+  /** Lane name, `closed`, `missing`, `unreachable` or `unknown source`. */
   blockerState: string;
   problem: 'unresolved' | 'out-of-order';
 }
@@ -51,9 +50,9 @@ export interface DelegationRow {
   bet: string;
   /** `checkout:BET-031`, or just the product name while a handoff is pending. */
   target: string;
-  /** Lane name, `archived`, `not on board`, `missing`, `unreachable`, `unknown source` or `pending handoff`. */
+  /** Lane name, `closed`, `missing`, `unreachable`, `unknown source` or `pending handoff`. */
   state: string;
-  /** The product bet's `Decision` (pending bets only). */
+  /** The product bet's frontmatter `status` (open bets only). */
   decision?: string;
 }
 
@@ -95,8 +94,10 @@ export interface LoadedWorkspace {
   qualifier: string;
   lanes: Record<Lane, SequenceEntry[]>;
   laneOf: Map<string, Lane>;
+  /** Open bets. */
   pending: Map<string, PendingBet>;
-  archived: Set<string>;
+  /** Closed bets (`done` / `killed`). */
+  closed: Set<string>;
   portfolioNowLimit?: number;
 }
 
@@ -104,77 +105,22 @@ function emptyLanes(): Record<Lane, SequenceEntry[]> {
   return { now: [], next: [], later: [], backlog: [] };
 }
 
-function readSequence(root: string): { lanes: Record<Lane, SequenceEntry[]>; limit?: number; portfolioLimit?: number } {
-  const lanes = emptyLanes();
-  const p = path.join(root, 'oprim', 'sequence.yaml');
-  if (!fs.existsSync(p)) return { lanes };
-  let doc: Record<string, unknown>;
-  try {
-    doc = (yaml.load(fs.readFileSync(p, 'utf-8')) as Record<string, unknown>) ?? {};
-  } catch {
-    return { lanes }; // checkSequenceIntegrity reports the parse error
-  }
-  for (const lane of LANES) {
-    const entries = doc[lane];
-    if (!Array.isArray(entries)) continue;
-    for (const e of entries as Array<Record<string, unknown>>) {
-      if (!e || typeof e.id !== 'string') continue;
-      lanes[lane].push({
-        id: e.id,
-        title: typeof e.title === 'string' ? e.title : '',
-        blocked_by: Array.isArray(e.blocked_by) ? e.blocked_by : [],
-      });
-    }
-  }
-  const wip = (doc.wip_limits ?? {}) as Record<string, unknown>;
-  return {
-    lanes,
-    limit: typeof wip.now === 'number' ? wip.now : undefined,
-    portfolioLimit: typeof wip.portfolio_now === 'number' ? wip.portfolio_now : undefined,
-  };
-}
-
-const betIdOf = (dirName: string): string | null => dirName.match(/^BET-\d+/)?.[0] ?? null;
-
 function refsOf(tokens: string[] | undefined, kind: ParsedRef['kind']): ParsedRef[] {
   return (tokens ?? []).map((t) => parseRef(t)).filter((r): r is ParsedRef => r !== null && r.kind === kind);
 }
 
-function readPendingBets(root: string): Map<string, PendingBet> {
-  const out = new Map<string, PendingBet>();
-  const dir = path.join(root, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(dir)) return out;
-  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    const id = entry.isDirectory() ? betIdOf(entry.name) : null;
-    if (!id) continue;
-    const decision = path.join(dir, entry.name, 'bet-decision.md');
-    const content = fs.existsSync(decision) ? fs.readFileSync(decision, 'utf-8') : '';
-    const links = extractLinks(content);
-    out.set(id, {
-      objectives: refsOf(links.get('objectives'), 'OBJ'),
-      delegatedTo: refsOf(links.get('delegated to'), 'BET'),
-      delegations: parseDelegatedTo(links.get('delegated to')),
-      delegatedFrom: refsOf(links.get('delegated from'), 'BET'),
-      decision: extractDecision(content),
-      reviewDate: extractReviewDate(content),
-      promoted: content !== '' && isPromoted(content),
-      hasCriteria: fs.existsSync(path.join(dir, entry.name, 'criteria.yaml')),
-    });
-  }
-  return out;
-}
-
-function readArchived(root: string): Set<string> {
-  const dir = path.join(root, 'oprim', 'bets', 'archived');
-  if (!fs.existsSync(dir)) return new Set();
-  return new Set(
-    fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => betIdOf(e.name))
-      .filter((id): id is string => id !== null)
-  );
+function pendingBetOf(bet: Bet): PendingBet {
+  const links = extractLinks(bet.body);
+  return {
+    objectives: refsOf(links.get('objectives'), 'OBJ'),
+    delegatedTo: refsOf(links.get('delegated to'), 'BET'),
+    delegations: parseDelegatedTo(links.get('delegated to')),
+    delegatedFrom: refsOf(links.get('delegated from'), 'BET'),
+    ...(bet.status ? { decision: bet.status } : {}),
+    reviewDate: extractReviewDate(bet.body),
+    promoted: bet.body !== '' && isPromoted(bet.body),
+    hasCriteria: fs.existsSync(path.join(bet.dir, 'criteria.yaml')),
+  };
 }
 
 function loadWorkspace(
@@ -183,24 +129,38 @@ function loadWorkspace(
   qualifier: string
 ): LoadedWorkspace {
   const readable = root !== null && !board.unreachable;
-  const seq = readable ? readSequence(root) : { lanes: emptyLanes() };
+  // BET-085 — a product that hasn't migrated yet is read through loadBets' v3 read-only mode.
+  const loaded = readable ? loadBets(root) : null;
+  const bets = loaded?.bets ?? [];
+  const computed = computeBoard(bets);
+  const lanes = emptyLanes();
   const laneOf = new Map<string, Lane>();
-  for (const lane of LANES) for (const e of seq.lanes[lane]) if (!laneOf.has(e.id)) laneOf.set(e.id, lane);
+  for (const lane of LANES) {
+    for (const b of computed[lane]) {
+      lanes[lane].push({ id: b.id, title: b.title, blocked_by: b.blocked_by });
+      laneOf.set(b.id, lane);
+    }
+  }
+  const pending = new Map<string, PendingBet>();
+  for (const b of [...bets].sort((x, y) => x.id.localeCompare(y.id))) {
+    if (!b.closed && !pending.has(b.id)) pending.set(b.id, pendingBetOf(b));
+  }
   const row = (e: SequenceEntry): BetRow => ({ id: e.id, title: e.title });
+  const limits = loaded?.wipLimits ?? {};
   return {
     root: readable ? root : null,
     board: {
       ...board,
-      now: seq.lanes.now.map(row),
-      next: seq.lanes.next.map(row),
-      load: { now: seq.lanes.now.length, limit: 'limit' in seq ? seq.limit : undefined },
+      now: lanes.now.map(row),
+      next: lanes.next.map(row),
+      load: { now: lanes.now.length, limit: limits.now },
     },
     qualifier,
-    lanes: seq.lanes,
+    lanes,
     laneOf,
-    pending: readable ? readPendingBets(root) : new Map(),
-    archived: readable ? readArchived(root) : new Set(),
-    portfolioNowLimit: 'portfolioLimit' in seq ? seq.portfolioLimit : undefined,
+    pending,
+    closed: new Set(bets.filter((b) => b.closed).map((b) => b.id)),
+    portfolioNowLimit: limits.portfolio_now,
   };
 }
 
@@ -284,8 +244,7 @@ function blockerState(target: LoadedWorkspace | null, id: string): string {
   if (target.board.unreachable) return 'unreachable';
   const lane = target.laneOf.get(id);
   if (lane) return lane;
-  if (target.archived.has(id)) return 'archived';
-  if (target.pending.has(id)) return 'not on board';
+  if (target.closed.has(id)) return 'closed';
   return 'missing';
 }
 
@@ -296,14 +255,14 @@ function buildDependencies(all: LoadedWorkspace[], lookup: Lookup): Dependency[]
       for (const entry of ws.lanes[lane]) {
         for (const raw of entry.blocked_by) {
           const ref = typeof raw === 'string' ? parseRef(raw) : null;
-          // Unqualified blockers are local and covered by checkSequenceIntegrity.
+          // Unqualified blockers are local and covered by checkBetIntegrity.
           if (!ref || ref.source === null || ref.kind !== 'BET') continue;
           const target = lookup.target(ws, ref);
           const state = blockerState(target, ref.id);
           const blocker = target ? qualify(target, ref.id) : ref.raw;
           let problem: Dependency['problem'] | null = null;
           if (['unknown source', 'unreachable', 'missing'].includes(state)) problem = 'unresolved';
-          else if (lane === 'now' && ['later', 'backlog', 'not on board'].includes(state)) problem = 'out-of-order';
+          else if (lane === 'now' && ['later', 'backlog'].includes(state)) problem = 'out-of-order';
           if (problem) out.push({ from: qualify(ws, entry.id), fromLane: lane, blocker, blockerState: state, problem });
         }
       }
@@ -322,7 +281,9 @@ function buildDelegations(loaded: LoadedPortfolio, lookup: Lookup): DelegationRo
       }
       const target = lookup.target(loaded.portfolio, t);
       const state = blockerState(target, t.id);
-      const decision = target && !target.board.unreachable ? target.pending.get(t.id)?.decision : undefined;
+      // `decided` is every open bet's status — only a non-default status says anything.
+      const status = target && !target.board.unreachable ? target.pending.get(t.id)?.decision : undefined;
+      const decision = status && status !== 'decided' ? status : undefined;
       out.push({ bet: id, target: t.raw, state, ...(decision ? { decision } : {}) });
     }
   }
