@@ -34,7 +34,7 @@
 - **THEN** the created files and their contents are byte-identical to the output before this change
 
 ### Requirement: Portfolio workspaces SHALL force spec_framework to none
-`oprim init --mode portfolio` SHALL write `integrations.spec_framework: none` without prompting for a framework. `oprim doctor` and `oprim validate` SHALL report a required failure when `mode: portfolio` is combined with any other `spec_framework` value, or when any `oprim/bets/pending/*/specs/` directory exists in a portfolio workspace.
+`oprim init --mode portfolio` SHALL write `integrations.spec_framework: none` without prompting for a framework. `oprim doctor` and `oprim validate` SHALL report a required failure when `mode: portfolio` is combined with any other `spec_framework` value, or when any `oprim/bets/*/specs/` directory exists in a portfolio workspace.
 
 #### Scenario: No framework prompt in portfolio init
 - **WHEN** the user runs `oprim init --mode portfolio`
@@ -73,14 +73,3 @@
 - **GIVEN** a product `config.yaml` with no `mode` key
 - **WHEN** the user runs `oprim update`
 - **THEN** `config.yaml` contains no `mode` and no `products` key afterwards
-
-### Requirement: Portfolio scaffold files SHALL honour the OKF frontmatter setting
-Each scaffolded `oprim/handbook/*.md` file SHALL begin with an OKF frontmatter block (`type: handbook`, `title`, `description`, `tags`, `timestamp`) when OKF frontmatter is enabled, and SHALL have no frontmatter when it is disabled. Root personal files (`STATE.md`, `inbox.md`, `wiki/log.md`) SHALL follow the same rule with `type: pm-state`, `type: inbox`, `type: wiki-log`.
-
-#### Scenario: OKF on
-- **WHEN** the user runs `oprim init --mode portfolio` and enables OKF frontmatter
-- **THEN** `oprim/handbook/glossary.md` starts with `---` and contains `type: handbook`
-
-#### Scenario: OKF off
-- **WHEN** the user runs `oprim init --mode portfolio` and declines OKF frontmatter
-- **THEN** `oprim/handbook/glossary.md` starts with a markdown heading, not `---`

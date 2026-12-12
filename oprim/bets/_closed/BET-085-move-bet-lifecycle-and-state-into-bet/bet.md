@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: []
 ---
 # Decision: BET-085 Move bet lifecycle and state into bet frontmatter

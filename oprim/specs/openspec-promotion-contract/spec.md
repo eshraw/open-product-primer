@@ -17,7 +17,7 @@ The system SHALL define a promotion contract where prioritized bets are linked t
 
 #### Scenario: Promote a note into a bet
 - **WHEN** a user runs `/oprim:promote NOTE-XXX`
-- **THEN** a new `BET-NNN` bet is created with `bet-decision.md`'s `Why now` pre-filled from the note's body, the note links to the resulting bet ID, and the bet is registered in `oprim/sequence.yaml`
+- **THEN** a new `BET-NNN` bet is created with `bet.md`'s `Why now` pre-filled from the note's body, the note links to the resulting bet ID, and the bet's frontmatter places it at the end of the `backlog` lane
 
 ### Requirement: Promotion SHALL dispatch on ID prefix without a separate command
 The `/oprim:promote` skill SHALL determine which promotion path to run — bet → OpenSpec change, or note → bet — solely from the prefix of the ID argument (`BET-` or `NOTE-`), without requiring a distinct command or subcommand for each path.

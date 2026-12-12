@@ -31,12 +31,12 @@ A qualified reference SHALL match `^([a-z0-9][a-z0-9-]*):((BET|PDR|OBJ|NOTE)-\d+
 - **THEN** it returns a local reference and does not consult any remote source
 
 ### Requirement: Qualified references SHALL resolve through remote context in both product and portfolio mode
-The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the ID up in the source's workspace: `BET` in `oprim/bets/pending/` then `oprim/bets/archived/` (directory `BET-NNN` or `BET-NNN-<slug>`), `PDR` in `oprim/decisions/PDR-NNN-*.md`, `OBJ` in `oprim/objectives/OBJ-NNN-*.md`, `NOTE` in `oprim/notes/NOTE-NNN-*.md`. It SHALL report the artifact's state (`pending` | `archived` for bets, the `## Status` value for PDRs/objectives) read at resolution time and SHALL NOT write it anywhere. Each source SHALL be resolved at most once per command invocation.
+The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the ID up in the source's workspace: `BET` in `oprim/bets/` then `oprim/bets/_closed/` (directory `BET-NNN` or `BET-NNN-<slug>`), `PDR` in `oprim/decisions/PDR-NNN-*.md`, `OBJ` in `oprim/objectives/OBJ-NNN-*.md`, `NOTE` in `oprim/notes/NOTE-NNN-*.md`. It SHALL report the artifact's state (`pending` | `archived` for bets, the `## Status` value for PDRs/objectives) read at resolution time and SHALL NOT write it anywhere. Each source SHALL be resolved at most once per command invocation.
 
-#### Scenario: Reference to an archived bet
-- **GIVEN** `checkout`'s workspace has `oprim/bets/archived/BET-012-add-wallet/`
+#### Scenario: Reference to a closed bet
+- **GIVEN** `checkout`'s workspace has `oprim/bets/_closed/BET-012-add-wallet/`
 - **WHEN** the resolver resolves `checkout:BET-012`
-- **THEN** it returns `found` with state `archived`
+- **THEN** it returns `found` with the bet's frontmatter `status` (e.g. `done`) as its state
 
 #### Scenario: Product cites a portfolio PDR
 - **GIVEN** a product workspace (no `mode` key) with source `acme-portfolio` registered
@@ -50,7 +50,7 @@ The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the
 - **THEN** `checkout` is cloned or fetched at most once
 
 ### Requirement: Cross-product reference checks SHALL distinguish unreachable sources from missing artifacts
-For every qualified reference in `sequence.yaml` (`blocked_by`, `unlocks`, `requires_pdrs`) and in bet `## Links` lines, `oprim doctor` and `oprim validate` SHALL report: an unknown qualifier as a required failure; an unreachable source with no cache as a non-required failure; an unreachable source served from a stale cache as a passing check annotated `stale`; a reachable source missing the artifact as a required failure.
+For every qualified reference in an open bet's `blocked_by` frontmatter and in its `## Links` lines, `oprim doctor` and `oprim validate` SHALL report: an unknown qualifier as a required failure; an unreachable source with no cache as a non-required failure; an unreachable source served from a stale cache as a passing check annotated `stale`; a reachable source missing the artifact as a required failure.
 
 #### Scenario: Artifact missing in a reachable product
 - **GIVEN** `checkout` resolves and has no `BET-099`

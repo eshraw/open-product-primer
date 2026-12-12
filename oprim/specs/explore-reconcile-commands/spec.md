@@ -7,13 +7,13 @@
 - **GIVEN** a user has an open problem or opportunity with no bet drafted yet
 - **WHEN** they run `/oprim:explore`
 - **THEN** oprim surfaces related PDRs and notes, and guides the user through comparing candidate framings or approaches
-- **AND** no `bet-decision.md` is written during explore itself
+- **AND** no `bet.md` is written during explore itself
 
 #### Scenario: Explore hands off to bet drafting
 - **GIVEN** a user has narrowed exploration down to a single candidate framing they want to commit to
 - **WHEN** they finish an `/oprim:explore` session
 - **THEN** oprim points them to `/oprim:bet` to draft the decision artifact
-- **AND** explore does not itself write a `bet-decision.md`
+- **AND** explore does not itself write a `bet.md`
 
 ### Requirement: The oprim CLI SHALL provide a `reconcile` command that detects drift across linked oprim artifacts
 `/oprim:reconcile` checks cross-references between PDRs, bets, criteria, and reviews (e.g. a bet's PDR link, a criteria.yaml's bet link, a review's criteria link) for staleness or breakage, since these links can drift with no dedicated command to catch it today.

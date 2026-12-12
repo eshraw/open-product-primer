@@ -9,7 +9,7 @@ The system SHALL support a `context:` free-text field and a `rules:` object with
 
 #### Scenario: Generated bet content honors rules.bet
 - **WHEN** `oprim/config.yaml` has a non-empty `rules.bet` value and a user creates a new bet
-- **THEN** the bet-authoring skill includes that rule's guidance in the generated `bet-decision.md` content
+- **THEN** the bet-authoring skill includes that rule's guidance in the generated `bet.md` content
 
 #### Scenario: Empty rules produce unchanged behavior
 - **WHEN** `rules:` is empty or absent

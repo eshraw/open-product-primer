@@ -35,10 +35,3 @@ Sequencing nudges at session stop SHALL be informational only. They SHALL NOT bl
 #### Scenario: Nudge does not block session stop
 - **WHEN** `on-stop.sh` surfaces a sequencing nudge
 - **THEN** the session stops normally regardless of whether the user acts on the nudge
-
-### Requirement: on-stop.sh SHALL also check for open Now slot after bet archival
-After the existing archive co-archival prompt resolves, `on-stop.sh` SHALL check whether the Now lane has an open slot and, if so, surface a sequencing nudge suggesting the user pull something from Next.
-
-#### Scenario: Open Now slot nudge after archival
-- **WHEN** a bet has just been archived and the Now lane is below WIP limit
-- **THEN** `on-stop.sh` outputs a message noting the open slot and suggesting the `oprim-sequence` skill

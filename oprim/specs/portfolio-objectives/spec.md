@@ -1,18 +1,12 @@
 ## Requirements
 
 ### Requirement: Objectives SHALL be first-class artifacts under oprim/objectives/
-An objective SHALL be a file `oprim/objectives/OBJ-NNN-<slug>.md` with a `# OBJ-NNN: <title>` heading and `## Status` (`Active` | `Achieved` | `Dropped` | `Superseded by OBJ-MMM`), `## Period` (e.g. `2027-Q1`), `## Key results` and `## Rationale` sections. With OKF frontmatter enabled it SHALL begin with a frontmatter block containing `type: objective`, `title`, `description`, `tags`, `timestamp`, `period` and `status`; with OKF disabled it SHALL have no frontmatter.
+An objective SHALL be a file `oprim/objectives/OBJ-NNN-<slug>.md` with a `# OBJ-NNN: <title>` heading and `## Status` (`Active` | `Achieved` | `Dropped` | `Superseded by OBJ-MMM`), `## Period` (e.g. `2027-Q1`), `## Key results` and `## Rationale` sections, and no frontmatter.
 
-#### Scenario: Objective file with OKF on
-- **GIVEN** a workspace with OKF frontmatter enabled
+#### Scenario: Objective file
 - **WHEN** an objective is created for "Grow repeat purchases" in 2027-Q1
 - **THEN** `oprim/objectives/OBJ-001-grow-repeat-purchases.md` exists
-- **AND** its frontmatter contains `type: objective`, `period: 2027-Q1` and `status: Active`
-
-#### Scenario: Objective file with OKF off
-- **GIVEN** a workspace with OKF frontmatter disabled
-- **WHEN** an objective is created
-- **THEN** the file starts with `# OBJ-001:` and has no frontmatter block
+- **AND** it starts with `# OBJ-001:`, has no frontmatter block, and its `## Period` is `2027-Q1` and `## Status` is `Active`
 
 ### Requirement: An oprim-objective workflow SHALL create objectives in portfolio workspaces
 A bundled `objective` workflow (schema+template, `modes: [portfolio]`) SHALL assign the next `OBJ-NNN` ID from `oprim/objectives/`, gather title, period, key results and rationale, honour `rules.objective`, and support superseding an existing objective by updating its `## Status`.

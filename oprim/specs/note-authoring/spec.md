@@ -13,20 +13,6 @@ The system SHALL provide an `oprim-note` skill that scaffolds a new note as `opr
 - **WHEN** a user invokes the `oprim-note` skill with a note title
 - **THEN** a new file `oprim/notes/NOTE-NNN-<slug>.md` is created with the next available zero-padded note id
 
-### Requirement: Every note SHALL carry minimal frontmatter regardless of OKF opt-in
-Every scaffolded note SHALL include a YAML frontmatter block with `type: note`, `title`, `tags`, and `timestamp`, independent of the `okf.enabled` flag in `oprim/config.yaml`.
-
-#### Scenario: Note frontmatter present when OKF is disabled
-- **WHEN** a user scaffolds a note in a project where `oprim/config.yaml` has `okf.enabled: false` or the field is absent
-- **THEN** the note's frontmatter contains `type: note`, `title`, `tags`, and `timestamp`
-
-### Requirement: Notes SHALL gain an improved frontmatter tier when OKF is enabled
-When `okf.enabled: true`, a scaffolded note's frontmatter SHALL additionally include a `description` field, matching the field set used by the `bet-decision`/`pdr`/`kpi-review` templates.
-
-#### Scenario: Note frontmatter upgraded when OKF is enabled
-- **WHEN** a user scaffolds a note in a project where `oprim/config.yaml` has `okf.enabled: true`
-- **THEN** the note's frontmatter contains `type: note`, `title`, `description`, `tags`, and `timestamp`
-
 ### Requirement: Note tags SHALL be drawn from a controlled, self-seeding vocabulary
 The system SHALL define a `notes.tags` list in `oprim/config.yaml` as the controlled vocabulary for note tags. The `oprim-note` skill SHALL write `notes.tags` to `oprim/config.yaml` lazily — the first time a note is scaffolded, if the key is absent — rather than requiring `oprim update` to pre-populate it. A tag not yet present in `notes.tags` (including when the list is empty or absent) SHALL be accepted and appended to `notes.tags`, so the vocabulary grows from usage instead of blocking note creation.
 
@@ -44,3 +30,10 @@ A note that relates to one or more bets SHALL record that relationship via an ex
 #### Scenario: Note references a bet
 - **WHEN** a note is relevant to `BET-XXX`
 - **THEN** the note body contains a `Bets: BET-XXX` reference, and the note continues to live in `oprim/notes/`, not nested under `oprim/bets/BET-XXX/`
+
+### Requirement: Every note SHALL carry minimal frontmatter
+Every scaffolded note SHALL include a YAML frontmatter block with `type: note`, `title`, `tags`, and `timestamp`, and no other fields.
+
+#### Scenario: Note frontmatter present
+- **WHEN** a user scaffolds a note in any project
+- **THEN** the note's frontmatter contains `type: note`, `title`, `tags`, and `timestamp`

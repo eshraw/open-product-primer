@@ -1,6 +1,6 @@
 ---
 status: decided
-lane: next
+lane: now
 rank: 10
 blocked_by: [BET-085]
 ---
@@ -42,6 +42,20 @@ blocked_by: [BET-085]
 ## Links
 - PDRs: PDR-002, PDR-003
 - OpenSpec change: <to be filled when promoted>
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/note-authoring/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/bet-authoring/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/sequencing-board/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/doctor-sequence-integrity/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/oprim-ovw-command/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/criteria-authoring/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/kpi-review-authoring/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/measurement-generation/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/measurement-execution/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/bet-definition-of-done/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/project-migration/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/list-show-status-commands/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/cross-product-references/spec.md
+- Spec (delta): oprim/bets/BET-086-fold-notes-criteria-and-reviews-into/specs/openspec-promotion-contract/spec.md
 
 ## Notes
 - Blocked by BET-085. 1-way door: format change, needs migration.

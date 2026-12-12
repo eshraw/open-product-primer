@@ -4,7 +4,7 @@
 `oprim list` gives scriptable access to bets, decisions, and notes without parsing their underlying YAML/markdown files directly.
 
 #### Scenario: List bets in human-readable form
-- **GIVEN** bets exist under `oprim/bets/pending/` and `oprim/bets/archived/`
+- **GIVEN** bets exist under `oprim/bets/` and `oprim/bets/_closed/`
 - **WHEN** the user runs `oprim list --bets`
 - **THEN** oprim prints a human-readable table of bet id, title, and status for each bet
 
@@ -44,7 +44,7 @@
 - **THEN** oprim reports that the ID was not found and exits with a non-zero status code
 
 ### Requirement: The oprim CLI SHALL provide a `status` command that reports sequencing board state
-`oprim status` exposes `oprim/sequence.yaml`'s board state as a scriptable read-only view, without regenerating `sequence-view.md`.
+`oprim status` exposes the board computed from open bets' `bet.md` frontmatter (grouped by `lane`, ordered by `rank` then ID) as a scriptable read-only view.
 
 #### Scenario: Human-readable board status
 - **WHEN** the user runs `oprim status`
@@ -52,4 +52,4 @@
 
 #### Scenario: JSON board status
 - **WHEN** the user runs `oprim status --json`
-- **THEN** oprim prints a JSON object containing `wip_limits`, `now`, `next`, `later`, and `backlog`, matching `sequence.yaml`'s structure
+- **THEN** oprim prints a JSON object containing `wip_limits`, `now`, `next`, `later`, and `backlog`, where each lane lists its bets in board order with `id`, `title`, `rank`, `blocked_by` and `blocked`

@@ -38,7 +38,7 @@ The oprim section written to `GEMINI.md` SHALL contain self-contained prose inst
 
 #### Scenario: Bet authoring instructions present
 - **WHEN** oprim is installed for Gemini CLI
-- **THEN** `GEMINI.md` contains instructions for creating a bet in `oprim/bets/` including ID assignment, title validation, and sequence.yaml registration
+- **THEN** `GEMINI.md` contains instructions for creating a bet in `oprim/bets/` including ID assignment, title validation, and `lane: backlog` / `rank` frontmatter
 
 #### Scenario: All five workflows documented
 - **WHEN** oprim is installed for Gemini CLI

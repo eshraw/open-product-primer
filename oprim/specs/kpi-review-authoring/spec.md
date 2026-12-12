@@ -34,11 +34,11 @@ The review artifact SHALL contain an Actions checklist that includes entries to 
 - **THEN** the artifact includes an Actions section with checkboxes for updating bet-decision, updating PDRs, and re-sequencing impacted bets
 
 ### Requirement: Post-review workflow SHALL update the bet decision with an Outcomes section
-After a KPI review is written, the workflow SHALL add or update an `## Outcomes` section on `primer/bets/BET-NNN/bet-decision.md` summarizing each metric as baseline → actual (target) with status, and linking to the review artifact path.
+After a KPI review is written, the workflow SHALL add or update an `## Outcomes` section on `primer/bets/BET-NNN/bet.md` summarizing each metric as baseline → actual (target) with status, and linking to the review artifact path.
 
 #### Scenario: Bet decision gains Outcomes after review
 - **WHEN** a KPI review is completed for BET-NNN
-- **THEN** `bet-decision.md` contains an `## Outcomes` section with per-metric summaries and a link to `primer/reviews/YYYY-MM-DD-BET-NNN-kpi.md`
+- **THEN** `bet.md` contains an `## Outcomes` section with per-metric summaries and a link to `primer/reviews/YYYY-MM-DD-BET-NNN-kpi.md`
 
 ### Requirement: Post-review workflow SHALL update PDR status when outcomes invalidate policy
 When review outcomes invalidate or supersede a referenced PDR, the workflow SHALL update that PDR's `## Status` (for example to `Superseded by PDR-YYY`).
@@ -61,14 +61,3 @@ After review, sequence validation SHALL surface sequencing moves based on outcom
 #### Scenario: Kill criteria triggered suggests backlog
 - **WHEN** review outcomes match a bet's documented kill criteria
 - **THEN** sequence validation may recommend moving associated bets to `backlog`
-
-### Requirement: oprim-review SHALL fill in OKF frontmatter when the workspace has opted in
-When `oprim/config.yaml` has `okf.enabled: true`, the `oprim-review` skill SHALL populate the OKF frontmatter block already present at the top of the scaffolded KPI review file (per the `oprim/templates/kpi-review.md` template written at `oprim init`), setting `type: kpi-review`, `title` derived from the bet ID and title, a one-line `description`, `tags` derived from the reviewed bet's subject area, and `timestamp` to the review date.
-
-#### Scenario: Frontmatter populated on review creation when opted in
-- **WHEN** a user invokes the `oprim-review` skill in a workspace where `oprim/config.yaml` has `okf.enabled: true`
-- **THEN** the created review file has its frontmatter block filled in with `type: kpi-review`, a title referencing the bet, a short description, relevant tags, and the review timestamp
-
-#### Scenario: No frontmatter handling when not opted in
-- **WHEN** a user invokes the `oprim-review` skill in a workspace where `oprim/config.yaml` has `okf.enabled: false` or the field is absent
-- **THEN** the created review file contains no frontmatter block, matching today's behavior exactly
