@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { readCurrentTruth, writeCurrentTruth, type RequirementBlock } from '../lib/spec-delta';
+import { readCurrentTruth, writeCurrentTruth, parsedHeaderCount, type RequirementBlock } from '../lib/spec-delta';
 import { planV4Migration, applyV4Migration, detectLayout } from '../lib/migrate-v4';
 import { planFoldMigration, applyFoldMigration, needsFoldMigration } from '../lib/migrate-fold';
 
@@ -41,7 +41,7 @@ export function migrateLegacySpecs(projectRoot: string): SpecMigrationReport {
       continue;
     }
 
-    const accounted = before.blocks.length + before.removedCount + before.duplicates.length;
+    const accounted = parsedHeaderCount(before);
     if (accounted < before.headerLineCount) {
       report.failed.push({
         capability,
@@ -54,8 +54,10 @@ export function migrateLegacySpecs(projectRoot: string): SpecMigrationReport {
     const after = readCurrentTruth(output);
     const sameBlocks =
       after.blocks.length === before.blocks.length &&
-      after.headerLineCount === before.blocks.length &&
-      after.blocks.every((b, i) => normalizeBlock(b) === normalizeBlock(before.blocks[i]!));
+      after.rules.length === before.rules.length &&
+      after.headerLineCount === before.blocks.length + before.rules.length &&
+      after.blocks.every((b, i) => normalizeBlock(b) === normalizeBlock(before.blocks[i]!)) &&
+      after.rules.every((b, i) => normalizeBlock(b) === normalizeBlock(before.rules[i]!));
 
     if (after.legacy || after.preamble !== before.preamble || !sameBlocks) {
       report.failed.push({ capability, reason: 'rewritten file did not match the original requirements' });

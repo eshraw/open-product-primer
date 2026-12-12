@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: next
-rank: 20
+status: done
 blocked_by: []
 ---
 # Decision: BET-087 Add invariants to the spec workflow
@@ -24,7 +22,7 @@ blocked_by: []
 
 ## Why now
 - Scenarios are examples. Agents overfit to them and break the cases in between. Invariants state what must never break.
-- Scope: invariants are Gherkin `Rule:` blocks (`INV-<CAP>-NN`) with `# enforced-by:` and an optional `# source: PDR-xxx`. Cross-capability invariants go in `specs/_system.feature`. Deltas can ADD or MODIFY invariants; REMOVE or weaken requires a stated reason (PDR-004). `design.md` gets an "Invariants touched" line. `validate` flags invariants with no `enforced-by` and open bets that modify the same invariant. Skill rule: never write code that violates an invariant; propose a delta instead. Guideline: 3–7 per capability, added only when a bet touches the capability.
+- Scope: invariants are `### Rule: INV-<CAP>-NN <statement>` blocks in a capability's `spec.md` (Gherkin `Rule:` semantics, markdown syntax), with a `- enforced-by:` line and an optional `- source: PDR-xxx` line. Current truth lists them under `## Invariants`, above `## Requirements`. Cross-capability invariants go in `oprim/specs/_system/spec.md`. Deltas can ADD or MODIFY invariants; REMOVE or weaken requires a stated reason (PDR-004). `design.md` gets an "Invariants touched" line. `validate` flags invariants with no `enforced-by` and open bets that modify the same invariant. Skill rule: never write code that violates an invariant; propose a delta instead. Guideline: 3–7 per capability, added only when a bet touches the capability.
 - Capabilities: spec-authoring, spec-delta, validate. Independent of the other v4 bets.
 
 ## Alternatives considered
@@ -41,3 +39,8 @@ blocked_by: []
 ## Links
 - PDRs: PDR-002, PDR-003, PDR-004
 - OpenSpec change: <to be filled when promoted>
+- Spec (delta): oprim/bets/BET-087-add-invariants-to-the-spec-workflow/specs/current-truth-spec-format/spec.md
+- Spec (delta): oprim/bets/BET-087-add-invariants-to-the-spec-workflow/specs/validate-command/spec.md
+- Spec (delta): oprim/bets/BET-087-add-invariants-to-the-spec-workflow/specs/spec-delta-drift-detection/spec.md
+- Spec (delta): oprim/bets/BET-087-add-invariants-to-the-spec-workflow/specs/cross-bet-conflict-detection/spec.md
+- Spec (delta): oprim/bets/BET-087-add-invariants-to-the-spec-workflow/specs/spec-authoring/spec.md

@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { type Check, checkBetIntegrity, checkSkillVersionDrift } from '../lib/integrity';
-import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts } from '../lib/validate-checks';
+import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts, checkInvariants } from '../lib/validate-checks';
 import { foldDelta } from '../lib/spec-delta';
 import { resolveBetDir } from '../lib/bets';
 import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
@@ -28,6 +28,7 @@ function runChecks(projectRoot: string): Check[] {
   checkBetDefinitionOfDone(projectRoot, checks);
   checkSpecDeltaDrift(projectRoot, checks);
   checkCrossBetConflicts(projectRoot, checks);
+  checkInvariants(projectRoot, checks);
   return checks;
 }
 

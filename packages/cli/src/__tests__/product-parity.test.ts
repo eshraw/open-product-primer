@@ -4,6 +4,8 @@
 // byte-identical by test, not by care (see BET-075 design.md §2 and the kill criterion).
 // BET-085 re-recorded them once, deliberately: the v4 format change (bet.md frontmatter, no
 // sequence.yaml / generated views / OKF) is a 1-way door that changes product output on purpose.
+// BET-087 re-recorded the oprim-spec / oprim-archive skill and inline-block hashes: invariants
+// (`### Rule:` blocks) are a deliberate workflow-text change; nothing else in the tree moved.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

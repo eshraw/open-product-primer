@@ -339,6 +339,16 @@ An idea worth keeping but not yet a decision is a bet with `status: exploring`: 
 
 An opt-in alternative (or complement) to OpenSpec, chosen at `oprim init` time (`integrations.spec_framework: native`). Current truth for a capability lives at `oprim/specs/<capability>/spec.md`, written in Gherkin; an in-flight bet's proposed ADDED/MODIFIED/REMOVED delta lives at `oprim/bets/BET-XXX/specs/<capability>/spec.md` until `/oprim:archive` folds it into current truth. The first `oprim-spec` pass for a bet also scaffolds `design.md` (technical approach) and `tasks.md` (a flat, checkbox implementation list matching OpenSpec's own convention) alongside the spec delta; later passes for the same bet only touch the spec delta. A `tasks.md` with unchecked items makes `/oprim:archive` warn before archiving, so implementation completeness is visible without asking.
 
+Scenarios are examples. **Invariants** state what must never break. They go in the same `spec.md`, under `## Invariants` above `## Requirements`:
+
+```markdown
+### Rule: INV-VALIDATE-01 validate never writes to the workspace
+- enforced-by: packages/cli/src/__tests__/validate-command.test.ts
+- source: PDR-002
+```
+
+An invariant is identified by its `INV-<TAG>-<NN>` ID. A bet's delta can ADD, MODIFY or REMOVE one in the usual delta sections; cross-capability invariants go in `oprim/specs/_system/spec.md`. Removing or weakening an invariant is a 1-way door (PDR-004): `oprim validate` fails a REMOVED invariant unless its ID is mentioned in the bet's `bet.md` or a PDR it links. It also flags an invariant with no `enforced-by` (non-required, so it fails only with `--strict`) and two open bets that touch the same invariant. `oprim-spec` reads invariants before drafting scenarios. Its `tasks.md` always starts with: never write code that violates an invariant; propose a delta instead.
+
 ### Remote context
 
 Lets one project cite another project's `oprim/` workspace as read-only context — for example, a service repo citing a platform repo's PDRs. The cited project runs `oprim context init` once to become citable; the citing project runs `oprim context register` to add it as a source. See `oprim context` above.

@@ -5,7 +5,7 @@ import chalk from 'chalk';
 import { readAgentsFromConfig } from '../lib/detect';
 import { scanOutcomesForSourceType } from '../lib/measure';
 import { type Check, checkBetIntegrity, checkSkillVersionDrift } from '../lib/integrity';
-import { checkLegacySpecFormat } from '../lib/validate-checks';
+import { checkLegacySpecFormat, checkInvariants } from '../lib/validate-checks';
 import { loadBets } from '../lib/bets';
 import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
 import { checkCrossProductRefs, RefResolver } from '../lib/portfolio/refs';
@@ -248,6 +248,7 @@ export function doctorCommand(): Command {
 
       // ── Current-truth spec format (legacy delta headings) ─────────────────────
       checkLegacySpecFormat(projectRoot, checks);
+      checkInvariants(projectRoot, checks);
 
       // ── Remote context checks ─────────────────────────────────────────────────
       checkRemoteContexts(projectRoot, checks);

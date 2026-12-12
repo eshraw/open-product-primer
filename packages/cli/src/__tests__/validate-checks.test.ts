@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts } from '../lib/validate-checks';
+import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts, checkInvariants } from '../lib/validate-checks';
 import { type Check } from '../lib/integrity';
 
 let tmpDir: string;
@@ -215,5 +215,123 @@ describe('checkCrossBetConflicts', () => {
     expect(checks.some((c) => c.name.includes('BET-050') && c.name.includes('BET-051') && !c.pass)).toBe(
       true
     );
+  });
+});
+
+// ── Invariants (BET-087) ──────────────────────────────────────────────────────
+
+function writeSpec(rel: string, content: string): void {
+  const p = path.join(tmpDir, 'oprim', ...rel.split('/'));
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content, 'utf-8');
+}
+
+const FOO_TRUTH = `## Invariants
+
+### Rule: INV-FOO-01 never write files
+- enforced-by: tests/foo.test.ts
+
+## Requirements
+
+### Requirement: A
+Body.
+`;
+
+describe('checkSpecDeltaDrift — invariants', () => {
+  it('2.1 flags a MODIFIED invariant whose ID is not in current truth', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- PDRs: none');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## MODIFIED Requirements\n\n### Rule: INV-FOO-09 x\n- enforced-by: y\n');
+    const checks: Check[] = [];
+    checkSpecDeltaDrift(tmpDir, checks);
+    expect(checks.map((c) => c.name)).toEqual([
+      `spec-delta: BET-010's MODIFIED invariant "INV-FOO-09" in foo no longer matches current truth`,
+    ]);
+    expect(checks[0]!.required).toBe(true);
+  });
+
+  it('2.1 a reworded MODIFIED invariant with a known ID is not drift', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- PDRs: none');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## MODIFIED Requirements\n\n### Rule: INV-FOO-01 reworded\n- enforced-by: y\n');
+    const checks: Check[] = [];
+    checkSpecDeltaDrift(tmpDir, checks);
+    expect(checks).toEqual([]);
+  });
+});
+
+describe('checkInvariants', () => {
+  it('2.2 passes silently for a well-formed invariant', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks).toEqual([]);
+  });
+
+  it('2.2 flags a missing or placeholder enforced-by as non-required', () => {
+    writeSpec('specs/foo/spec.md', '## Invariants\n\n### Rule: INV-FOO-01 x\n\n### Rule: INV-FOO-02 y\n- enforced-by: <test path>\n\n## Requirements\n');
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks.map((c) => [c.name, c.required])).toEqual([
+      ['invariant: INV-FOO-01 in foo has no enforced-by', false],
+      ['invariant: INV-FOO-02 in foo has no enforced-by', false],
+    ]);
+  });
+
+  it('2.2 flags a Rule without an INV ID and a duplicate ID as required', () => {
+    writeSpec(
+      'specs/foo/spec.md',
+      '## Invariants\n\n### Rule: never delete bets\n- enforced-by: x\n\n### Rule: INV-FOO-01 a\n- enforced-by: x\n\n### Rule: INV-FOO-01 b\n- enforced-by: x\n\n## Requirements\n'
+    );
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks.map((c) => [c.name, c.required])).toEqual([
+      ['invariant: INV-FOO-01 appears more than once in foo', true],
+      ['invariant: "### Rule: never delete bets" in foo has no INV-<TAG>-<NN> id', true],
+    ]);
+  });
+
+  it('2.2 checks ADDED/MODIFIED rules in open bets, but not closed ones', () => {
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- PDRs: none');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## ADDED Requirements\n\n### Rule: INV-FOO-02 x\n- enforced-by:\n');
+    writeSpec('bets/_closed/BET-001-old/bet.md', '---\nstatus: done\nblocked_by: []\n---\n# Decision: old\n');
+    writeSpec('bets/_closed/BET-001-old/specs/foo/spec.md', '## ADDED Requirements\n\n### Rule: INV-FOO-03 x\n');
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks.map((c) => c.name)).toEqual([`invariant: BET-010's INV-FOO-02 in foo has no enforced-by`]);
+  });
+
+  it('2.3 INV-VALIDATE-02: a REMOVED invariant with no stated reason is a required failure', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- PDRs: PDR-009');
+    writeSpec('decisions/PDR-009-unrelated.md', '# PDR-009: unrelated\n');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## REMOVED Requirements\n\n### Rule: INV-FOO-01 never write files\n');
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({
+      name: 'invariant: BET-010 removes INV-FOO-01 in foo without a stated reason (PDR-004)',
+      required: true,
+      pass: false,
+    });
+  });
+
+  it('2.3 a reason in bet.md satisfies the removal check', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- Removes INV-FOO-01: it blocks the export feature');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## REMOVED Requirements\n\n### Rule: INV-FOO-01 never write files\n');
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks).toEqual([]);
+  });
+
+  it('2.3 a reason in a linked PDR satisfies the removal check', () => {
+    writeSpec('specs/foo/spec.md', FOO_TRUTH);
+    writeBetDecision(path.join(tmpDir, 'oprim', 'bets', 'BET-010-x'), '- PDRs: PDR-009');
+    writeSpec('decisions/PDR-009-drop-it.md', '# PDR-009: drop it\n\nINV-FOO-01 no longer holds because exports now write files.\n');
+    writeSpec('bets/BET-010-x/specs/foo/spec.md', '## REMOVED Requirements\n\n### Rule: INV-FOO-01 never write files\n');
+    const checks: Check[] = [];
+    checkInvariants(tmpDir, checks);
+    expect(checks).toEqual([]);
   });
 });

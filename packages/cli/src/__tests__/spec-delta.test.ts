@@ -8,6 +8,9 @@ import {
   parseRequirementHeaders,
   parseCurrentTruthHeaders,
   readCurrentTruth,
+  writeCurrentTruth,
+  parseCurrentTruthInvariantIds,
+  parseInvariantId,
   normalizeBetId,
 } from '../lib/spec-delta';
 
@@ -345,5 +348,127 @@ describe('BET-083 legacy current truth', () => {
     const result = foldDelta(content, deltaAdd2);
     expect(result.content).toContain('## Notes\n\nKeep me.');
     expect(countReqs(result.content)).toBe(3);
+  });
+});
+
+// ── Invariants (BET-087) ──────────────────────────────────────────────────────
+
+describe('invariants — parse and fold (BET-087)', () => {
+  const truthWithRule = `# foo Specification
+
+## Invariants
+
+### Rule: INV-FOO-01 never write files
+- enforced-by: tests/foo.test.ts
+
+## Requirements
+
+### Requirement: The system SHALL do A
+Body A.
+`;
+
+  it('1.1 a Rule inside a delta section is its own block, not part of the previous requirement', () => {
+    const delta = `## ADDED Requirements
+
+### Requirement: The system SHALL do X
+Body.
+
+### Rule: INV-FOO-02 never delete bets
+- enforced-by: tests/x.test.ts
+`;
+    expect(parseRequirementHeaders(delta, 'ADDED')).toEqual(['The system SHALL do X']);
+    const result = foldDelta('## Requirements\n\n### Requirement: The system SHALL do A\nA.\n', delta);
+    const truth = readCurrentTruth(result.content);
+    expect(truth.blocks.map((b) => b.header)).toEqual(['The system SHALL do A', 'The system SHALL do X']);
+    expect(truth.blocks[1]!.content).not.toContain('INV-FOO-02');
+    expect(truth.rules.map((b) => b.id)).toEqual(['INV-FOO-02']);
+  });
+
+  it('1.2 readCurrentTruth reads ## Invariants and counts rule headers', () => {
+    const truth = readCurrentTruth(truthWithRule);
+    expect(truth.preamble).toBe('# foo Specification\n\n');
+    expect(truth.rules.map((r) => r.id)).toEqual(['INV-FOO-01']);
+    expect(truth.blocks.map((b) => b.header)).toEqual(['The system SHALL do A']);
+    expect(truth.headerLineCount).toBe(2);
+    expect(truth.legacy).toBe(false);
+    expect(parseCurrentTruthInvariantIds(truthWithRule)).toEqual(['INV-FOO-01']);
+  });
+
+  it('1.3 INV-SPECFMT-02: a file without invariants folds byte-identically and gets no Invariants heading', () => {
+    const truth = '# foo\n\n## Requirements\n\n### Requirement: A\nBody A.\n';
+    const delta = '## ADDED Requirements\n\n### Requirement: B\nBody B.\n';
+    const result = foldDelta(truth, delta);
+    expect(result.content).toBe('# foo\n\n## Requirements\n\n### Requirement: A\nBody A.\n\n### Requirement: B\nBody B.\n');
+    expect(result.content).not.toContain('## Invariants');
+  });
+
+  it('1.3 writeCurrentTruth puts Invariants above Requirements', () => {
+    const out = writeCurrentTruth(readCurrentTruth(truthWithRule));
+    expect(out).toBe(truthWithRule);
+  });
+
+  it('1.4 INV-SPECFMT-03: a reworded MODIFIED rule replaces the same ID', () => {
+    const delta = `## MODIFIED Requirements
+
+### Rule: INV-FOO-01 never write files outside oprim/
+- enforced-by: tests/foo.test.ts
+`;
+    const result = foldDelta(truthWithRule, delta);
+    const truth = readCurrentTruth(result.content);
+    expect(truth.rules).toHaveLength(1);
+    expect(truth.rules[0]!.header).toBe('INV-FOO-01 never write files outside oprim/');
+    expect(result.notes).toEqual([]);
+  });
+
+  it('1.4 REMOVED drops the rule and the Invariants heading with it', () => {
+    const result = foldDelta(truthWithRule, '## REMOVED Requirements\n\n### Rule: INV-FOO-01 never write files\n');
+    expect(result.content).not.toContain('## Invariants');
+    expect(result.content).not.toContain('INV-FOO-01');
+    expect(result.content).toContain('### Requirement: The system SHALL do A');
+  });
+
+  it('1.4 INV-SPECFMT-01: untouched rules and requirements survive a fold', () => {
+    const delta = '## ADDED Requirements\n\n### Rule: INV-FOO-02 second\n- enforced-by: x\n';
+    const truth = readCurrentTruth(foldDelta(truthWithRule, delta).content);
+    expect(truth.rules.map((r) => r.id)).toEqual(['INV-FOO-01', 'INV-FOO-02']);
+    expect(truth.blocks.map((b) => b.header)).toEqual(['The system SHALL do A']);
+    expect(truth.preamble).toBe('# foo Specification\n\n');
+  });
+
+  it('1.4 ADDED rules into a new capability write both sections', () => {
+    const delta = '## ADDED Requirements\n\n### Requirement: A\nBody.\n\n### Rule: INV-FOO-01 x\n- enforced-by: y\n';
+    expect(foldDelta(null, delta).content).toBe(
+      '## Invariants\n\n### Rule: INV-FOO-01 x\n- enforced-by: y\n\n## Requirements\n\n### Requirement: A\nBody.\n'
+    );
+  });
+
+  it('1.4 the fold guard counts a rule under an unknown heading', () => {
+    const truth = '## Requirements\n\n### Requirement: A\nBody.\n\n## Notes\n\n### Rule: INV-FOO-01 hidden\n';
+    expect(() => foldDelta(truth, '## ADDED Requirements\n\n### Requirement: B\n', 'oprim/specs/foo/spec.md')).toThrow(
+      'cannot fold into oprim/specs/foo/spec.md: found 2 requirement headers but parsed 1'
+    );
+  });
+
+  it('parseInvariantId accepts INV-<TAG>-<NN> and rejects anything else', () => {
+    expect(parseInvariantId('INV-VALIDATE-01 validate never writes')).toBe('INV-VALIDATE-01');
+    expect(parseInvariantId('INV-SPEC-FMT-12 x')).toBe('INV-SPEC-FMT-12');
+    expect(parseInvariantId('INV-SYS-01')).toBe('INV-SYS-01');
+    expect(parseInvariantId('never delete bets')).toBeNull();
+    expect(parseInvariantId('INV-FOO-1 one digit')).toBeNull();
+    expect(parseInvariantId('inv-foo-01 lowercase')).toBeNull();
+  });
+
+  it('1.5 two open bets touching the same INV ID conflict, even with different statements', () => {
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
+    for (const [bet, statement] of [['BET-009-a', 'old wording'], ['BET-010-b', 'new wording']] as const) {
+      fs.mkdirSync(path.join(betsDir, bet, 'specs', 'foo'), { recursive: true });
+      fs.writeFileSync(
+        path.join(betsDir, bet, 'specs', 'foo', 'spec.md'),
+        `## MODIFIED Requirements\n\n### Rule: INV-FOO-01 ${statement}\n- enforced-by: x\n`
+      );
+    }
+    const conflicts = findCrossBetConflicts(betsDir);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({ betA: 'BET-009-a', betB: 'BET-010-b', capability: 'foo', header: 'INV-FOO-01' });
   });
 });

@@ -99,6 +99,32 @@ describe('oprim validate — --json', () => {
   });
 });
 
+describe('oprim validate — invariants (BET-087)', () => {
+  it('a missing enforced-by fails only --strict, and a run never writes to the workspace (INV-VALIDATE-01)', async () => {
+    const specDir = path.join(tmpDir, 'oprim', 'specs', 'foo');
+    fs.mkdirSync(specDir, { recursive: true });
+    fs.writeFileSync(path.join(specDir, 'spec.md'), '## Invariants\n\n### Rule: INV-FOO-01 x\n\n## Requirements\n', 'utf-8');
+    const snapshot = (): string =>
+      (fs.readdirSync(tmpDir, { recursive: true }) as string[])
+        .sort()
+        .map((f) => {
+          const p = path.join(tmpDir, f);
+          return fs.statSync(p).isFile() ? `${f}:${fs.readFileSync(p, 'utf-8')}` : f;
+        })
+        .join('\n');
+    const before = snapshot();
+
+    await validateCommand().parseAsync(['--json'], { from: 'user' });
+    expect(process.exitCode).toBeUndefined();
+    const { checks } = JSON.parse(logLines.join('\n')) as { checks: { name: string }[] };
+    expect(checks.map((c) => c.name)).toContain('invariant: INV-FOO-01 in foo has no enforced-by');
+
+    await validateCommand().parseAsync(['--strict'], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+    expect(snapshot()).toBe(before);
+  });
+});
+
 // ── --diff ──────────────────────────────────────────────────────────────────
 
 describe('oprim validate — --diff', () => {
