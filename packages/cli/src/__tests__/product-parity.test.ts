@@ -6,6 +6,8 @@
 // sequence.yaml / generated views / OKF) is a 1-way door that changes product output on purpose.
 // BET-087 re-recorded the oprim-spec / oprim-archive skill and inline-block hashes: invariants
 // (`### Rule:` blocks) are a deliberate workflow-text change; nothing else in the tree moved.
+// BET-088 re-recorded them to add the project MCP config files (`.mcp.json`, `.cursor/mcp.json`,
+// `.gemini/settings.json`, `.codex/config.toml`); only those paths were added.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

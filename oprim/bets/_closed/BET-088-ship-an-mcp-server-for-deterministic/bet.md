@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: [BET-085, BET-086]
 ---
 # Decision: BET-088 Ship an MCP server for deterministic operations

@@ -1,4 +1,4 @@
-## ADDED Requirements
+## Invariants
 
 ### Rule: INV-MCP-01 Every MCP tool reads and writes only `oprim/` workspace files, and a workspace written by a tool passes `oprim validate` exactly as a hand-edited one does
 - enforced-by: packages/cli/src/__tests__/mcp-server.test.ts (every mutating tool is followed by a `validate` run on the temp workspace)
@@ -17,6 +17,8 @@ Mutating tools plan the whole change in memory, verify it, and only then write �
 ### Rule: INV-MCP-04 `oprim init`/`update` only add or refresh the `oprim` entry in an agent's MCP config, never change any other server entry or key, and write no MCP config with `--no-mcp`
 - enforced-by: packages/cli/src/__tests__/mcp-config.test.ts
 - source: BET-088
+
+## Requirements
 
 ### Requirement: oprim SHALL run an MCP server over stdio via `oprim mcp`
 `npx -y @open-product-primer/cli mcp` starts a local stdio MCP server rooted at the current working directory, with no global install and no network listener.
@@ -87,7 +89,7 @@ It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capabili
 - **THEN** the tool returns the unmatched headers and writes nothing — no spec, frontmatter or folder change
 
 ### Requirement: The `status`, `validate` and `measure` tools SHALL expose the CLI commands of the same name as structured results
-`status` returns the computed board (lanes, exploring bets, advisories); `validate` returns the `{ checks }` result of `oprim validate --json`; `measure` takes a bet ID and returns the bet's metric results from its `outcomes:` block.
+`status` returns the computed board (lanes with ranked bets and blockers, WIP limits, exploring bets); `validate` returns the `{ checks }` result of `oprim validate --json`; `measure` takes a bet ID and returns the bet's metric results from its `outcomes:` block.
 
 #### Scenario: Validate returns checks
 - **WHEN** the `validate` tool is called
@@ -114,13 +116,14 @@ The config launches `npx -y @open-product-primer/cli mcp`. Claude → `.mcp.json
 - **WHEN** `oprim init --no-mcp` runs
 - **THEN** no MCP config file is created or changed
 
-### Requirement: `oprim init` and `oprim update` SHOULD write Codex project-level MCP config when Codex is detected
-If Codex supports project-scoped MCP config, the `oprim` server is added to `.codex/config.toml` under the same merge rule. If it does not, this requirement is removed from the delta before the bet is closed.
+### Requirement: `oprim init` and `oprim update` SHALL write Codex project-level MCP config when Codex is detected
+The `oprim` server is added to `.codex/config.toml` as an `[mcp_servers.oprim]` table under the same merge rule. Codex loads project `.codex/` config only in trusted projects, so `init` says so in its next-step output.
 
 #### Scenario: Codex detected
 - **GIVEN** a project with `AGENTS.md` (Codex detected)
 - **WHEN** `oprim init` runs
-- **THEN** `.codex/config.toml` has an `[mcp_servers.oprim]` entry running `npx -y @open-product-primer/cli mcp`
+- **THEN** `.codex/config.toml` has an `[mcp_servers.oprim]` table with `command = "npx"` and `args = ["-y", "@open-product-primer/cli", "mcp"]`
+- **AND** any other table or key in `.codex/config.toml` is unchanged
 
 ### Requirement: `oprim validate` SHALL report MCP config status per agent as information only
 For each configured agent it reports whether the `oprim` MCP entry is present. A missing entry never fails `validate`, even with `--strict`, because the file format works without MCP (PDR-002).

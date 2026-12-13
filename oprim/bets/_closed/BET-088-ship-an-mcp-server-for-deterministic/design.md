@@ -17,6 +17,6 @@ Invariants touched: INV-MCP-01, INV-MCP-02, INV-MCP-03, INV-MCP-04 (all added)
 - **Write a global MCP config** (`~/.claude.json` etc.). Rejected: it isn't committed, so teammates don't get it, and it reaches outside the project.
 
 ## Risks
-- **Codex project config support is unconfirmed.** The requirement is a SHOULD. Confirm it first (task 1.1). If it's unsupported, remove the requirement from the delta before closing.
+- **Codex trust gate.** Codex ignores project `.codex/config.toml` until the project is trusted, so `init` must tell the user to trust it.
 - **Bundle size and startup.** The MCP SDK adds a dependency to a package run via `npx`. Keep the import lazy, inside `commands/mcp.ts`, so the other CLI commands don't load it.
 - **Skill drift.** Until BET-089 lands, skills still do these operations in prose, so there are two paths to the same result. The parity tests cover the tool side only.

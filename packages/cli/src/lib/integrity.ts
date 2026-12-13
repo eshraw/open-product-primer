@@ -14,6 +14,8 @@ export interface Check {
   pass: boolean;
   note?: string;
   required: boolean;
+  /** BET-088 — information only: reported, but never fails `validate`, even with --strict. */
+  info?: boolean;
 }
 
 /**

@@ -27,6 +27,7 @@ import {
 import { readWorkspaceMode, isWorkspaceMode, WORKSPACE_MODES, type WorkspaceMode } from '../lib/workspace-mode';
 import { portfolioConfigTemplate } from '../lib/portfolio/templates';
 import { scaffoldPortfolio } from '../lib/portfolio/scaffold';
+import { setupMcpConfig } from './mcp-setup';
 
 export function initCommand(): Command {
   return new Command('init')
@@ -39,6 +40,7 @@ export function initCommand(): Command {
       [] as string[]
     )
     .option('--mode <mode>', 'workspace mode: product (default) or portfolio')
+    .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
     .action(async (opts) => {
       const projectRoot = process.cwd();
       const projectName = opts.name ?? path.basename(projectRoot);
@@ -153,6 +155,7 @@ export function initCommand(): Command {
           installAgentSkills(agent as Agent, projectRoot, specFramework, pdrSurfacing);
         }
         console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selectedAgents.join(', ')}`);
+        setupMcpConfig(projectRoot, selectedAgents, opts.mcp !== false);
 
         if (selectedAgents.includes('claude')) {
           const previousMods = readClaudeModsFromConfig(projectRoot);

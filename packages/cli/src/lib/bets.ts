@@ -299,12 +299,44 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
   }
 
   bet.file = file;
-  const parsed = parseBetFile(fs.readFileSync(file, 'utf-8'));
+  applyBetContent(bet, fs.readFileSync(file, 'utf-8'), inClosed, problem);
+  return bet;
+}
+
+/**
+ * BET-088 — validates a bet file's content without touching disk, with the same rules `loadBets()`
+ * applies. Used by the MCP tools to check a planned edit before anything is written.
+ */
+export function checkBetContent(
+  root: string,
+  dir: string,
+  content: string,
+  inClosed: boolean
+): { bet: Bet; problems: BetProblem[] } {
+  const dirName = path.basename(dir);
+  const id = betIdOf(dirName) ?? dirName;
+  const file = path.join(dir, BET_FILE);
+  const problems: BetProblem[] = [];
+  const bet: Bet = { id, dirName, dir, file, title: '', status: null, blocked_by: [], closed: inClosed, outcomes: [], body: '' };
+  applyBetContent(bet, content, inClosed, (message, required = true) =>
+    problems.push({ id, file: path.relative(root, file), message, required })
+  );
+  return { bet, problems };
+}
+
+function applyBetContent(
+  bet: Bet,
+  content: string,
+  inClosed: boolean,
+  problem: (message: string, required?: boolean) => void
+): void {
+  const id = bet.id;
+  const parsed = parseBetFile(content);
   bet.body = parsed.body;
   bet.title = extractTitle(parsed.body);
   if (!parsed.frontmatter) {
     problem(`${id}: ${parsed.error}`);
-    return bet;
+    return;
   }
   const fm = parsed.frontmatter;
 
@@ -359,7 +391,6 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
       problem(`${id} is closed but still carries lane/rank — remove them (ignored)`, false);
     }
   }
-  return bet;
 }
 
 // ─── WIP limits ─────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { readAgentsFromConfig, writeAgentsToConfig } from '../lib/detect';
 import { detectLayout } from '../lib/bets';
 import { mergeConfigSchema, mergePortfolioConfigSchema, mergeSpecFramework } from '../lib/config-merge';
 import { readWorkspaceMode } from '../lib/workspace-mode';
+import { setupMcpConfig } from './mcp-setup';
 
 // bet-023 — persist the resolved spec_framework into oprim/config.yaml, inserting it only
 // when the key is missing (never overwrites an already-persisted choice).
@@ -23,7 +24,9 @@ function persistSpecFramework(configPath: string, framework: string): void {
 export function updateCommand(): Command {
   return new Command('update')
     .description('Refresh /oprim:* assistant commands and skills from package templates')
-    .action(async () => {
+    .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
+    .action(async (opts: { mcp?: boolean }) => {
+      const mcpEnabled = opts.mcp !== false;
       const projectRoot = process.cwd();
 
       const configAgents = readAgentsFromConfig(projectRoot);
@@ -66,6 +69,7 @@ export function updateCommand(): Command {
           installAgentSkills(agent as Agent, projectRoot, specFramework, pdrSurfacing);
         }
         console.log(`\nAgent skills updated: ${configAgents.join(', ')}`);
+        setupMcpConfig(projectRoot, configAgents, mcpEnabled);
       } else {
         // Legacy: fall back to directory detection
         const legacyAgents: string[] = [];
@@ -85,6 +89,7 @@ export function updateCommand(): Command {
 
         if (legacyAgents.length > 0) {
           console.log(`\nAgent skills updated for ${legacyAgents.length} environment(s).`);
+          setupMcpConfig(projectRoot, legacyAgents, mcpEnabled);
         } else {
           console.log(chalk.yellow('No agents configured or detected.'));
         }
@@ -131,6 +136,7 @@ export function updateCommand(): Command {
       const merged = Array.from(new Set([...currentAgents, ...selected]));
       writeAgentsToConfig(merged, projectRoot);
       console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selected.join(', ')}`);
+      setupMcpConfig(projectRoot, selected, mcpEnabled);
       console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
     });
 }
