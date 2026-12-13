@@ -125,7 +125,8 @@ export function initCommand(): Command {
         const written = scaffoldPortfolio(projectRoot);
         console.log(chalk.green('✓') + ' portfolio workspace scaffolded (mode: portfolio, spec_framework: none)');
         console.log('  ' + chalk.gray('oprim/handbook/, oprim/objectives/') + ' — citable by products via remote context');
-        console.log('  ' + chalk.gray('STATE.md, inbox.md, wiki/, outputs/') + ' — personal, never exported');
+        console.log('  ' + chalk.gray('outputs/handoffs/') + ' — delegation handoffs, never exported');
+        console.log('  ' + chalk.dim('PM daily loop and comms: npm install -g @open-product-primer/pm && oprim-pm init'));
         if (written.length === 0) console.log('  ' + chalk.dim('all portfolio files already existed — preserved'));
       }
 

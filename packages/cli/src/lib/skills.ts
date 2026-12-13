@@ -53,6 +53,23 @@ export function bundledSkillFiles(skill: CoreSkill): Record<string, string> {
 
 // Names shipped by oprim before BET-089. `oprim update` removes exactly these, never a glob over
 // `oprim-*`, so a user's own skills are never touched (INV-SKILLS-04).
+/**
+ * BET-092 — the PM-copilot skills and Claude persona agents that core installed before the split.
+ * @open-product-primer/pm owns them now; core never writes or removes them (INV-PM-01) and only
+ * looks for them to hint at installing the copilot.
+ */
+export const COPILOT_SKILL_NAMES = [
+  'oprim-capture',
+  'oprim-triage',
+  'oprim-ingest',
+  'oprim-start-day',
+  'oprim-plan-week',
+  'oprim-stakeholder-update',
+  'oprim-roadmap-comms',
+  'oprim-publish',
+] as const;
+export const COPILOT_AGENT_NAMES = ['c-level', 'eng-lead', 'data-eng'] as const;
+
 export const LEGACY_SKILL_NAMES = [
   'oprim-bet',
   'oprim-pdr',

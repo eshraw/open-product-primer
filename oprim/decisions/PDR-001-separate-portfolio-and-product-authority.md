@@ -32,7 +32,8 @@ Constraints that shaped it, all verified in the current code:
 
 **6. Workspace layout splits by audience.**
 - Under `oprim/` (citable by products via remote context): `decisions/` (portfolio PDRs), `objectives/` (`OBJ-NNN-<slug>.md`, first-class), `bets/`, `sequence.yaml`, `handbook/` (overview, principles, glossary — human-written, loaded by every PM workflow).
-- Outside `oprim/` (personal, never exported): `STATE.md`, `inbox.md`, `wiki/` (append-only, incl. `wiki/people/`), `outputs/` (comms drafts, delegation handoffs). Scaffolded by `init --mode portfolio` and maintained by PM workflows; the CLI never parses their content.
+- Outside `oprim/` (personal, never exported): `outputs/handoffs/` (delegation handoffs, scaffolded by `init --mode portfolio`) and the PM copilot's `pm/` (`STATE.md`, `inbox.md`, `wiki/` append-only, `outputs/` comms drafts). The CLI never parses their content.
+- *Amended by BET-092:* the PM copilot (daily loop, comms, reviewer personas) is a separate package, `@open-product-primer/pm`, which scaffolds and maintains `pm/`. Core `init --mode portfolio` no longer creates `STATE.md`, `inbox.md` or `wiki/`.
 
 **7. Portfolio bets keep the `BET-NNN` namespace.** Collisions are prevented by qualification, not by a prefix: any reference that crosses a workspace boundary must be qualified. This keeps every existing `^BET-\d+` parser working unchanged.
 

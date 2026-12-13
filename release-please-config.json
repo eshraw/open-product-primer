@@ -4,6 +4,10 @@
     "packages/cli": {
       "release-type": "node",
       "changelog-path": "CHANGELOG.md"
+    },
+    "packages/pm": {
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }

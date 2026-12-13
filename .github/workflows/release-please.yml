@@ -17,6 +17,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       cli_release_created: ${{ steps.release.outputs['packages/cli--release_created'] }}
+      pm_release_created: ${{ steps.release.outputs['packages/pm--release_created'] }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
@@ -37,6 +38,28 @@ jobs:
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
+      - run: npm install
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-pm:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pm_release_created }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/pm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      # The agent-table drift test imports the core package's source.
+      - run: npm install
+        working-directory: packages/cli
       - run: npm install
       - run: npm test
       - run: npm publish --provenance --access public

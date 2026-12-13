@@ -1,0 +1,4 @@
+id: persona-eng-lead
+order: 31
+agent: eng-lead
+description: Reviewer persona — an engineering lead critiquing a bet's spec deltas and design.md for feasibility, scope and hidden complexity

@@ -1,7 +1,7 @@
 ---
 status: decided
-lane: later
-rank: 50
+lane: now
+rank: 10
 blocked_by: [BET-086]
 ---
 # Decision: BET-092 Split the PM copilot out of portfolio mode
@@ -38,6 +38,11 @@ blocked_by: [BET-086]
 ## Links
 - PDRs: PDR-001, PDR-002, PDR-003
 - OpenSpec change: <to be filled when promoted>
+- Spec (delta): oprim/bets/BET-092-split-the-pm-copilot-out-of-portfolio/specs/pm-copilot/spec.md
+- Spec (delta): oprim/bets/BET-092-split-the-pm-copilot-out-of-portfolio/specs/portfolio-workspace-mode/spec.md
+- Spec (delta): oprim/bets/BET-092-split-the-pm-copilot-out-of-portfolio/specs/workflow-schema-authoring/spec.md
+- Spec (delta): oprim/bets/BET-092-split-the-pm-copilot-out-of-portfolio/specs/reviewer-personas/spec.md
 
 ## Notes
 - Blocked by BET-086 (per the brief's sequencing note: runs in parallel with BET-093 once BET-086 is in).
+- 2026-12-13: scope narrowed — Claude mods stay in core (they are spec checks, not PM workflows); upgrades leave existing copilot files in place. See design.md.

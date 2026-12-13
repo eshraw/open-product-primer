@@ -1,5 +1,0 @@
-id: capture
-order: 12
-modes: [portfolio]
-skillName: oprim-capture
-description: Append a timestamped item to inbox.md — capture now, triage later

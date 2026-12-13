@@ -1,5 +1,0 @@
-id: ingest
-order: 14
-modes: [portfolio]
-skillName: oprim-ingest
-description: Update wiki/ from a meeting note and propose destinations for the decisions in it

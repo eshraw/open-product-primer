@@ -274,26 +274,6 @@ describe('installAgentSkills — upgrade from the 27-workflow install (BET-089, 
   });
 });
 
-describe('installAgentSkills — portfolio PM loop until BET-092', () => {
-  it('installs the PM-loop skills to every agent and the personas only for Claude', () => {
-    writeConfig('mode: portfolio\n');
-    installAgentSkills('claude', tmpDir, 'none');
-    installAgentSkills('qwen', tmpDir, 'none');
-    for (const rel of ['.claude/skills', '.qwen/skills']) {
-      expect(oprimSkillDirs(rel)).toContain('oprim-start-day');
-      expect(oprimSkillDirs(rel)).toContain('oprim-triage');
-    }
-    expect(fs.readdirSync(path.join(tmpDir, '.claude/agents')).sort()).toEqual(['c-level.md', 'data-eng.md', 'eng-lead.md']);
-    expect(fs.existsSync(path.join(tmpDir, '.qwen/agents'))).toBe(false);
-  });
-
-  it('installs no PM-loop skill or persona in product mode', () => {
-    installAgentSkills('claude', tmpDir, 'native');
-    expect(oprimSkillDirs('.claude/skills')).toEqual(['oprim-how', 'oprim-why']);
-    expect(fs.existsSync(path.join(tmpDir, '.claude/agents'))).toBe(false);
-  });
-});
-
 // Claude hooks: OpenSpec co-archival ─────────────────────────────────────────
 
 describe('Claude co-archival hooks', () => {

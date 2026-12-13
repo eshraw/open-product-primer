@@ -47,38 +47,6 @@ const handbookGlossaryBody = `# Glossary
 | <term> | <definition> |
 `;
 
-const stateBody = `# State
-
-<!-- Personal, never exported (lives outside oprim/). Your current working picture: what you are
-     focused on, what is in flight, what is blocked. oprim-start-day and oprim-plan-week read
-     and update these four sections (keep the headings); the CLI never parses it. -->
-
-## Focus
--
-
-## In progress
--
-
-## Blockers
--
-
-## Last commands
-<!-- One line per PM workflow run: YYYY-MM-DD <command> — newest last. -->
-`;
-
-const inboxBody = `# Inbox
-
-<!-- Personal, never exported. Capture first, triage later: one line per item. -->
-
--
-`;
-
-const wikiLogBody = `# Wiki log
-
-<!-- Append-only. One dated entry per meeting, conversation or finding. People notes go in
-     wiki/people/, per-product notes in wiki/products/, decision context in wiki/decisions/. -->
-`;
-
 // BET-077 — `oprim/templates/objective.md`. The oprim-portfolio skill checks whether it begins with
 // frontmatter to decide whether new objectives carry OKF frontmatter (incl. period and status).
 const objectiveBody = `# OBJ-XXX: <Objective title>
@@ -114,15 +82,8 @@ export function portfolioScaffoldFiles(): PortfolioScaffoldFile[] {
     { path: 'oprim/handbook/glossary.md', content: handbookGlossaryBody },
     { path: 'oprim/objectives/.gitkeep', content: '' },
     { path: 'oprim/templates/objective.md', content: objectiveTemplate() },
-    { path: 'STATE.md', content: stateBody },
-    { path: 'inbox.md', content: inboxBody },
-    { path: 'wiki/log.md', content: wikiLogBody },
-    { path: 'wiki/people/.gitkeep', content: '' },
-    { path: 'wiki/products/.gitkeep', content: '' },
-    { path: 'wiki/decisions/.gitkeep', content: '' },
-    { path: 'outputs/.gitkeep', content: '' },
+    // Written by oprim-portfolio's delegate step; outside oprim/, so never exported. STATE.md,
+    // inbox.md and wiki/ belong to the PM copilot's pm/ (@open-product-primer/pm, BET-092).
+    { path: 'outputs/handoffs/.gitkeep', content: '' },
   ];
 }
-
-/** Root-level personal paths (outside oprim/) whose existence `oprim validate` checks in portfolio mode. */
-export const PORTFOLIO_PERSONAL_PATHS = ['STATE.md', 'inbox.md', 'wiki/', 'outputs/'];

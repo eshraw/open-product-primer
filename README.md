@@ -92,15 +92,12 @@ A **portfolio workspace** is a PM's own oprim repo spanning several products: co
 oprim/
 ├── handbook/             # overview.md, principles.md, glossary.md — human-written, citable by products
 └── objectives/           # OKRs — OBJ-NNN-<slug>.md, written by oprim-objective, citable by products
-STATE.md                  # personal working state — never exported
-inbox.md                  # capture-first inbox — never exported
-wiki/                     # append-only knowledge: log.md, people/, products/, decisions/
-outputs/                  # comms drafts and handoffs
+outputs/handoffs/         # delegation handoffs for git products — never exported
 ```
 
-Everything under `oprim/` is citable by products through remote context; the root personal files are outside `oprim/`, so they are never exported, and the CLI never parses them. Re-running init never overwrites any of these files, and a plain `oprim init` re-run keeps the workspace's existing mode. Converting an existing workspace between modes is not supported. A config with no `mode:` key is a product workspace — nothing is ever added to existing product configs.
+Everything under `oprim/` is citable by products through remote context; `outputs/` is outside `oprim/`, so it is never exported, and the CLI never parses it. The PM's personal files (`STATE.md`, inbox, wiki, comms drafts) belong to the [PM copilot](#pm-copilot--open-product-primerpm) and live in its `pm/` folder. Re-running init never overwrites any of these files, and a plain `oprim init` re-run keeps the workspace's existing mode. Converting an existing workspace between modes is not supported. A config with no `mode:` key is a product workspace — nothing is ever added to existing product configs.
 
-`oprim doctor` / `oprim validate` report an unknown `mode:` value as a required failure; in portfolio mode they also require `spec_framework: none` and no `specs/` under pending bets, and warn (non-required) when a personal file is missing.
+`oprim doctor` / `oprim validate` report an unknown `mode:` value as a required failure; in portfolio mode they also require `spec_framework: none` and no `specs/` under pending bets.
 
 Products are linked by naming an existing `remote_context` source — never with their own `git`/`path` (one linking mechanism, PDR-001):
 
@@ -190,54 +187,20 @@ The portfolio never stores the delegated bet's status: `oprim ovw --portfolio` l
 | handoff applied by the product but still `pending-handoff` in the portfolio | non-required — run `--link` |
 | product unreachable | non-required |
 
-#### The PM daily loop (portfolio mode only)
+#### Prioritization (portfolio mode)
 
-Five workflows are installed only in a portfolio workspace, for every agent. They work with zero linked products and need no calendar or chat integration — if such tools are available in the session they are used, otherwise they are skipped silently.
+`oprim-portfolio`'s prioritize step ranks pending bets across the portfolio and its products by objective fit (Active objectives only), risk profile and door type, showing those inputs per bet with a one-line rationale. It outputs a proposed `lane`/`rank` frontmatter diff for the portfolio's own bets and suggestions addressed to product owners — it never edits any `bet.md`.
 
-| Step | Workflow | What it does |
-|---|---|---|
-| Capture | `oprim-capture "<text>"` | Appends `- [ ] <YYYY-MM-DD HH:MM> <text>` to `inbox.md`. No questions, no routing. |
-| Triage | `/oprim:triage` | One question per open inbox item: an idea (exploring bet) in a product, a portfolio idea, personal task (`STATE.md`) or discard. Local products are written only after you confirm the target path; git products get a handoff in `outputs/handoffs/`. Routed lines become `- [x] … → checkout:BET-012`. |
-| Ingest | `/oprim:ingest <meeting note>` | Appends dated entries to `wiki/log.md`, `wiki/people/`, `wiki/products/`, `wiki/decisions/` (append-only), then proposes one destination per decision; nothing outside `wiki/` without confirmation, nothing in a product without a second one. |
-| Start day | `/oprim:start-day` | A one-screen day plan from `STATE.md`, open inbox items and the boards (`oprim ovw --portfolio --json`, falling back to `oprim status --json`). |
-| Plan week | `/oprim:plan-week` | Asks "what has to be true by Friday?" and lays out the week. |
+#### PM copilot — `@open-product-primer/pm`
 
-`start-day` and `plan-week` maintain four sections of `STATE.md`: `Focus`, `In progress`, `Blockers` and `Last commands` (an append-only log of PM workflow runs).
+The PM daily loop (capture, triage, ingest, start-day, plan-week), the comms drafts (stakeholder-update, roadmap-comms, publish) and the Claude reviewer personas (c-level, eng-lead, data-eng) are a separate package built on top of the decision model:
 
-**Ask first.** In portfolio mode `oprim-bet`, `oprim-pdr` and `oprim-criteria` ask 2–3 questions about the assumptions a draft rests on before drafting it. Turn it off per workflow, or on in a product workspace, with a map-shaped rule (string rules keep working as plain guidance):
-
-```yaml
-rules:
-  bet: "Always link an objective"   # string: custom guidance only
-  pdr:
-    text: "Cite evidence"           # map: guidance + ask_first toggle
-    ask_first: false
+```bash
+npm install -g @open-product-primer/pm
+oprim-pm init          # installs the copilot skills for your agents and scaffolds pm/
 ```
 
-Product-mode installs are byte-identical unless a product sets `ask_first: true`.
-
-#### Prioritization, comms and reviewer personas (portfolio mode only)
-
-Four more workflows turn the boards into proposals and drafts. None of them changes a board or sends anything: outputs land in `outputs/` (personal, never exported through remote context) for you to edit and act on.
-
-| Workflow | What it does |
-|---|---|
-| `/oprim:prioritize` | Ranks pending bets across the portfolio and its products by objective fit (Active objectives only), risk profile and door type, showing those inputs per bet with a one-line rationale. Outputs a proposed `lane`/`rank` frontmatter diff for the portfolio's own bets and suggestions addressed to product owners — it never edits any `bet.md`. |
-| `/oprim:stakeholder-update` | Asks audience (exec / eng / sales / customers) and period, reads the boards, objectives, KPI reviews and bet decisions, and writes `outputs/<period-end>-stakeholder-update-<audience>.md`. |
-| `/oprim:roadmap-comms` | Same inputs, a now / next / exploring roadmap at `outputs/<period-end>-roadmap-comms-<audience>.md`. |
-| `/oprim:publish <ref>` | Renders a Notion-compatible PRD from a local or qualified bet or PDR (decision, `outcomes:`, specs) to `outputs/publish/<ref>.md`, headed "Source of truth: `<ref>` in git". Uploads to Notion only when you explicitly ask and a Notion tool is available; never reads back. |
-
-Comms drafts start with `> DRAFT — verify before sending.`, cite every bet as `<source>:BET-NNN`, write `[TBD — confirm with <owner>]` instead of inventing a commitment, and ask about the audience first (the `ask_first` rule above applies: `rules.stakeholder-update` / `rules.roadmap-comms`).
-
-**Reviewer personas (Claude only).** A portfolio install with Claude also writes three subagents to `.claude/agents/`:
-
-| Agent | Reviews |
-|---|---|
-| `c-level` | a bet decision — strategic fit, opportunity cost, risk |
-| `eng-lead` | a bet's spec deltas or `design.md` — testability, scope, hidden complexity |
-| `data-eng` | a bet's `outcomes:` block (or its decision) — measurability, events/tables, baselines |
-
-Ask Claude to "have the c-level agent review BET-004". Each persona appends one dated `## <persona> perspective` section and never edits existing content; re-reviewing appends a new section. The data-eng review is appended to `bet.md` below the body — never inside the frontmatter, so the `outcomes:` block `oprim measure` reads is untouched. Fork a persona like any workflow with `oprim/workflows/persona-<name>.template.md`.
+It works in product and portfolio workspaces and never writes under `oprim/`. A portfolio workspace from before the split can move its root `STATE.md`, `inbox.md`, `wiki/` and `outputs/` into `pm/` with `oprim-pm init --adopt-root-files`; until then `oprim validate` shows a hint (never a failure). See [packages/pm/README.md](packages/pm/README.md).
 
 ### `oprim update`
 

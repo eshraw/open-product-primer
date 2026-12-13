@@ -3,28 +3,7 @@ import * as path from 'path';
 import type { Check } from '../integrity';
 import { readSpecFramework } from '../config-merge';
 import { readWorkspaceMode, validateWorkspaceMode } from '../workspace-mode';
-import { PORTFOLIO_PERSONAL_PATHS } from './templates';
 import { checkProductRegistry } from './products';
-
-/**
- * Non-required: the root personal files (PDR-001 §6) exist. Existence only — their content is
- * personal and the CLI never parses it.
- */
-export function checkPortfolioScaffold(projectRoot: string, checks: Check[]): void {
-  const missing = PORTFOLIO_PERSONAL_PATHS.filter((rel) => !fs.existsSync(path.join(projectRoot, rel)));
-  if (missing.length === 0) {
-    checks.push({ name: 'portfolio: personal files present (STATE.md, inbox.md, wiki/, outputs/)', pass: true, required: false });
-    return;
-  }
-  for (const rel of missing) {
-    checks.push({
-      name: `portfolio: ${rel} is missing`,
-      pass: false,
-      note: "Run 'oprim init --mode portfolio' to restore it (existing files are never overwritten)",
-      required: false,
-    });
-  }
-}
 
 /** Required: a portfolio workspace never holds specs (PDR-001 §5). */
 export function checkPortfolioNoSpecs(projectRoot: string, checks: Check[]): void {
@@ -70,7 +49,6 @@ export function checkPortfolioNoSpecs(projectRoot: string, checks: Check[]): voi
 export function runWorkspaceModeChecks(projectRoot: string, checks: Check[]): void {
   validateWorkspaceMode(projectRoot, checks);
   if (readWorkspaceMode(projectRoot) !== 'portfolio') return;
-  checkPortfolioScaffold(projectRoot, checks);
   checkPortfolioNoSpecs(projectRoot, checks);
   checkProductRegistry(projectRoot, checks);
 }

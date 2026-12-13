@@ -8,10 +8,9 @@ import { updateCommand } from '../commands/update';
 import { checkbox, confirm, select } from '@inquirer/prompts';
 import { readWorkspaceMode } from '../lib/workspace-mode';
 import { mergePortfolioConfigSchema } from '../lib/config-merge';
-import { checkPortfolioNoSpecs, checkPortfolioScaffold, runWorkspaceModeChecks } from '../lib/portfolio/checks';
+import { checkPortfolioNoSpecs, runWorkspaceModeChecks } from '../lib/portfolio/checks';
 import { assembleOprimWorkspaceContent } from '../lib/remote-context';
 import { installAgentSkills } from '../lib/install-agent';
-import { loadWorkflowSchema, workflowIdsFor } from '../lib/workflow-schema';
 import type { Check } from '../lib/integrity';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -61,16 +60,12 @@ describe('oprim init --mode portfolio', () => {
       'oprim/handbook/principles.md',
       'oprim/handbook/glossary.md',
       'oprim/objectives',
-      'STATE.md',
-      'inbox.md',
-      'wiki/log.md',
-      'wiki/people',
-      'wiki/products',
-      'wiki/decisions',
-      'outputs',
+      'outputs/handoffs',
     ]) {
       expect(fs.existsSync(p(rel)), rel).toBe(true);
     }
+    // BET-092: personal files belong to the PM copilot's pm/
+    for (const rel of ['STATE.md', 'inbox.md', 'wiki', 'pm']) expect(fs.existsSync(p(rel)), rel).toBe(false);
 
     const config = read('oprim', 'config.yaml');
     expect(config).toMatch(/^version: 1\nmode: portfolio\n/);
@@ -83,12 +78,12 @@ describe('oprim init --mode portfolio', () => {
   it('re-running preserves human-written files', async () => {
     await initPortfolio();
     fs.writeFileSync(p('oprim', 'handbook', 'overview.md'), '# Ours\n', 'utf-8');
-    fs.writeFileSync(p('inbox.md'), '- call Sam\n', 'utf-8');
+    fs.writeFileSync(p('outputs', 'handoffs', 'checkout-BET-001.md'), 'handoff\n', 'utf-8');
 
     await initPortfolio();
 
     expect(read('oprim', 'handbook', 'overview.md')).toBe('# Ours\n');
-    expect(read('inbox.md')).toBe('- call Sam\n');
+    expect(read('outputs', 'handoffs', 'checkout-BET-001.md')).toBe('handoff\n');
   });
 
   it('re-running plain `oprim init` keeps portfolio mode', async () => {
@@ -100,9 +95,9 @@ describe('oprim init --mode portfolio', () => {
     expect(vi.mocked(select)).not.toHaveBeenCalled();
   });
 
-  it('handbook and personal files carry no frontmatter (OKF removed in BET-085)', async () => {
+  it('handbook files carry no frontmatter (OKF removed in BET-085)', async () => {
     await initPortfolio();
-    for (const rel of ['oprim/handbook/glossary.md', 'STATE.md', 'inbox.md', 'wiki/log.md']) {
+    for (const rel of ['oprim/handbook/glossary.md', 'oprim/handbook/overview.md']) {
       expect(read(rel).startsWith('# '), rel).toBe(true);
     }
   });
@@ -117,7 +112,7 @@ describe('oprim init --mode portfolio', () => {
 
     await initCommand().parseAsync(['--name', 'acme', '--agent', 'claude'], { from: 'user' }); // product
     await expect(initCommand().parseAsync(['--mode', 'portfolio'], { from: 'user' })).rejects.toThrow('exit 1');
-    expect(fs.existsSync(p('STATE.md'))).toBe(false);
+    expect(fs.existsSync(p('oprim', 'handbook'))).toBe(false);
     exit.mockRestore();
   });
 
@@ -179,16 +174,12 @@ describe('portfolio checks', () => {
     expect(checks).toEqual([]);
   });
 
-  it('missing personal file is a non-required warning pointing at init --mode portfolio', async () => {
+  it('reports nothing about personal files, present or not (BET-092)', async () => {
     await initPortfolio();
-    fs.rmSync(p('inbox.md'));
+    fs.rmSync(p('outputs'), { recursive: true });
     const checks: Check[] = [];
-    checkPortfolioScaffold(tmpDir, checks);
-    const failed = checks.filter((c) => !c.pass);
-    expect(failed).toHaveLength(1);
-    expect(failed[0].name).toBe('portfolio: inbox.md is missing');
-    expect(failed[0].required).toBe(false);
-    expect(failed[0].note).toContain('oprim init --mode portfolio');
+    runWorkspaceModeChecks(tmpDir, checks);
+    expect(checks.filter((c) => /personal|outputs|inbox|STATE|wiki/.test(c.name))).toEqual([]);
   });
 
   it('spec_framework edited back on is a required failure', async () => {
@@ -231,12 +222,13 @@ describe('portfolio checks', () => {
 });
 
 describe('remote context export of a portfolio workspace', () => {
-  it('includes oprim/ (handbook) but never the root personal files', async () => {
+  it('includes oprim/ (handbook) but never pm/ or outputs/', async () => {
     await initPortfolio();
-    fs.writeFileSync(p('inbox.md'), 'SECRET-INBOX\n');
-    fs.writeFileSync(p('STATE.md'), 'SECRET-STATE\n');
-    fs.writeFileSync(p('wiki', 'log.md'), 'SECRET-WIKI\n');
-    fs.writeFileSync(p('outputs', 'draft.md'), 'SECRET-OUTPUT\n');
+    fs.mkdirSync(p('pm', 'wiki'), { recursive: true });
+    fs.writeFileSync(p('pm', 'inbox.md'), 'SECRET-INBOX\n');
+    fs.writeFileSync(p('pm', 'STATE.md'), 'SECRET-STATE\n');
+    fs.writeFileSync(p('pm', 'wiki', 'log.md'), 'SECRET-WIKI\n');
+    fs.writeFileSync(p('outputs', 'handoffs', 'draft.md'), 'SECRET-OUTPUT\n');
 
     const exported = assembleOprimWorkspaceContent(tmpDir);
     expect(exported).toContain('oprim/handbook/overview.md');
@@ -247,22 +239,6 @@ describe('remote context export of a portfolio workspace', () => {
 });
 
 describe('mode-gated install (BET-089)', () => {
-  it('PM-loop workflows and personas are portfolio-only', () => {
-    expect(workflowIdsFor('skill', 'product')).toEqual([]);
-    expect(workflowIdsFor('claude-agent', 'product')).toEqual([]);
-    expect(workflowIdsFor('skill', 'portfolio')).toEqual([
-      'capture',
-      'triage',
-      'ingest',
-      'start-day',
-      'plan-week',
-      'stakeholder-update',
-      'roadmap-comms',
-      'publish',
-    ]);
-    expect(loadWorkflowSchema('capture').modes).toEqual(['portfolio']);
-  });
-
   it('oprim/workflows/ overrides are ignored and reported by the drift check', async () => {
     vi.mocked(confirm).mockResolvedValue(false);
     await initCommand().parseAsync(['--name', 'shop', '--agent', 'claude'], { from: 'user' });

@@ -1,0 +1,4 @@
+id: publish
+order: 22
+skillName: oprim-publish
+description: Render a one-way, Notion-ready PRD from a local or qualified bet or PDR into pm/outputs/publish/ — git stays the source of truth; uploads only when explicitly asked

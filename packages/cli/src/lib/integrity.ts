@@ -1,10 +1,14 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
-import { AGENT_SKILLS_DIR, CORE_SKILLS, LEGACY_SKILL_NAMES, bundledSkillFiles, type SkillAgent } from './skills';
-import { renderSkillBody } from './workflow-renderer';
-import { renderContextFor } from './workflow-rules';
-import type { WorkspaceMode } from './workspace-mode';
+import {
+  AGENT_SKILLS_DIR,
+  COPILOT_AGENT_NAMES,
+  COPILOT_SKILL_NAMES,
+  CORE_SKILLS,
+  LEGACY_SKILL_NAMES,
+  bundledSkillFiles,
+  type SkillAgent,
+} from './skills';
 import { isQualifiedRef } from './portfolio/refs';
 import { loadBets, computeBoard, detectLayout, findBlockedByCycles } from './bets';
 import { findLegacyCriteria } from './migrate-fold';
@@ -138,20 +142,16 @@ const RETIRED_OVERRIDE_IDS = [
 ];
 
 /**
- * Installed oprim skills vs the bundled files, for every agent whose skills directory exists.
- * The three core skills are a plain byte compare (INV-SKILLS-02); the PM-loop skills are rendered
- * for this workspace's mode and ask-first rules (BET-080). Only installed skills are checked.
+ * Installed oprim skills vs the bundled files, for every agent whose skills directory exists: a
+ * plain byte compare of the three core skills (INV-SKILLS-02). Only installed skills are checked;
+ * PM-copilot skills belong to @open-product-primer/pm and are never compared (BET-092).
  */
 export function checkSkillVersionDrift(projectRoot: string, checks: Check[]): void {
-  const ctx = renderContextFor(projectRoot);
-  checkAgentVersionDrift(projectRoot, ctx.mode, checks);
   checkRetiredOverrides(projectRoot, checks);
+  checkCopilotLeftovers(projectRoot, checks);
 
   const expected: Record<string, Record<string, string>> = {};
   for (const skill of CORE_SKILLS) expected[skill] = bundledSkillFiles(skill);
-  for (const id of workflowIdsFor('skill', ctx.mode)) {
-    expected[loadWorkflowSchema(id).skillName as string] = { 'SKILL.md': renderSkillBody(id, undefined, ctx) };
-  }
 
   const seen = new Set<string>();
   for (const [agent, rel] of Object.entries(AGENT_SKILLS_DIR) as [SkillAgent, string][]) {
@@ -201,21 +201,25 @@ function checkRetiredOverrides(projectRoot: string, checks: Check[]): void {
   });
 }
 
-// BET-081 — installed reviewer-persona subagents (.claude/agents/<name>.md) vs the bundled bodies.
-function checkAgentVersionDrift(projectRoot: string, mode: WorkspaceMode, checks: Check[]): void {
-  const agentsDir = path.join(projectRoot, '.claude', 'agents');
-  if (!fs.existsSync(agentsDir)) return;
-  for (const id of workflowIdsFor('claude-agent', mode)) {
-    const name = loadWorkflowSchema(id).agent as string;
-    const agentPath = path.join(agentsDir, `${name}.md`);
-    if (!fs.existsSync(agentPath)) continue;
-    if (fs.readFileSync(agentPath, 'utf-8') !== renderSkillBody(id, undefined, { mode, askFirst: {} })) {
-      checks.push({
-        name: `agent: Claude subagent ${name} is out of date`,
-        pass: false,
-        note: "Run 'oprim update' to refresh",
-        required: false,
-      });
-    }
-  }
+/**
+ * BET-092 — PM-copilot files from a core install before the split (fixed names, never a glob), or
+ * root STATE.md/inbox.md, with no pm/ yet: one hint to install the copilot. Information only, so it
+ * never fails a run, even with --ci. Core never removes these files (INV-PM-01).
+ */
+export function checkCopilotLeftovers(projectRoot: string, checks: Check[]): void {
+  if (fs.existsSync(path.join(projectRoot, 'pm'))) return;
+  const exists = (...parts: string[]): boolean => fs.existsSync(path.join(projectRoot, ...parts));
+  const found =
+    Object.values(AGENT_SKILLS_DIR).some((rel) => COPILOT_SKILL_NAMES.some((name) => exists(rel, name))) ||
+    COPILOT_AGENT_NAMES.some((name) => exists('.claude', 'agents', `${name}.md`)) ||
+    exists('STATE.md') ||
+    exists('inbox.md');
+  if (!found) return;
+  checks.push({
+    name: 'pm copilot: files from an earlier oprim install found, but no pm/',
+    pass: false,
+    note: 'The PM copilot is now a separate package: npm install -g @open-product-primer/pm && oprim-pm init --adopt-root-files',
+    required: false,
+    info: true,
+  });
 }

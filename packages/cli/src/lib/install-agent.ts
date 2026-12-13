@@ -4,9 +4,7 @@ import chalk from 'chalk';
 import { writeFile } from './scaffold';
 import { detectAvailableAgents, writeClaudeModsToConfig, readClaudeModsFromConfig } from './detect';
 import { readSpecFramework, deriveDefaultSpecFramework } from './config-merge';
-import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
-import { readWorkspaceMode, type WorkspaceMode } from './workspace-mode';
-import { renderSkillBody } from './workflow-renderer';
+import { readWorkspaceMode } from './workspace-mode';
 import {
   AGENT_INSTRUCTION_FILE,
   AGENT_SKILLS_DIR,
@@ -356,12 +354,6 @@ function removeLegacyInstall(agent: Agent, projectRoot: string): void {
   }
 }
 
-/** The skill names an install writes for this workspace: the core skills plus the portfolio PM loop (until BET-092). */
-export function installedSkillNames(mode: WorkspaceMode, framework: string): string[] {
-  const pmLoop = workflowIdsFor('skill', mode).map((id) => loadWorkflowSchema(id).skillName as string);
-  return [...coreSkillsFor(mode, framework), ...pmLoop];
-}
-
 export function installAgentSkills(agent: Agent, projectRoot: string, framework = 'openspec'): void {
   const mode = readWorkspaceMode(projectRoot);
   const skillsRel = AGENT_SKILLS_DIR[agent];
@@ -386,28 +378,17 @@ export function installAgentSkills(agent: Agent, projectRoot: string, framework 
     console.log(chalk.green('✓') + ` ${skillsRel}/${skill}/`);
   }
 
-  // Portfolio PM loop (schema + template, rendered with ask-first rules) — moves out in BET-092.
-  for (const id of workflowIdsFor('skill', mode)) {
-    const name = loadWorkflowSchema(id).skillName as string;
-    writeFile(path.join(skillsBase, name, 'SKILL.md'), renderSkillBody(id, projectRoot));
-    console.log(chalk.green('✓') + ` ${skillsRel}/${name}/SKILL.md`);
-  }
+  // BET-092: the PM copilot (daily loop, comms, personas) is @open-product-primer/pm. Core never
+  // writes or removes its skills or agents (INV-PM-01).
 
   const instructionFile = AGENT_INSTRUCTION_FILE[agent];
   if (instructionFile) {
-    writeAgentInstructionFile(path.join(projectRoot, instructionFile), instructionPointer(installedSkillNames(mode, framework)));
+    writeAgentInstructionFile(path.join(projectRoot, instructionFile), instructionPointer(wanted));
     console.log(chalk.green('✓') + ` ${instructionFile} (oprim section written)`);
   }
 
   if (agent === 'claude') {
-    const claudeDir = path.join(projectRoot, '.claude');
-    // BET-081 — reviewer personas as Claude subagents (.claude/agents/<name>.md), portfolio only.
-    for (const id of workflowIdsFor('claude-agent', mode)) {
-      const name = loadWorkflowSchema(id).agent as string;
-      writeFile(path.join(claudeDir, 'agents', `${name}.md`), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .claude/agents/${name}.md`);
-    }
-    installClaudeHooks(claudeDir, framework);
+    installClaudeHooks(path.join(projectRoot, '.claude'), framework);
   }
 
   if (dirCreated) {
@@ -465,15 +446,6 @@ export function removeContextStepFromFile(content: string): string {
   return before + after;
 }
 
-/** BET-081 — bundled Claude subagent bodies for a mode, keyed by agent name (portfolio personas). */
-export function claudeAgents(mode: WorkspaceMode): Record<string, string> {
-  return Object.fromEntries(
-    workflowIdsFor('claude-agent', mode).map((id) => [
-      loadWorkflowSchema(id).agent as string,
-      renderSkillBody(id, undefined, { mode, askFirst: {} }),
-    ])
-  );
-}
 
 
 // ─── Hook scripts: co-archival coordination ──────────────────────────────────
