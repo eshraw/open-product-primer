@@ -1,6 +1,16 @@
 ---
 status: done
 blocked_by: []
+outcomes:
+  - id: tasks_completed_per_user
+    name: "Tasks completed per active user, first week"
+    baseline: 0
+    target: 5
+    timeframe: "7 days post-launch"
+    launch_date: "2026-06-16"
+    source:
+      type: manual
+    segment: null
 ---
 # Decision: BET-001 Add core task CRUD to the todo app
 
@@ -35,3 +45,21 @@ blocked_by: []
 - PDRs: PDR-002
 - OpenSpec change: N/A (native oprim spec)
 - Spec (delta): oprim/bets/_closed/BET-001-add-core-task-crud-to-the-todo-app/specs/task-management/spec.md
+
+## Outcome
+
+### 2026-06-24 KPI review
+
+**Reviewed by:** Demo Author
+
+| Metric | Baseline | Target | Actual | Status |
+|--------|----------|--------|--------|--------|
+| Tasks completed per active user, first week | 0 | 5 | 7 | hit |
+
+#### Decision quality
+Shipping the smallest loop first paid off: testers used it daily, and the most common complaint (a long flat list is hard to scan) became BET-002.
+
+#### Actions
+- [x] Record the verdict: close the bet as done or killed
+- [x] Update affected PDRs
+- [x] Re-sequence impacted bets

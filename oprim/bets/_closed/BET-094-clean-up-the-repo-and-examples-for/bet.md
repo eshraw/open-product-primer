@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: later
-rank: 70
+status: done
 blocked_by: [BET-085, BET-086, BET-089]
 ---
 # Decision: BET-094 Clean up the repo and examples for newcomers

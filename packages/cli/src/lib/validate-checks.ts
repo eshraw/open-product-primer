@@ -32,7 +32,7 @@ function activeBetDirs(betsDir: string): fs.Dirent[] {
 
 /**
  * A bet is promoted once its `## Links` names a non-placeholder `OpenSpec change:` or any
- * `Spec (delta):` (native framework).
+ * `Spec (delta):` (native framework). `N/A` or `None` (e.g. "N/A (native oprim spec)") is not a link.
  */
 export function isPromoted(betDecisionContent: string): boolean {
   const linksMatch = betDecisionContent.match(/## Links\n([\s\S]*?)(?=\n## |$)/);
@@ -45,6 +45,7 @@ export function isPromoted(betDecisionContent: string): boolean {
   if (value === '') return false;
   if (/to be filled when promoted/i.test(value)) return false;
   if (/^path once promoted$/i.test(value)) return false;
+  if (/^(n\/?a|none)\b/i.test(value)) return false;
   return true;
 }
 

@@ -1,15 +1,25 @@
 ---
 status: decided
-lane: backlog
+lane: now
 rank: 10
 blocked_by: []
+outcomes:
+  - id: lookup_time_seconds
+    name: "Median time to find a task, users with 15+ tasks"
+    baseline: 12
+    target: 6
+    timeframe: "14 days post-launch"
+    launch_date: null
+    source:
+      type: manual
+    segment: "users with 15+ tasks"
 ---
 # Decision: BET-002 Add task lists for grouping related tasks
 
 ## Status
 - Date: 2026-06-20
 - Owner: Demo Author
-- Review date: 2026-07-05
+- Review date: 2027-06-30
 
 ## Door type
 - [x] 2-way door (reversible — safe to try, easy to undo)
@@ -28,7 +38,7 @@ blocked_by: []
 - Nested projects/folders — rejected per PDR-001, keep grouping flat (one level, no nesting).
 
 ## Expected outcomes
-- Users with 15+ tasks can scan their list faster once grouped — baseline (no grouping, informal complaint) → target: informal usability check shows faster task lookup, before this bet is called done.
+- Users with 15+ tasks find a task twice as fast once it is grouped: median lookup 12 s → 6 s in a usability check, within 14 days of launch.
 
 ## Kill criteria / rollback trigger
 - If usability testing shows grouping adds more confusion than it resolves, drop the feature and keep the flat list.
@@ -36,3 +46,5 @@ blocked_by: []
 ## Links
 - PDRs: PDR-001
 - OpenSpec change: N/A (native oprim spec)
+
+## Outcome

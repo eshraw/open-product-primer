@@ -102,6 +102,16 @@ describe('checkBetDefinitionOfDone', () => {
     expect(checks.some((c) => c.name.includes('BET-032'))).toBe(false);
   });
 
+  it('2.2 does not flag a bet whose OpenSpec change line says N/A', () => {
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
+    writeBetDecision(path.join(betsDir, 'BET-034-quux'), '- OpenSpec change: N/A (native oprim spec)\n');
+
+    const checks: Check[] = [];
+    checkBetDefinitionOfDone(tmpDir, checks);
+
+    expect(checks.some((c) => c.name.includes('BET-034'))).toBe(false);
+  });
+
   it('2.2 excludes closed bets', () => {
     writeBetDecision(
       path.join(tmpDir, 'oprim', 'bets', '_closed', 'BET-033-qux'),

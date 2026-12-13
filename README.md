@@ -55,7 +55,7 @@ oprim doctor  # verify setup
 oprim update  # install /oprim:* assistant commands
 ```
 
-Want to try oprim before setting it up on your own project? Clone this repo and open [`examples/`](examples/) — a ready-to-use `oprim/` workspace for a mock todo app, no `oprim init` required. Open it in Claude Code and run the `oprim-tutorial` skill for a guided walk through the full bet → spec → archive cycle.
+Want to see oprim before setting it up on your own project? [`examples/`](examples/) is a small `oprim/` workspace for a mock todo app: a closed bet with its spec and KPI review, a decided bet, an exploring one and two PDRs. Run `npx oprim init` there to install the skills, then ask your agent to decide, spec or close a bet.
 
 ## CLI reference
 
