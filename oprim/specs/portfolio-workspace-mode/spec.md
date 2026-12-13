@@ -15,13 +15,14 @@
 - **THEN** it reports a required failure `config: unknown mode "portfoilo" (expected product | portfolio)` and exits non-zero
 
 ### Requirement: oprim init SHALL scaffold a portfolio workspace when run with --mode portfolio
-`oprim init --mode portfolio` SHALL create everything product-mode init creates, plus `oprim/handbook/{overview,principles,glossary}.md`, `oprim/objectives/`, `STATE.md`, `inbox.md`, `wiki/` (with `wiki/people/`, `wiki/products/`, `wiki/decisions/`, `wiki/log.md`) and `outputs/`, and SHALL write `mode: portfolio` to `oprim/config.yaml`. Init SHALL NOT overwrite any of these files when they already exist.
+`oprim init --mode portfolio` SHALL create everything product-mode init creates, plus `oprim/handbook/{overview,principles,glossary}.md`, `oprim/objectives/` and `outputs/handoffs/` (where `oprim-portfolio` writes delegation handoffs), and SHALL write `mode: portfolio` to `oprim/config.yaml`. It SHALL NOT create `STATE.md`, `inbox.md`, `wiki/` or `pm/`; those belong to the PM copilot (`pm-copilot`). Init SHALL NOT overwrite any of these files when they already exist.
 
 #### Scenario: Fresh portfolio init
 - **GIVEN** an empty directory
 - **WHEN** the user runs `oprim init --mode portfolio`
 - **THEN** all product-mode scaffold files exist
-- **AND** `oprim/handbook/overview.md`, `oprim/handbook/principles.md`, `oprim/handbook/glossary.md`, `STATE.md`, `inbox.md`, `wiki/log.md` and the `oprim/objectives/`, `outputs/` directories exist
+- **AND** `oprim/handbook/overview.md`, `oprim/handbook/principles.md`, `oprim/handbook/glossary.md` and the `oprim/objectives/`, `outputs/handoffs/` directories exist
+- **AND** no `STATE.md`, `inbox.md`, `wiki/` or `pm/` exists
 - **AND** `oprim/config.yaml` contains `mode: portfolio`
 
 #### Scenario: Re-running portfolio init preserves human-written files
@@ -47,18 +48,17 @@
 - **THEN** it reports a required failure `portfolio: spec_framework must be none (portfolio workspaces never hold specs — see PDR-001)`
 
 ### Requirement: Portfolio personal files SHALL live outside oprim/ and never be parsed by the CLI
-`STATE.md`, `inbox.md`, `wiki/` and `outputs/` SHALL be created at the project root, outside `oprim/`, so remote-context resolution (which exports only `oprim/`) never shares them with products. `oprim validate` SHALL check only that they exist in portfolio mode (non-required) and SHALL NOT parse their content.
+Personal files (`outputs/` at the root, and the copilot's `pm/`) SHALL live outside `oprim/`, so remote-context resolution (which exports only `oprim/`) never shares them with products. The core CLI SHALL NOT parse their content and SHALL NOT require them to exist.
 
 #### Scenario: Remote context export excludes personal files
-- **GIVEN** a portfolio workspace with content in `inbox.md` and `wiki/log.md`
+- **GIVEN** a portfolio workspace with content in `pm/inbox.md` and `outputs/handoffs/`
 - **WHEN** a product resolves that workspace with `oprim context --source <portfolio>`
 - **THEN** the printed content includes files under `oprim/` only
-- **AND** contains nothing from `inbox.md`, `STATE.md`, `wiki/` or `outputs/`
 
-#### Scenario: Missing personal file
-- **GIVEN** a portfolio workspace where `inbox.md` was deleted
-- **WHEN** `oprim validate` runs
-- **THEN** it shows a non-required warning suggesting `oprim init --mode portfolio` to restore it
+#### Scenario: No personal files
+- **GIVEN** a portfolio workspace with no `STATE.md`, `inbox.md`, `wiki/` or `pm/`
+- **WHEN** `oprim validate --ci` runs
+- **THEN** no check about personal files is reported
 
 ### Requirement: oprim update SHALL merge portfolio config keys only in portfolio workspaces
 `oprim update` SHALL add missing portfolio-only keys (`products: []`) using the same append-only, never-reformat merge as existing schema keys, and SHALL do so only when `mode: portfolio` is set. On a product workspace, `oprim update` SHALL produce the same `config.yaml` as before this change.

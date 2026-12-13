@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: [BET-086]
 ---
 # Decision: BET-092 Split the PM copilot out of portfolio mode
