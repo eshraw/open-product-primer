@@ -32,15 +32,15 @@ The system SHALL detect optional OpenSpec and Graphify installations during init
 - **THEN** initialization succeeds with Graphify integration disabled in `oprim/config.yaml`
 
 ### Requirement: Update SHALL refresh agent command integrations
-The system SHALL provide `open-product-primer update` to refresh assistant-specific slash commands and skills from packaged templates for supported AI tools. When `primer/config.yaml` contains an `agents:` list, update SHALL install for the declared agents; otherwise it SHALL fall back to detecting `.claude/` and `.cursor/` by directory presence.
+`oprim update` SHALL refresh the oprim skills for supported AI tools from the package. When `oprim/config.yaml` contains an `agents:` list, update SHALL install for the declared agents; otherwise it SHALL fall back to detecting `.claude/` and `.cursor/` by directory presence. It SHALL remove oprim commands and skills from earlier versions (see `agent-skills`).
 
 #### Scenario: Refresh for config-declared agents
-- **WHEN** a user runs `open-product-primer update` in a project with `agents: [claude, cursor]` in config
-- **THEN** the command updates `/oprim:*` command definitions for both Claude Code and Cursor regardless of which directories were pre-existing
+- **WHEN** a user runs `oprim update` in a project with `agents: [claude, cursor]` in config
+- **THEN** the command refreshes the oprim skills in both `.claude/skills/` and `.cursor/skills/`, regardless of which directories existed before
 
-#### Scenario: Refresh Cursor and Claude command files (legacy detection)
-- **WHEN** a user runs `open-product-primer update` in an initialized project with no `agents:` in config
-- **THEN** the command updates packaged `/oprim:*` command definitions for detected assistant environments
+#### Scenario: Refresh by legacy detection
+- **WHEN** a user runs `oprim update` in an initialized project with no `agents:` in config
+- **THEN** the command refreshes the oprim skills for the detected assistant environments
 
 ### Requirement: Doctor SHALL validate oprim/ scaffold
 The system SHALL provide `oprim doctor` that reports scaffold validity, config schema compatibility, optional ecosystem integrations, and optional measurement credentials.

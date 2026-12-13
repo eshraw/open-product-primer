@@ -31,23 +31,12 @@ When the user selects Qwen Code and `.qwen/` is absent, the system SHALL create 
 - **THEN** the command creates `.qwen/`, writes the skill files under `.qwen/skills/`, and prints a notice that `.qwen/` was created
 
 ### Requirement: oprim SHALL install workflow instructions for Qwen Code by appending to AGENTS.md
-When the user selects Qwen Code during `oprim init` or `oprim update`, the system SHALL append an oprim workflow section to `AGENTS.md`, creating the file if it does not exist. The section SHALL be delimited by `<!-- oprim:start -->` and `<!-- oprim:end -->` HTML comment markers to enable idempotent re-runs.
+When the user selects Qwen Code during `oprim init` or `oprim update`, the system SHALL write a short oprim block to `AGENTS.md`, creating the file if it does not exist, delimited by `<!-- oprim:start -->` and `<!-- oprim:end -->`. The block SHALL name the installed oprim skills and where they live, and SHALL hold no workflow steps: the steps live in the skills (see `agent-skills`). Content outside the delimiters SHALL be left unchanged.
 
-#### Scenario: First-time install with AGENTS.md absent
+#### Scenario: First-time install
 - **WHEN** Qwen Code is selected and `AGENTS.md` does not exist
-- **THEN** the command creates `AGENTS.md` with the oprim section wrapped in delimiter comments
-- **AND** the section contains inline instructions for the oprim workflows
+- **THEN** the command creates `AGENTS.md` with the oprim block, which lists `oprim-why` (and `oprim-how` or `oprim-portfolio` when installed)
 
-#### Scenario: First-time install with AGENTS.md present
-- **WHEN** Qwen Code is selected and `AGENTS.md` already exists with user content
-- **THEN** the command appends the oprim section after the existing content without modifying any pre-existing text
-- **AND** the section is wrapped in `<!-- oprim:start -->` and `<!-- oprim:end -->` delimiters
-
-#### Scenario: Re-run replaces existing oprim section
-- **WHEN** Qwen Code is selected and `AGENTS.md` already contains an `<!-- oprim:start -->` ... `<!-- oprim:end -->` block
-- **THEN** the command replaces the content between the delimiters with the current version of the oprim instructions
-- **AND** all content outside the oprim delimiters is preserved unchanged
-
-#### Scenario: AGENTS.md written even when .qwen/ already existed
-- **WHEN** Qwen Code is selected and `.qwen/` already exists
-- **THEN** the command still writes the AGENTS.md section (dual install always applies)
+#### Scenario: Re-run replaces only the oprim block
+- **WHEN** `AGENTS.md` already has user content and an oprim block
+- **THEN** only the text between the delimiters is replaced, and the command reports `AGENTS.md` as written
