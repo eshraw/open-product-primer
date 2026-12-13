@@ -63,8 +63,9 @@ export function readSpecFramework(content: string): string | null {
   return match ? match[1] : null;
 }
 
+// BET-096 / PDR-005 — native specs are the default; OpenSpec only when the config already enables it.
 export function deriveDefaultSpecFramework(content: string): string {
-  return /^\s*openspec:\n\s*enabled:\s*true/m.test(content) ? 'openspec' : 'none';
+  return /^\s*openspec:\n\s*enabled:\s*true/m.test(content) ? 'openspec' : 'native';
 }
 
 export function mergeSpecFramework(existingContent: string, framework: string): { content: string; changed: boolean } {

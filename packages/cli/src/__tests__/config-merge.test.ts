@@ -98,9 +98,9 @@ describe('deriveDefaultSpecFramework', () => {
     expect(deriveDefaultSpecFramework(content)).toBe('openspec');
   });
 
-  it('derives none when integrations.openspec.enabled is false or absent', () => {
-    expect(deriveDefaultSpecFramework('integrations:\n  openspec:\n    enabled: false\n')).toBe('none');
-    expect(deriveDefaultSpecFramework('version: 1\n')).toBe('none');
+  it('derives native (the default, PDR-005) when integrations.openspec.enabled is false or absent', () => {
+    expect(deriveDefaultSpecFramework('integrations:\n  openspec:\n    enabled: false\n')).toBe('native');
+    expect(deriveDefaultSpecFramework('version: 1\n')).toBe('native');
   });
 });
 

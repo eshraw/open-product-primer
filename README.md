@@ -2,7 +2,7 @@
 
 You're about to build something, and nobody has written down why: what problem it solves, why now, and what would make you stop. **`oprim`** puts that decision in your repo, next to the code, where your AI coding agent can read it and keep it up to date.
 
-oprim owns **why, order and outcomes**: bets, product decisions (PDRs), the Now/Next/Later board and the metrics that say whether a bet worked. It can also own **what and how** with its own spec deltas, or hand that to [OpenSpec](https://github.com/Fission-AI/OpenSpec).
+oprim owns **why, order and outcomes**: bets, product decisions (PDRs), the Now/Next/Later board and the metrics that say whether a bet worked. It also owns **what and how** by default, with its own spec deltas, so one tool covers the whole loop. If you already use [OpenSpec](https://github.com/Fission-AI/OpenSpec), it can hand the how to that instead.
 
 ## Install
 

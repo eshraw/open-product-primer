@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: backlog
-rank: 20
+status: done
 blocked_by: []
 ---
 # Decision: BET-096 Explore native specs versus OpenSpec only
@@ -23,9 +21,7 @@ blocked_by: []
 - **Business viability risk**: Low — no revenue impact.
 
 ## Why now
-- Status: exploring, not decided.
 - Question: does native spec folding (`spec-delta.ts`) earn its maintenance cost, or should oprim delegate the how to OpenSpec only? Invariants (BET-087) are a point in favour of native.
-- Next step: discovery.md with evidence of usage.
 
 ## Alternatives considered
 - Decide now without evidence — rejected: dropping native specs would be a 1-way door.
@@ -34,11 +30,14 @@ blocked_by: []
 - A decision (keep native / OpenSpec only) backed by usage evidence.
 
 ## Kill criteria / rollback trigger
-- To be set when the exploration becomes a decision.
+- If keeping native specs means a framework-specific bug or migration costs more than a bet per quarter, reopen OpenSpec-only.
 
 ## Links
-- PDRs: PDR-002, PDR-003
+- PDRs: PDR-002, PDR-003, PDR-005
 - OpenSpec change: <to be filled when promoted>
 
-## Notes
-- Exploring — Decision stays Defer until discovery is done. Dropping native specs would be a 1-way door.
+## Outcome
+### 2026-12-13 Decision
+- Keep native specs, and make them the default (PDR-005): one tool is easier to adopt than oprim + OpenSpec. OpenSpec stays supported when configured.
+- Evidence: this repo runs on native specs only (no `openspec/`, 21 closed bets with a native `Spec (delta):`); invariants, conflict checks and `validate --diff` exist only natively.
+- Shipped: `oprim update` now falls back to `native` (was `none`) when `spec_framework` is unset and OpenSpec isn't enabled, and no longer prompts for a framework.

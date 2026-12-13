@@ -5,7 +5,6 @@ import chalk from 'chalk';
 import {
   installAgentSkills,
   promptAgentSelection,
-  promptFrameworkSelection,
   resolveSpecFramework,
   syncClaudeModsFromConfig,
   isFunctionHooksActive,
@@ -62,9 +61,10 @@ export function updateCommand(): Command {
         }
       }
 
-      // PDR-001 §5 — a portfolio never holds specs: skip the framework prompt, always `none`.
+      // PDR-001 §5 — a portfolio never holds specs: always `none`. PDR-005 — otherwise no prompt:
+      // the persisted framework, else native (OpenSpec only when the config already enables it).
       const selectFramework = (): Promise<string> =>
-        portfolio ? Promise.resolve('none') : promptFrameworkSelection(projectRoot);
+        Promise.resolve(portfolio ? 'none' : resolveSpecFramework(projectRoot));
 
       if (configAgents !== null && configAgents.length > 0) {
         let specFramework = resolveSpecFramework(projectRoot);

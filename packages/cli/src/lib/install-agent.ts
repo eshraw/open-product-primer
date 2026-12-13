@@ -78,7 +78,7 @@ export function resolveInitSpecFramework(projectRoot: string): string {
 
 // No-prompt resolution used where an interactive choice isn't appropriate (e.g. non-Claude
 // agent branches): the persisted value if one exists, else a default derived from the
-// project's existing openspec state.
+// project's existing openspec state — native unless OpenSpec is enabled (PDR-005).
 export function resolveSpecFramework(projectRoot: string): string {
   const persisted = readPersistedFramework(projectRoot);
   if (persisted) return persisted;
