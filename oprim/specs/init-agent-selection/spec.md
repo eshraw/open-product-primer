@@ -91,7 +91,7 @@ During `oprim init`, when `AGENTS.md` is present the Codex option SHALL be pre-c
 - **AND** the CLI prints a dim message that includes `kimi` in the detected list
 
 ### Requirement: The agents selection SHALL be persisted to oprim/config.yaml
-The system SHALL write the selected agents as a YAML list under the `agents:` key in `oprim/config.yaml` so that subsequent `oprim update` and `oprim doctor` runs can use the declared selection.
+The system SHALL write the selected agents as a YAML list under the `agents:` key in `oprim/config.yaml` so that subsequent `oprim update` and `oprim validate` runs can use the declared selection.
 
 #### Scenario: agents field written on first init
 - **WHEN** `oprim init` completes with one or more agents selected

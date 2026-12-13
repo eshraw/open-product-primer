@@ -70,14 +70,14 @@ Closing a bet is part of the `oprim-why` skill. When `oprim init` or `oprim upda
 - **WHEN** a user runs `oprim update` on a project where the hooks are already registered
 - **THEN** no duplicate hook entry is added to settings.json
 
-### Requirement: oprim doctor SHALL surface the hook and settings.json status
-`oprim doctor` SHALL include two non-required checks for the Claude agent:
+### Requirement: oprim validate SHALL surface the hook and settings.json status
+`oprim validate` SHALL include two non-required checks for the Claude agent:
 1. `.claude/hooks/on-skill-archive.sh` exists — fix hint: "Run 'oprim update' to install"
 2. `.claude/settings.json` PostToolUse hook is registered — fix hint: "Run 'oprim update' to register the hook"
 
-#### Scenario: Doctor reports hook missing after manual deletion
+#### Scenario: Validate reports hook missing after manual deletion
 - **WHEN** `.claude/hooks/on-skill-archive.sh` has been deleted
-- **THEN** `oprim doctor` shows a yellow `○` warning for that check
+- **THEN** `oprim validate` shows a yellow `○` warning for that check
 
 ### Requirement: A PostToolUse hook SHALL prompt co-archival of the linked bet when an openspec archive skill runs
 The system SHALL register a `PostToolUse` hook on the `Skill` tool in `.claude/settings.json`. When the hook detects that the skill name matches `opsx:archive` or `openspec-archive-change`, it SHALL inject a message into Claude's context instructing it to check the archived change's `proposal.md` `## Context` section for a Bet ID and invoke `oprim:archive` for that bet if one is found.

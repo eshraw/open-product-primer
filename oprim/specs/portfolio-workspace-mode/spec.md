@@ -1,7 +1,7 @@
 ## Requirements
 
 ### Requirement: oprim/config.yaml SHALL support a mode key whose absence means product
-`mode` accepts `product` or `portfolio`. A config with no `mode` key SHALL behave exactly as `mode: product`. Any other value SHALL be reported by `oprim doctor` and `oprim validate` as a required failure naming the value.
+`mode` accepts `product` or `portfolio`. A config with no `mode` key SHALL behave exactly as `mode: product`. Any other value SHALL be reported by `oprim validate` as a required failure naming the value.
 
 #### Scenario: Existing config without mode
 - **GIVEN** an `oprim/config.yaml` created before this change, with no `mode` key
@@ -34,7 +34,7 @@
 - **THEN** the created files and their contents are byte-identical to the output before this change
 
 ### Requirement: Portfolio workspaces SHALL force spec_framework to none
-`oprim init --mode portfolio` SHALL write `integrations.spec_framework: none` without prompting for a framework. `oprim doctor` and `oprim validate` SHALL report a required failure when `mode: portfolio` is combined with any other `spec_framework` value, or when any `oprim/bets/*/specs/` directory exists in a portfolio workspace.
+`oprim init --mode portfolio` SHALL write `integrations.spec_framework: none` without prompting for a framework. `oprim validate` SHALL report a required failure when `mode: portfolio` is combined with any other `spec_framework` value, or when any `oprim/bets/*/specs/` directory exists in a portfolio workspace.
 
 #### Scenario: No framework prompt in portfolio init
 - **WHEN** the user runs `oprim init --mode portfolio`
@@ -47,7 +47,7 @@
 - **THEN** it reports a required failure `portfolio: spec_framework must be none (portfolio workspaces never hold specs — see PDR-001)`
 
 ### Requirement: Portfolio personal files SHALL live outside oprim/ and never be parsed by the CLI
-`STATE.md`, `inbox.md`, `wiki/` and `outputs/` SHALL be created at the project root, outside `oprim/`, so remote-context resolution (which exports only `oprim/`) never shares them with products. `oprim doctor` and `oprim validate` SHALL check only that they exist in portfolio mode (non-required) and SHALL NOT parse their content.
+`STATE.md`, `inbox.md`, `wiki/` and `outputs/` SHALL be created at the project root, outside `oprim/`, so remote-context resolution (which exports only `oprim/`) never shares them with products. `oprim validate` SHALL check only that they exist in portfolio mode (non-required) and SHALL NOT parse their content.
 
 #### Scenario: Remote context export excludes personal files
 - **GIVEN** a portfolio workspace with content in `inbox.md` and `wiki/log.md`
@@ -57,7 +57,7 @@
 
 #### Scenario: Missing personal file
 - **GIVEN** a portfolio workspace where `inbox.md` was deleted
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** it shows a non-required warning suggesting `oprim init --mode portfolio` to restore it
 
 ### Requirement: oprim update SHALL merge portfolio config keys only in portfolio workspaces

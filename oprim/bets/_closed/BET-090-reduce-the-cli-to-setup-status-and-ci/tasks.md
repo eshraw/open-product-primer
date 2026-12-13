@@ -34,4 +34,4 @@
 
 ## 6. Close
 - [x] 6.1 `npm test`, `npm run build`, `node dist/cli.js validate --ci` green
-- [ ] 6.2 When closing: one mechanical pass rewriting retired command names in current truth per the cli-surface rename rule
+- [x] 6.2 When closing: one mechanical pass rewriting retired command names in current truth per the cli-surface rename rule

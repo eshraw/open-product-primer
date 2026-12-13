@@ -22,25 +22,25 @@ A file at `oprim/specs/<capability>/spec.md` SHALL consist of optional preamble 
 
 #### Scenario: Canonical file
 - **GIVEN** `oprim/specs/note-authoring/spec.md` with a title, a `## Purpose` section and a `## Requirements` section
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** no spec-format warning is shown for `note-authoring`
 
 #### Scenario: Canonical file with invariants
 - **GIVEN** `oprim/specs/validate-command/spec.md` with a `## Invariants` section above `## Requirements`
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** no spec-format warning is shown for `validate-command`
 
 #### Scenario: Legacy file detected
 - **GIVEN** `oprim/specs/bet-archiving/spec.md` whose requirements sit under `## ADDED Requirements`
-- **WHEN** `oprim doctor` runs
-- **THEN** it shows a non-required warning `spec: bet-archiving uses legacy delta headings — run 'oprim migrate --specs'`
+- **WHEN** `oprim validate` runs
+- **THEN** it shows a non-required warning `spec: bet-archiving uses legacy delta headings — run 'oprim init'`
 
 ### Requirement: Reading current truth SHALL find requirements in both canonical and legacy files
 `parseCurrentTruthHeaders()` and the current-truth side of `foldDelta()` SHALL collect every `### Requirement:` block under `## Requirements`, and, for a legacy file, under `## ADDED Requirements` and `## MODIFIED Requirements`, in file order. Blocks under a legacy `## REMOVED Requirements` section SHALL NOT be treated as current requirements.
 
 #### Scenario: MODIFIED delta against a legacy file
 - **GIVEN** a legacy current-truth `doctor-sequence-integrity` with 3 requirements under `## ADDED Requirements`
-- **AND** an active bet with a MODIFIED delta for `Doctor warns on dangling blocked_by references`
+- **AND** an active bet with a MODIFIED delta for `Validate warns on dangling blocked_by references`
 - **WHEN** `oprim validate` runs
 - **THEN** no `spec-delta: … no longer matches current truth` failure is reported
 

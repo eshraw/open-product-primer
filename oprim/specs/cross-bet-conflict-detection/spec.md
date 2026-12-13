@@ -16,11 +16,11 @@ The system SHALL provide a way to check, across all active bet directories under
 - **THEN** the overlap check still executes and reports any overlaps found among all currently active bets
 
 ### Requirement: validate SHALL flag dangling sequence dependency references as part of the same on-demand check
-This requirement extends `doctor-sequence-integrity`'s dangling `blocked_by`/`unlocks` check by making it available through `oprim validate`'s exit-code-bearing report, in addition to `oprim doctor`'s informational report.
+This requirement extends `doctor-sequence-integrity`'s dangling `blocked_by`/`unlocks` check by making it available through `oprim validate`'s exit-code-bearing report, in addition to `oprim validate`'s informational report.
 
 #### Scenario: Dangling reference surfaced via validate
 - **WHEN** `oprim validate` runs and an open bet's `bet.md` frontmatter has `blocked_by: [BET-999]` where `BET-999` does not exist as an open or closed bet
-- **THEN** validate includes the same dangling-reference check as `oprim doctor`, and it participates in `validate`'s pass/fail and exit-code determination
+- **THEN** `oprim validate` includes the dangling-reference check, and it participates in validate's pass/fail and exit-code determination
 
 ### Requirement: cross-bet-conflict-detection SHOULD surface overlapping requirement headers live at spec-delta-authoring time
 In addition to the existing on-demand check performed by `oprim validate`, the system SHOULD detect and surface a matching `### Requirement:` header across active bets' `specs/<capability>/spec.md` deltas at the moment a delta is written, via a hook, rather than only when `oprim validate` is next run.

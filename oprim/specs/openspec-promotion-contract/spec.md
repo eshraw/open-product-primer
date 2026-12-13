@@ -20,7 +20,7 @@ The system SHALL define a promotion contract where prioritized bets are linked t
 - **THEN** the skill refuses, says the bet must be decided first (which requires a kill criterion), and changes no file
 
 ### Requirement: Promotion SHALL dispatch on ID prefix without a separate command
-The `/oprim:promote` skill SHALL accept only a `BET-` ID. A `NOTE-` ID SHALL be reported as no longer supported (notes are now exploring bets, see `oprim migrate`); any other prefix SHALL be reported as unrecognized. Neither case SHALL silently do nothing.
+The `/oprim:promote` skill SHALL accept only a `BET-` ID. A `NOTE-` ID SHALL be reported as no longer supported (notes are now exploring bets, see `oprim init`); any other prefix SHALL be reported as unrecognized. Neither case SHALL silently do nothing.
 
 #### Scenario: BET- prefix resolves to bet promotion
 - **WHEN** a user runs `/oprim:promote BET-042`
@@ -28,7 +28,7 @@ The `/oprim:promote` skill SHALL accept only a `BET-` ID. A `NOTE-` ID SHALL be 
 
 #### Scenario: NOTE- prefix is reported as retired
 - **WHEN** a user runs `/oprim:promote NOTE-005`
-- **THEN** the skill reports that notes are now exploring bets, suggests `oprim migrate`, and changes no file
+- **THEN** the skill reports that notes are now exploring bets, suggests `oprim init`, and changes no file
 
 #### Scenario: Unrecognized ID prefix is reported, not silently ignored
 - **WHEN** a user runs `/oprim:promote` with an ID matching neither `BET-` nor `NOTE-`

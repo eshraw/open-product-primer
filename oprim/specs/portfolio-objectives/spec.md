@@ -34,20 +34,20 @@ A bet MAY list objectives as `- Objectives: <ref>, <ref>` in `## Links`, where e
 - **WHEN** `oprim validate` runs
 - **THEN** it reports a required failure `objective: BET-NNN references OBJ-009, which does not exist`
 
-### Requirement: Doctor and validate SHALL warn on bets with no objective only where a portfolio exists
+### Requirement: Validate SHALL warn on bets with no objective only where a portfolio exists
 A pending bet with no resolvable `- Objectives:` entry SHALL produce a non-required warning when the workspace is in portfolio mode, or when it is a product workspace with at least one registered source whose identity declares `mode: portfolio`. Product workspaces with no portfolio source SHALL get no such warning. A bet citing only objectives whose status is `Achieved`, `Dropped` or `Superseded` SHALL produce a non-required warning naming them.
 
 #### Scenario: Product with no portfolio stays quiet
 - **GIVEN** a product workspace with no portfolio source and a bet with no Objectives line
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** no objective warning is shown
 
 #### Scenario: Portfolio bet without objective
 - **GIVEN** a portfolio workspace and a pending bet with no Objectives line
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** it shows a non-required warning `objective: BET-NNN is not linked to any objective`
 
 #### Scenario: Bet linked to a dropped objective
 - **GIVEN** a bet linked only to `OBJ-003` whose status is `Dropped`
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** it shows a non-required warning that BET-NNN serves no active objective

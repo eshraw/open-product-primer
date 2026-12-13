@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: [BET-085]
 outcomes:
   - id: visible_cli_commands

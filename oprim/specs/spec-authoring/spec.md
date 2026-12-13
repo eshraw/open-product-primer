@@ -29,7 +29,7 @@ The system SHALL provide a skill that generates a capability spec containing RFC
 - **THEN** neither OpenSpec scaffolding nor native spec-authoring skills are installed
 
 ### Requirement: The selected speccing framework SHALL be persisted in oprim/config.yaml
-The system SHALL persist the selected framework as `integrations.spec_framework` (`openspec` | `native` | `none`) in `oprim/config.yaml`, readable by any agent and by `oprim doctor`, in addition to any Claude-specific hooks configuration.
+The system SHALL persist the selected framework as `integrations.spec_framework` (`openspec` | `native` | `none`) in `oprim/config.yaml`, readable by any agent and by `oprim validate`, in addition to any Claude-specific hooks configuration.
 
 #### Scenario: Framework persisted after init
 - **WHEN** `oprim init` completes with a framework selection
@@ -40,7 +40,7 @@ The system SHALL persist the selected framework as `integrations.spec_framework`
 - **THEN** the key is added with the currently-active framework value, and no other existing config values are changed
 
 #### Scenario: Non-Claude agent reads the framework selection
-- **WHEN** a non-Claude agent or `oprim doctor` inspects `oprim/config.yaml`
+- **WHEN** a non-Claude agent or `oprim validate` inspects `oprim/config.yaml`
 - **THEN** the selected speccing framework is discoverable from `integrations.spec_framework` without reading any Claude-specific files
 
 ### Requirement: The spec skill SHALL load invariants before scenarios and capture invariants touched

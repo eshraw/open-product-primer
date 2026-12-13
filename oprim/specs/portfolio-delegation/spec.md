@@ -35,7 +35,7 @@ The portfolio bet SHALL store only the qualified reference. Its delegated status
 
 #### Scenario: Product closes the delegated bet
 - **GIVEN** `checkout:BET-031` has moved to `oprim/bets/_closed/`
-- **WHEN** `oprim ovw --portfolio` runs
+- **WHEN** `oprim status --portfolio` runs
 - **THEN** portfolio `BET-004` is shown as delegated → `checkout:BET-031 (closed)`
 - **AND** no portfolio file was modified
 
