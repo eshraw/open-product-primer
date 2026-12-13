@@ -67,7 +67,8 @@ async function runInit(framework: string, agents: string[] = ['claude']): Promis
   vi.mocked(select).mockResolvedValue(framework);
   // confirm() order: PDR surfacing (claude), then nothing else (no mods selected)
   vi.mocked(confirm).mockResolvedValue(false);
-  const args = ['--name', 'fixture'];
+  // --advanced: these snapshots cover each framework choice, which only the prompt picks (BET-091)
+  const args = ['--advanced', '--name', 'fixture'];
   for (const a of agents) args.push('--agent', a);
   await initCommand().parseAsync(args, { from: 'user' });
 }

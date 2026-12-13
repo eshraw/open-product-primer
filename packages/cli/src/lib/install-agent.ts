@@ -73,6 +73,11 @@ export async function promptFrameworkSelection(projectRoot: string): Promise<str
   });
 }
 
+// BET-091 — the framework a default (non --advanced) `oprim init` uses: the persisted value, else native.
+export function resolveInitSpecFramework(projectRoot: string): string {
+  return readPersistedFramework(projectRoot) ?? 'native';
+}
+
 // No-prompt resolution used where an interactive choice isn't appropriate (e.g. non-Claude
 // agent branches): the persisted value if one exists, else a default derived from the
 // project's existing openspec state.

@@ -14,7 +14,7 @@ oprim stores the decisions that precede implementation — why you're building s
 | Implementation planning | OpenSpec (`opsx`), or oprim's own native specs | `openspec/changes/`, or `oprim/specs/` |
 | Semantic traceability | Graphify | `graphify-out/` |
 
-Pick a spec framework at `oprim init` time (`openspec`, `native`, or `none`) — see [Native specs](#native-specs) below.
+`oprim init` defaults to `native` specs; pick `openspec` or `none` with `oprim init --advanced` — see [Native specs](#native-specs) below.
 
 ## The workflow
 
@@ -63,7 +63,7 @@ Want to try oprim before setting it up on your own project? Clone this repo and 
 
 Creates the project-local `oprim/` workspace. Idempotent — safe to re-run; existing decision artifacts and config values are preserved. Existing repos with `primer/` should run `oprim migrate` first.
 
-Prompts interactively for a spec framework (`openspec`, `native`, or `none`), and which AI agents to install skills for (`claude`, `cursor`, `codex`, `gemini`, `poolside`, `vibe` — repeatable via `--agent`, or `--name <project-name>` to override the default directory-name project name).
+Asks no questions: native specs, skills for every AI agent it detects (`.claude/`, `.cursor/`, `AGENTS.md`, `GEMINI.md`, …), no optional Claude mods, then one next step. `--agent <name>` (repeatable) picks agents explicitly, `--name <project-name>` overrides the directory-name project name, and `--advanced` brings back the prompts for spec framework, agents and Claude mods.
 
 **Creates:**
 

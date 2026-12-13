@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: later
-rank: 40
+status: done
 blocked_by: [BET-085, BET-089]
 ---
 # Decision: BET-091 Make init ask zero questions by default

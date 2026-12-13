@@ -67,7 +67,7 @@ describe('oprim init --agent claude — claude-mods selection', () => {
     vi.mocked(confirm).mockResolvedValueOnce(true);
 
     const cmd = initCommand();
-    await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
+    await cmd.parseAsync(['--advanced', '--agent', 'claude'], { from: 'user' });
 
     expect(readClaudeModsFromConfig(tmpDir)).toEqual(['spec-delta-drift-interceptor']);
     expect(
@@ -284,9 +284,7 @@ describe('oprim update — config schema merge', () => {
 // bet-023 — native spec framework selection and persistence ───────────────────
 
 describe('oprim init — native framework selection', () => {
-  it('persists integrations.spec_framework: native to oprim/config.yaml and installs the oprim-how skill', async () => {
-    vi.mocked(select).mockResolvedValueOnce('native' as never);
-
+  it('persists integrations.spec_framework: native (the default, BET-091) and installs the oprim-how skill', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 

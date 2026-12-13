@@ -2,10 +2,11 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { detectOpenSpec, detectGraphify, readAgentsFromConfig, writeAgentsToConfig, readClaudeModsFromConfig } from '../lib/detect';
+import { detectOpenSpec, detectGraphify, detectAvailableAgents, readAgentsFromConfig, writeAgentsToConfig, readClaudeModsFromConfig } from '../lib/detect';
 import { ensureDir, writeFileIfAbsent, writeFile } from '../lib/scaffold';
 import {
   installAgentSkills,
+  resolveInitSpecFramework,
   promptAgentSelection,
   promptFrameworkSelection,
   promptClaudeModsSelection,
@@ -41,9 +42,13 @@ export function initCommand(): Command {
     )
     .option('--mode <mode>', 'workspace mode: product (default) or portfolio')
     .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
+    .option('--advanced', 'ask about the spec framework, agents and Claude mods instead of using the defaults')
     .action(async (opts) => {
       const projectRoot = process.cwd();
       const projectName = opts.name ?? path.basename(projectRoot);
+      // BET-091 — INV-CLI-04: without --advanced, init never prompts. Every choice comes from
+      // flags, the existing config, detection or a default.
+      const advanced = opts.advanced === true;
 
       // BET-075 — an explicit --mode must agree with an existing config; without --mode, a
       // re-run keeps whatever mode the workspace already has (absent config/key → product).
@@ -81,9 +86,13 @@ export function initCommand(): Command {
       if (openspec.detected) console.log(chalk.green('✓') + ' OpenSpec detected');
       if (graphify.detected) console.log(chalk.green('✓') + ' Graphify detected');
 
-      console.log('');
+      if (advanced) console.log('');
       // PDR-001 §5 — a portfolio never holds specs, so it never asks for a framework.
-      const specFramework = portfolio ? 'none' : await promptFrameworkSelection(projectRoot);
+      const specFramework = portfolio
+        ? 'none'
+        : advanced
+          ? await promptFrameworkSelection(projectRoot)
+          : resolveInitSpecFramework(projectRoot);
 
       const primerDir = path.join(projectRoot, 'oprim');
       ensureDir(path.join(primerDir, 'decisions'));
@@ -138,9 +147,14 @@ export function initCommand(): Command {
         if (existingAgents !== null && existingAgents.length > 0) {
           selectedAgents = existingAgents;
           console.log('\n' + chalk.dim(`Re-installing for configured agents: ${selectedAgents.join(', ')}`));
-        } else {
+        } else if (advanced) {
           console.log('');
           selectedAgents = await promptAgentSelection(projectRoot);
+        } else {
+          selectedAgents = detectAvailableAgents(projectRoot);
+          if (selectedAgents.length > 0) {
+            console.log('\n' + chalk.dim(`Auto-detected AI tool environments: ${selectedAgents.join(', ')}`));
+          }
         }
       }
 
@@ -149,11 +163,12 @@ export function initCommand(): Command {
       if (selectedAgents.length === 0) {
         console.log(
           '\n' +
-            chalk.yellow('No agents selected.') +
-            ' Run ' +
-            chalk.cyan('oprim update') +
-            ' after configuring an AI tool to install the oprim skills.'
+            chalk.yellow('No AI agent detected.') +
+            ' Re-run with ' +
+            chalk.cyan('oprim init --agent <name>') +
+            ` (${SUPPORTED_AGENTS.join(', ')}) to install the oprim skills.`
         );
+        return;
       } else {
         console.log('\n' + chalk.bold('Installing agent skills...'));
         for (const agent of selectedAgents) {
@@ -162,7 +177,9 @@ export function initCommand(): Command {
         console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selectedAgents.join(', ')}`);
         setupMcpConfig(projectRoot, selectedAgents, opts.mcp !== false);
 
-        if (selectedAgents.includes('claude')) {
+        // Without --advanced, the configured claude_mods: stay as they are (none on a first run);
+        // mods are added later by editing claude_mods: and running oprim update.
+        if (advanced && selectedAgents.includes('claude')) {
           const previousMods = readClaudeModsFromConfig(projectRoot);
           console.log('');
           const selectedMods = await promptClaudeModsSelection(previousMods);
@@ -179,14 +196,12 @@ export function initCommand(): Command {
         }
       }
 
-      console.log('\nRun ' + chalk.cyan('oprim validate') + ' to verify your setup.');
       console.log(
         '\n' +
           chalk.bold('Next:') +
-          ' capture your first product decision. A bet is a time-bound commitment — what you\'re building, why now, and what would make you stop.' +
-          '\nOpen your AI agent and ask it to create a bet (the ' +
+          ' ask your AI agent to create your first bet with the ' +
           chalk.cyan('oprim-why') +
-          ' skill).'
+          ' skill — a bet is what you\'re building, why now, and what would make you stop.'
       );
     });
 }
