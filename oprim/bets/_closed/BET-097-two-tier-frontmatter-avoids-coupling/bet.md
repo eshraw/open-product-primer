@@ -1,5 +1,5 @@
 ---
-status: exploring
+status: killed
 blocked_by: []
 ---
 # Decision: BET-097 Two-tier frontmatter avoids coupling note discoverability to OKF opt-in
@@ -30,3 +30,6 @@ Notes need to stay discoverable (searchable by tag/type) even in projects that d
 - Tags: okf, promotion
 
 ## Outcome
+### 2026-12-13 Decision
+- Killed: the premise is gone. BET-085 dropped OKF (frontmatter is mandatory, no `okf.enabled` toggle), and BET-086 folded notes into `status: exploring` bets, which already carry required frontmatter and show in `oprim status` under `EXPLORING`.
+- Not carried forward: filtering exploring bets by tag would be a new bet (a new frontmatter key in `loadBets()`), not this one.
