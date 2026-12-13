@@ -3,17 +3,9 @@
 // renders and the MCP server ignores (stdout is the MCP channel there).
 import * as fs from 'fs';
 import * as path from 'path';
-import {
-  type CriteriaMetric,
-  type MetricResult,
-  classifyStatus,
-  generateAmplitudeDefinition,
-  generateBigQuerySQL,
-  loadBetOutcomes,
-  runAmplitudeMetric,
-  runBigQueryMetric,
-  writeRunResult,
-} from './measure';
+import { type CriteriaMetric, type MetricResult, classifyStatus, loadBetOutcomes, writeRunResult } from './measure';
+import { MEASURE_ADAPTERS } from './measure-adapters';
+import { installHint, loadOptionalPackage } from './optional-package';
 
 export type MeasureEvent =
   | { kind: 'start'; betId: string }
@@ -42,6 +34,8 @@ export interface MeasureOptions {
   env?: NodeJS.ProcessEnv;
   today?: string;
   onEvent?: (e: MeasureEvent) => void;
+  /** Loads an adapter's optional package; tests inject one. Defaults to `loadOptionalPackage()`. */
+  loadPackage?: (pkg: string, projectRoot: string) => unknown | null;
 }
 
 function pendingResult(metric: CriteriaMetric, source: CriteriaMetric['source']['type'], notes: string): MetricResult {
@@ -62,17 +56,12 @@ export async function runMeasurement(projectRoot: string, betIdInput: string, op
 
   const definitions: string[] = [];
   for (const metric of metrics) {
-    if (metric.source.type === 'amplitude') {
-      const file = `amplitude-${metric.id}.json`;
-      fs.writeFileSync(path.join(measurementsDir, file), JSON.stringify(generateAmplitudeDefinition(metric), null, 2), 'utf-8');
-      definitions.push(file);
-      emit({ kind: 'generated', file });
-    } else if (metric.source.type === 'bigquery') {
-      const file = `bigquery-${metric.id}.sql`;
-      fs.writeFileSync(path.join(measurementsDir, file), generateBigQuerySQL(metric), 'utf-8');
-      definitions.push(file);
-      emit({ kind: 'generated', file });
-    }
+    const def = MEASURE_ADAPTERS[metric.source.type].definition;
+    if (!def) continue;
+    const file = def.file(metric);
+    fs.writeFileSync(path.join(measurementsDir, file), def.render(metric), 'utf-8');
+    definitions.push(file);
+    emit({ kind: 'generated', file });
   }
 
   const base = { ok: true as const, betId, measurementsDir, definitions };
@@ -81,46 +70,53 @@ export async function runMeasurement(projectRoot: string, betIdInput: string, op
   }
 
   emit({ kind: 'executing' });
+  const loadPackage = opts.loadPackage ?? loadOptionalPackage;
   const results: MetricResult[] = [];
-  const amplitudeKey = env['AMPLITUDE_API_KEY'];
-  const hasGoogleCreds = !!env['GOOGLE_APPLICATION_CREDENTIALS'];
 
+  // Sequential on purpose: one query at a time avoids burst rate limits.
   for (const metric of metrics) {
-    if (metric.source.type === 'amplitude') {
-      if (!amplitudeKey) {
-        emit({ kind: 'skipped', metric, reason: 'AMPLITUDE_API_KEY not set' });
-        results.push(pendingResult(metric, 'amplitude', 'AMPLITUDE_API_KEY not set — metric skipped'));
+    const type = metric.source.type;
+    const adapter = MEASURE_ADAPTERS[type];
+    if (!adapter.run || !adapter.definition) {
+      results.push(pendingResult(metric, type, adapter.pendingNote ?? `${type} metric — nothing to execute`));
+      continue;
+    }
+
+    // INV-MEASURE-02 — missing credentials or SDK leave the metric pending; the run goes on.
+    const missing = adapter.env.filter((v) => !env[v]);
+    if (missing.length > 0) {
+      const reason = `${missing.join(', ')} not set`;
+      emit({ kind: 'skipped', metric, reason });
+      results.push(pendingResult(metric, type, `${reason} — metric skipped`));
+      continue;
+    }
+    let sdk: unknown = null;
+    if (adapter.pkg) {
+      try {
+        sdk = loadPackage(adapter.pkg, projectRoot);
+      } catch (err) {
+        const notes = `${adapter.pkg} failed to load: ${(err as Error).message}`;
+        emit({ kind: 'error', metric, notes });
+        results.push(pendingResult(metric, type, notes));
         continue;
       }
-      try {
-        const { actual, notes } = await runAmplitudeMetric(path.join(measurementsDir, `amplitude-${metric.id}.json`), amplitudeKey);
-        const result: MetricResult = { id: metric.id, name: metric.name, source: 'amplitude', actual, target: metric.target, status: classifyStatus(actual, metric.target), notes };
-        emit({ kind: 'measured', metric, result });
-        results.push(result);
-      } catch (err) {
-        const notes = `Amplitude error: ${(err as Error).message}`;
-        emit({ kind: 'error', metric, notes });
-        results.push(pendingResult(metric, 'amplitude', notes));
-      }
-    } else if (metric.source.type === 'bigquery') {
-      if (!hasGoogleCreds) {
-        emit({ kind: 'skipped', metric, reason: 'GOOGLE_APPLICATION_CREDENTIALS not set' });
-        results.push(pendingResult(metric, 'bigquery', 'GOOGLE_APPLICATION_CREDENTIALS not set — metric skipped'));
+      if (sdk === null) {
+        const reason = `${adapter.pkg} not installed — run: ${installHint(adapter.pkg)}`;
+        emit({ kind: 'skipped', metric, reason });
+        results.push(pendingResult(metric, type, reason));
         continue;
       }
-      try {
-        const { actual, notes } = await runBigQueryMetric(path.join(measurementsDir, `bigquery-${metric.id}.sql`));
-        const result: MetricResult = { id: metric.id, name: metric.name, source: 'bigquery', actual, target: metric.target, status: classifyStatus(actual, metric.target), notes };
-        emit({ kind: 'measured', metric, result });
-        results.push(result);
-      } catch (err) {
-        const notes = `BigQuery error: ${(err as Error).message}`;
-        emit({ kind: 'error', metric, notes });
-        results.push(pendingResult(metric, 'bigquery', notes));
-      }
-    } else if (metric.source.type === 'manual') {
-      // BET-090 — nothing to query: the actual is recorded by hand in a KPI review.
-      results.push(pendingResult(metric, 'manual', 'manual metric — record the actual in a KPI review'));
+    }
+
+    try {
+      const { actual, notes } = await adapter.run(path.join(measurementsDir, adapter.definition.file(metric)), { projectRoot, env, sdk });
+      const result: MetricResult = { id: metric.id, name: metric.name, source: type, actual, target: metric.target, status: classifyStatus(actual, metric.target), notes };
+      emit({ kind: 'measured', metric, result });
+      results.push(result);
+    } catch (err) {
+      const notes = `${adapter.label} error: ${(err as Error).message}`;
+      emit({ kind: 'error', metric, notes });
+      results.push(pendingResult(metric, type, notes));
     }
   }
 

@@ -9,6 +9,8 @@ import * as fs from 'fs';
 import { type Check } from './integrity';
 import { readAgentsFromConfig } from './detect';
 import { scanOutcomesForSourceType } from './measure';
+import { MEASURE_ADAPTERS } from './measure-adapters';
+import { installHint, isOptionalPackageInstalled } from './optional-package';
 import { readRemoteContextConfig, resolveIdentityOnly, hasEverFullyResolved, isGitSource } from './remote-context';
 
 /**
@@ -67,24 +69,31 @@ export function checkEnvironment(projectRoot: string, checks: Check[]): void {
     info: true,
   });
 
-  const credential = (sourceType: 'amplitude' | 'bigquery', envVar: string): void => {
-    const used = scanOutcomesForSourceType(projectRoot, sourceType);
-    const set = !!process.env[envVar];
-    checks.push({
-      name: `measurement: ${envVar}`,
-      pass: !used || set,
-      note:
-        used && !set
-          ? `Required for ${sourceType} metrics — set ${envVar} to enable oprim measure`
-          : used
-            ? undefined
-            : `No ${sourceType} metrics in any outcomes: block — not required`,
-      required: false,
-      info: true,
-    });
-  };
-  credential('amplitude', 'AMPLITUDE_API_KEY');
-  credential('bigquery', 'GOOGLE_APPLICATION_CREDENTIALS');
+  // BET-093 — derived from the adapter table, only for source types an open bet uses. Machine-local,
+  // so `info: true`: a laptop without a warehouse SDK validates the same as CI (INV-MEASURE-02).
+  for (const adapter of Object.values(MEASURE_ADAPTERS)) {
+    if (!adapter.run || !scanOutcomesForSourceType(projectRoot, adapter.type)) continue;
+    for (const envVar of adapter.env) {
+      const set = !!process.env[envVar];
+      checks.push({
+        name: `measurement: ${envVar}`,
+        pass: set,
+        note: set ? undefined : `Required for ${adapter.type} metrics — set ${envVar} to enable oprim measure`,
+        required: false,
+        info: true,
+      });
+    }
+    if (adapter.pkg) {
+      const installed = isOptionalPackageInstalled(adapter.pkg, projectRoot);
+      checks.push({
+        name: `measurement: ${adapter.pkg}`,
+        pass: installed,
+        note: installed ? undefined : `Not installed — needed for ${adapter.type} metrics: ${installHint(adapter.pkg)}`,
+        required: false,
+        info: true,
+      });
+    }
+  }
 }
 
 // bet-026 — validates each configured remote_context.sources entry using the identity-only

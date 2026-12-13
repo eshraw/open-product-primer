@@ -12,20 +12,20 @@ The system SHALL provide the `oprim-criteria` skill that creates or appends to t
 - **WHEN** the `oprim-criteria` skill is invoked for a bet that already has an `outcomes:` block
 - **THEN** the new metric entry is appended to the list without changing prior entries
 
-### Requirement: oprim-criteria SHALL support Amplitude and BigQuery source types
-The skill SHALL accept `amplitude` or `bigquery` as source types and SHALL emit the correct source mapping structure for each inside the metric's `outcomes:` entry.
-
-#### Scenario: Add an Amplitude-backed metric
-- **WHEN** the user specifies source type `amplitude` with an event name and aggregation
-- **THEN** the outcomes entry contains a valid `source.type: amplitude` block with `event`, `aggregation`, and optional `denominator_event` fields
-
-#### Scenario: Add a BigQuery-backed metric
-- **WHEN** the user specifies source type `bigquery` with a table, metric column, filter, and aggregation
-- **THEN** the outcomes entry contains a valid `source.type: bigquery` block with `table`, `metric_column`, `filter`, and `aggregation` fields
-
 ### Requirement: oprim-criteria SHALL validate that the target bet exists
 The skill SHALL verify that the bet is open under `oprim/bets/` before editing its frontmatter.
 
 #### Scenario: Bet directory does not exist
 - **WHEN** the user invokes the `oprim-criteria` skill with a BET ID that matches no directory under `oprim/bets/`
 - **THEN** the skill reports that the bet was not found and advises the user to use the `oprim-bet` skill first
+
+### Requirement: Outcome metrics SHALL accept `amplitude`, `bigquery`, `databricks` or `manual` as `source.type`
+`validateOutcomes()` SHALL accept exactly these four types. A `databricks` definition has the same fields as a `bigquery` one (`table`, `metric_column`, `filter`, `aggregation`, optional `denominator_query`); `amplitude` has `event` and `aggregation`; `manual` needs no definition. Definition fields are not validated here (unchanged behaviour).
+
+#### Scenario: Databricks outcome entry
+- **WHEN** a bet's `outcomes:` has `source.type: databricks` with `table`, `metric_column`, `filter` and `aggregation`
+- **THEN** `oprim validate` reports the bet's frontmatter as valid
+
+#### Scenario: Unknown source type
+- **WHEN** a bet's `outcomes:` has `source.type: snowflake`
+- **THEN** `oprim validate` reports a required failure listing the four accepted types

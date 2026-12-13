@@ -1,8 +1,16 @@
 ---
-status: decided
-lane: later
-rank: 60
+status: done
 blocked_by: [BET-086]
+outcomes:
+  - id: core_cloud_sdk_dependencies
+    name: "Cloud SDKs in @open-product-primer/cli dependencies"
+    baseline: 1
+    target: 0
+    timeframe: "at the release that ships BET-093"
+    launch_date: null
+    source:
+      type: manual
+    segment: null
 ---
 # Decision: BET-093 Make measurement sources pluggable
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
@@ -38,6 +46,9 @@ blocked_by: [BET-086]
 ## Links
 - PDRs: PDR-002, PDR-003
 - OpenSpec change: <to be filled when promoted>
+- Spec (delta): oprim/bets/BET-093-make-measurement-sources-pluggable/specs/measurement-execution/spec.md
+- Spec (delta): oprim/bets/BET-093-make-measurement-sources-pluggable/specs/measurement-generation/spec.md
+- Spec (delta): oprim/bets/BET-093-make-measurement-sources-pluggable/specs/criteria-authoring/spec.md
 
 ## Notes
 - Blocked by BET-086.

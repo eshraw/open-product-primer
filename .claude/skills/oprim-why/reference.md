@@ -128,6 +128,8 @@ The `outcomes:` block in the bet's frontmatter is its measurement contract. `opr
 2. Per metric, ask for: id (snake_case), name, baseline, target, timeframe, launch date (YYYY-MM-DD or TBD) and segment (optional). Then the source:
    - `amplitude`: event, aggregation (`unique_users` | `event_count` | `property_sum`), denominator_event.
    - `bigquery`: table, metric_column, filter, aggregation (`sum` | `count` | `count_distinct` | `avg`), denominator_query.
+   - `databricks`: the same fields as `bigquery`, with `table` as `catalog.schema.table`.
+   - Warehouse sources need their SDK in the project (`npm i -D @google-cloud/bigquery` or `npm i -D @databricks/sql`) and credentials in the environment (`GOOGLE_APPLICATION_CREDENTIALS`; `DATABRICKS_HOST`, `DATABRICKS_HTTP_PATH`, `DATABRICKS_TOKEN`). Without them `oprim measure` reports the metric as pending. If your agent has its own connector to the warehouse, it can run the generated `measurements/<source>-<id>.sql` instead and record the actual in a KPI review.
    - `manual`: no definition. Use it only when no analytics source can measure the metric (e.g. a count of commands). `oprim measure` reports it as pending; record the actual in a KPI review.
 ```yaml
 outcomes:

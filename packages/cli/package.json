@@ -1,7 +1,7 @@
 {
   "name": "@open-product-primer/cli",
   "version": "3.0.0",
-  "description": "Open Product Primer CLI — product decisions, sequencing, and KPI tracking for repositories",
+  "description": "Open Product Primer CLI \u2014 product decisions, sequencing, and KPI tracking for repositories",
   "keywords": [
     "product",
     "decisions",
@@ -42,13 +42,24 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@google-cloud/bigquery": "^8.3.1",
     "@inquirer/prompts": "^7.0.0",
     "@modelcontextprotocol/server": "^2.5.0",
     "chalk": "^5.3.0",
     "commander": "^12.0.0",
     "js-yaml": "^4.1.0",
     "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@databricks/sql": ">=1.8.0",
+    "@google-cloud/bigquery": "^8.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@databricks/sql": {
+      "optional": true
+    },
+    "@google-cloud/bigquery": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.5.0",

@@ -28,7 +28,7 @@ export type BetStatus = (typeof STATUSES)[number];
 /** The only keys a bet's frontmatter may hold. */
 export const FRONTMATTER_KEYS = ['status', 'lane', 'rank', 'blocked_by', 'outcomes'] as const;
 // BET-090 — `manual`: a metric nobody can query (e.g. a CLI command count); it is checked by hand in a KPI review.
-export const OUTCOME_SOURCE_TYPES = ['amplitude', 'bigquery', 'manual'] as const;
+export const OUTCOME_SOURCE_TYPES = ['amplitude', 'bigquery', 'databricks', 'manual'] as const;
 export const KILL_CRITERIA_HEADING = 'Kill criteria / rollback trigger';
 
 export const CLOSED_DIR = '_closed';
@@ -227,7 +227,7 @@ const isMap = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 /**
  * Validates an `outcomes:` value. Returns one message per problem (empty when valid). Each entry
  * needs `id`, `name`, numeric `baseline` and `target`, `timeframe` and a `source.type` of
- * `amplitude`, `bigquery` or `manual`.
+ * `amplitude`, `bigquery`, `databricks` or `manual`.
  */
 export function validateOutcomes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return ['outcomes must be a list of metric entries'];

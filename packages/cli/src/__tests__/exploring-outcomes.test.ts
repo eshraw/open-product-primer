@@ -123,7 +123,7 @@ describe('outcomes: frontmatter block', () => {
     writeBet(root, { id: 'BET-001', extraFrontmatter: OUTCOMES.replace('type: amplitude', 'type: mixpanel') });
     writeBet(root, { id: 'BET-002', extraFrontmatter: 'outcomes: { id: x }' });
     const messages = required(loadBets(root).problems).join('\n');
-    expect(messages).toMatch(/BET-001: metric activation_rate: source\.type must be one of amplitude \| bigquery \| manual/);
+    expect(messages).toMatch(/BET-001: metric activation_rate: source\.type must be one of amplitude \| bigquery \| databricks \| manual/);
     expect(messages).toMatch(/BET-002: outcomes must be a list/);
   });
 

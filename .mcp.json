@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "oprim": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@open-product-primer/cli",
+        "mcp"
+      ]
+    }
+  }
+}
