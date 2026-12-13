@@ -160,7 +160,7 @@ function collectProductObjectiveRefs(projectRoot: string): Array<{ product: stri
 // ─── doctor / validate check ───────────────────────────────────────────────
 
 const missingNote = (ref: ParsedRef): string =>
-  `Create it with /oprim:objective in this workspace, or qualify the reference (<source>:${ref.id})`;
+  `Create it with the oprim-portfolio skill in this workspace, or qualify the reference (<source>:${ref.id})`;
 
 /**
  * - required: an unqualified `OBJ-NNN` (bet Links or `products[].objectives`) that does not exist

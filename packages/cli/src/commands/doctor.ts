@@ -287,19 +287,17 @@ export function doctorCommand(): Command {
         }
       } else {
         // Legacy: check for installed commands by directory presence
-        const claudeInstalled = fs.existsSync(path.join(projectRoot, '.claude', 'commands', 'oprim'));
+        const claudeInstalled = fs.existsSync(path.join(projectRoot, '.claude', 'skills', 'oprim-why', 'SKILL.md'));
         checks.push({
-          name: 'agent: Claude /oprim:* commands',
+          name: 'agent: Claude oprim skills',
           pass: claudeInstalled,
           note: claudeInstalled ? undefined : "Run 'oprim update' to install",
           required: false,
         });
 
-        const cursorInstalled =
-          fs.existsSync(path.join(projectRoot, '.cursor', 'commands', 'oprim-promote.md')) ||
-          fs.existsSync(path.join(projectRoot, '.cursor', 'commands', 'oprim-sequence.md'));
+        const cursorInstalled = fs.existsSync(path.join(projectRoot, '.cursor', 'skills', 'oprim-why', 'SKILL.md'));
         checks.push({
-          name: 'agent: Cursor /oprim-* commands',
+          name: 'agent: Cursor oprim skills',
           pass: cursorInstalled,
           note: cursorInstalled ? undefined : "Run 'oprim update' to install",
           required: false,

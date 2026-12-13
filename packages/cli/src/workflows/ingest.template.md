@@ -10,7 +10,7 @@ Turn a meeting note into wiki updates and decision proposals. The wiki is append
 ## Steps
 
 ### 1. Read the meeting note
-Use the path the user passed (e.g. `/oprim:ingest meetings/2026-11-21-checkout-sync.md`); if none, ask for it. Read it in full. Take the meeting date from the file name or its content; fall back to today.
+Use the path the user passed (e.g. `oprim-ingest meetings/2026-11-21-checkout-sync.md`); if none, ask for it. Read it in full. Take the meeting date from the file name or its content; fall back to today.
 
 Also read `products:` from `oprim/config.yaml` and the file names in `wiki/people/`, `wiki/products/` and `wiki/decisions/`, so you reuse existing page names instead of creating near-duplicates.
 
@@ -33,7 +33,7 @@ Show the list of wiki files you appended to before moving on.
 ### 4. Propose a destination for each decision
 For each extracted decision, propose exactly one destination and ask the user to confirm or change it (one question per decision):
 - **Wiki log only** — nothing further
-- **Portfolio PDR candidate** — draft a PDR in this workspace via the `oprim-pdr` workflow
+- **Portfolio PDR candidate** — draft a PDR in this workspace via the `oprim-why` skill (PDR)
 - **Product PDR candidate** — a PDR in a named product's workspace
 - **Idea candidate** — an exploring bet (`status: exploring`) in this workspace or a named product
 - **Bet candidate** — a bet in this workspace or a named product
@@ -44,4 +44,4 @@ Recommend the most fitting option first. Nothing outside `wiki/` is written unti
 For a destination in a product workspace: if the product has a local `path:`, show the exact target path and content and ask a separate confirmation before writing anything there. If it is a git source (or has no local path), do not write into it — append the candidate to `outputs/handoffs/<product>.md` (`- <YYYY-MM-DD> <PDR|idea|bet> candidate: <decision> (from <note path>)`).
 
 ### 6. Action items and report
-Offer to add action items owned by the user under `## In progress` in `STATE.md` (one question for all of them). Report: wiki files appended to, each decision's destination, and anything left pending. Append `- <YYYY-MM-DD> /oprim:ingest <note path>` under `## Last commands` in `STATE.md`.
+Offer to add action items owned by the user under `## In progress` in `STATE.md` (one question for all of them). Report: wiki files appended to, each decision's destination, and anything left pending. Append `- <YYYY-MM-DD> oprim-ingest <note path>` under `## Last commands` in `STATE.md`.

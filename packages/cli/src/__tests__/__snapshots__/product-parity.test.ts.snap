@@ -3,40 +3,18 @@
 exports[`product-mode parity — oprim init > init framework=native 1`] = `
 {
   ".claude/": "dir",
-  ".claude/commands/": "dir",
-  ".claude/commands/oprim/": "dir",
-  ".claude/commands/oprim/archive.md": "805d76430424f833",
-  ".claude/commands/oprim/context-init.md": "9cb8f49548a3352f",
-  ".claude/commands/oprim/explore.md": "e51162794d285e27",
-  ".claude/commands/oprim/promote.md": "c1b1dea980f3d4a6",
-  ".claude/commands/oprim/reconcile.md": "a7d5c6f69f8fe909",
-  ".claude/commands/oprim/sequence.md": "323523a1ea76eeeb",
   ".claude/hooks/": "dir",
   ".claude/hooks/config.json": "8596f54cf84a301f",
-  ".claude/hooks/on-prompt-submit.sh": "44069961d953a2c5",
-  ".claude/hooks/on-stop.sh": "315adf9c86f68cac",
+  ".claude/hooks/on-prompt-submit.sh": "7989f3f66cc75e8f",
+  ".claude/hooks/on-stop.sh": "cbf0396777ad3df6",
   ".claude/settings.json": "05f70238e23d512f",
   ".claude/skills/": "dir",
-  ".claude/skills/oprim-archive/": "dir",
-  ".claude/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".claude/skills/oprim-bet/": "dir",
-  ".claude/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".claude/skills/oprim-context-init/": "dir",
-  ".claude/skills/oprim-context-init/SKILL.md": "3cf3c81e36be017a",
-  ".claude/skills/oprim-criteria/": "dir",
-  ".claude/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".claude/skills/oprim-explore/": "dir",
-  ".claude/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".claude/skills/oprim-pdr/": "dir",
-  ".claude/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".claude/skills/oprim-reconcile/": "dir",
-  ".claude/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".claude/skills/oprim-review/": "dir",
-  ".claude/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".claude/skills/oprim-sequence/": "dir",
-  ".claude/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".claude/skills/oprim-spec/": "dir",
-  ".claude/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".claude/skills/oprim-how/": "dir",
+  ".claude/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".claude/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".claude/skills/oprim-why/": "dir",
+  ".claude/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".claude/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".mcp.json": "e24a7b2633c67673",
   "oprim/": "dir",
   "oprim/bets/": "dir",
@@ -55,38 +33,15 @@ exports[`product-mode parity — oprim init > init framework=native 1`] = `
 exports[`product-mode parity — oprim init > init framework=none 1`] = `
 {
   ".claude/": "dir",
-  ".claude/commands/": "dir",
-  ".claude/commands/oprim/": "dir",
-  ".claude/commands/oprim/archive.md": "805d76430424f833",
-  ".claude/commands/oprim/context-init.md": "9cb8f49548a3352f",
-  ".claude/commands/oprim/explore.md": "e51162794d285e27",
-  ".claude/commands/oprim/promote.md": "26975d97f21b5b8e",
-  ".claude/commands/oprim/reconcile.md": "a7d5c6f69f8fe909",
-  ".claude/commands/oprim/sequence.md": "323523a1ea76eeeb",
   ".claude/hooks/": "dir",
   ".claude/hooks/config.json": "8dd8c1ea679f48f0",
-  ".claude/hooks/on-prompt-submit.sh": "44069961d953a2c5",
-  ".claude/hooks/on-stop.sh": "315adf9c86f68cac",
+  ".claude/hooks/on-prompt-submit.sh": "7989f3f66cc75e8f",
+  ".claude/hooks/on-stop.sh": "cbf0396777ad3df6",
   ".claude/settings.json": "05f70238e23d512f",
   ".claude/skills/": "dir",
-  ".claude/skills/oprim-archive/": "dir",
-  ".claude/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".claude/skills/oprim-bet/": "dir",
-  ".claude/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".claude/skills/oprim-context-init/": "dir",
-  ".claude/skills/oprim-context-init/SKILL.md": "3cf3c81e36be017a",
-  ".claude/skills/oprim-criteria/": "dir",
-  ".claude/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".claude/skills/oprim-explore/": "dir",
-  ".claude/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".claude/skills/oprim-pdr/": "dir",
-  ".claude/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".claude/skills/oprim-reconcile/": "dir",
-  ".claude/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".claude/skills/oprim-review/": "dir",
-  ".claude/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".claude/skills/oprim-sequence/": "dir",
-  ".claude/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
+  ".claude/skills/oprim-why/": "dir",
+  ".claude/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".claude/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".mcp.json": "e24a7b2633c67673",
   "oprim/": "dir",
   "oprim/bets/": "dir",
@@ -105,38 +60,18 @@ exports[`product-mode parity — oprim init > init framework=none 1`] = `
 exports[`product-mode parity — oprim init > init framework=openspec 1`] = `
 {
   ".claude/": "dir",
-  ".claude/commands/": "dir",
-  ".claude/commands/oprim/": "dir",
-  ".claude/commands/oprim/archive.md": "805d76430424f833",
-  ".claude/commands/oprim/context-init.md": "9cb8f49548a3352f",
-  ".claude/commands/oprim/explore.md": "e51162794d285e27",
-  ".claude/commands/oprim/promote.md": "26bde5ffc9ade1cb",
-  ".claude/commands/oprim/reconcile.md": "a7d5c6f69f8fe909",
-  ".claude/commands/oprim/sequence.md": "323523a1ea76eeeb",
   ".claude/hooks/": "dir",
   ".claude/hooks/config.json": "ffd9ccf8a7eda7d5",
-  ".claude/hooks/on-prompt-submit.sh": "44069961d953a2c5",
-  ".claude/hooks/on-stop.sh": "315adf9c86f68cac",
+  ".claude/hooks/on-prompt-submit.sh": "7989f3f66cc75e8f",
+  ".claude/hooks/on-stop.sh": "cbf0396777ad3df6",
   ".claude/settings.json": "05f70238e23d512f",
   ".claude/skills/": "dir",
-  ".claude/skills/oprim-archive/": "dir",
-  ".claude/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".claude/skills/oprim-bet/": "dir",
-  ".claude/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".claude/skills/oprim-context-init/": "dir",
-  ".claude/skills/oprim-context-init/SKILL.md": "3cf3c81e36be017a",
-  ".claude/skills/oprim-criteria/": "dir",
-  ".claude/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".claude/skills/oprim-explore/": "dir",
-  ".claude/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".claude/skills/oprim-pdr/": "dir",
-  ".claude/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".claude/skills/oprim-reconcile/": "dir",
-  ".claude/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".claude/skills/oprim-review/": "dir",
-  ".claude/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".claude/skills/oprim-sequence/": "dir",
-  ".claude/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
+  ".claude/skills/oprim-how/": "dir",
+  ".claude/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".claude/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".claude/skills/oprim-why/": "dir",
+  ".claude/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".claude/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".mcp.json": "e24a7b2633c67673",
   "oprim/": "dir",
   "oprim/bets/": "dir",
@@ -154,168 +89,90 @@ exports[`product-mode parity — oprim init > init framework=openspec 1`] = `
 
 exports[`product-mode parity — oprim update > install parity: update with every agent selected 1`] = `
 {
+  ".agents/": "dir",
+  ".agents/skills/": "dir",
+  ".agents/skills/oprim-how/": "dir",
+  ".agents/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".agents/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".agents/skills/oprim-why/": "dir",
+  ".agents/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".agents/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".claude/": "dir",
-  ".claude/commands/": "dir",
-  ".claude/commands/oprim/": "dir",
-  ".claude/commands/oprim/archive.md": "805d76430424f833",
-  ".claude/commands/oprim/context-init.md": "9cb8f49548a3352f",
-  ".claude/commands/oprim/explore.md": "e51162794d285e27",
-  ".claude/commands/oprim/promote.md": "c1b1dea980f3d4a6",
-  ".claude/commands/oprim/reconcile.md": "a7d5c6f69f8fe909",
-  ".claude/commands/oprim/sequence.md": "323523a1ea76eeeb",
   ".claude/hooks/": "dir",
   ".claude/hooks/config.json": "8596f54cf84a301f",
-  ".claude/hooks/on-prompt-submit.sh": "44069961d953a2c5",
-  ".claude/hooks/on-stop.sh": "315adf9c86f68cac",
+  ".claude/hooks/on-prompt-submit.sh": "7989f3f66cc75e8f",
+  ".claude/hooks/on-stop.sh": "cbf0396777ad3df6",
   ".claude/settings.json": "05f70238e23d512f",
   ".claude/skills/": "dir",
-  ".claude/skills/oprim-archive/": "dir",
-  ".claude/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".claude/skills/oprim-bet/": "dir",
-  ".claude/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".claude/skills/oprim-context-init/": "dir",
-  ".claude/skills/oprim-context-init/SKILL.md": "3cf3c81e36be017a",
-  ".claude/skills/oprim-criteria/": "dir",
-  ".claude/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".claude/skills/oprim-explore/": "dir",
-  ".claude/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".claude/skills/oprim-pdr/": "dir",
-  ".claude/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".claude/skills/oprim-reconcile/": "dir",
-  ".claude/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".claude/skills/oprim-review/": "dir",
-  ".claude/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".claude/skills/oprim-sequence/": "dir",
-  ".claude/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".claude/skills/oprim-spec/": "dir",
-  ".claude/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".claude/skills/oprim-how/": "dir",
+  ".claude/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".claude/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".claude/skills/oprim-why/": "dir",
+  ".claude/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".claude/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".codex/": "dir",
   ".codex/config.toml": "ecc4105dbf288fbb",
   ".cursor/": "dir",
-  ".cursor/commands/": "dir",
-  ".cursor/commands/oprim-bet.md": "8eb52a7e7bff44ea",
-  ".cursor/commands/oprim-criteria.md": "43cb4861e1473400",
-  ".cursor/commands/oprim-pdr.md": "3c9180cce457e5de",
-  ".cursor/commands/oprim-promote.md": "5468b605d1cb998a",
-  ".cursor/commands/oprim-review.md": "94153d2cb2e92bc6",
-  ".cursor/commands/oprim-sequence.md": "367278abf25e7afc",
   ".cursor/mcp.json": "e24a7b2633c67673",
   ".cursor/skills/": "dir",
-  ".cursor/skills/oprim-bet/": "dir",
-  ".cursor/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".cursor/skills/oprim-criteria/": "dir",
-  ".cursor/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".cursor/skills/oprim-pdr/": "dir",
-  ".cursor/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".cursor/skills/oprim-review/": "dir",
-  ".cursor/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".cursor/skills/oprim-spec/": "dir",
-  ".cursor/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".cursor/skills/oprim-how/": "dir",
+  ".cursor/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".cursor/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".cursor/skills/oprim-why/": "dir",
+  ".cursor/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".cursor/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".dsh/": "dir",
   ".dsh/skills/": "dir",
-  ".dsh/skills/oprim-archive/": "dir",
-  ".dsh/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".dsh/skills/oprim-bet/": "dir",
-  ".dsh/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".dsh/skills/oprim-criteria/": "dir",
-  ".dsh/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".dsh/skills/oprim-explore/": "dir",
-  ".dsh/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".dsh/skills/oprim-pdr/": "dir",
-  ".dsh/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".dsh/skills/oprim-reconcile/": "dir",
-  ".dsh/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".dsh/skills/oprim-review/": "dir",
-  ".dsh/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".dsh/skills/oprim-sequence/": "dir",
-  ".dsh/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".dsh/skills/oprim-spec/": "dir",
-  ".dsh/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".dsh/skills/oprim-how/": "dir",
+  ".dsh/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".dsh/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".dsh/skills/oprim-why/": "dir",
+  ".dsh/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".dsh/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".gemini/": "dir",
   ".gemini/settings.json": "e24a7b2633c67673",
+  ".gemini/skills/": "dir",
+  ".gemini/skills/oprim-how/": "dir",
+  ".gemini/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".gemini/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".gemini/skills/oprim-why/": "dir",
+  ".gemini/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".gemini/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".kimi/": "dir",
   ".mcp.json": "e24a7b2633c67673",
   ".poolside/": "dir",
   ".poolside/skills/": "dir",
-  ".poolside/skills/oprim-archive/": "dir",
-  ".poolside/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".poolside/skills/oprim-bet/": "dir",
-  ".poolside/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".poolside/skills/oprim-criteria/": "dir",
-  ".poolside/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".poolside/skills/oprim-explore/": "dir",
-  ".poolside/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".poolside/skills/oprim-pdr/": "dir",
-  ".poolside/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".poolside/skills/oprim-reconcile/": "dir",
-  ".poolside/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".poolside/skills/oprim-review/": "dir",
-  ".poolside/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".poolside/skills/oprim-sequence/": "dir",
-  ".poolside/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".poolside/skills/oprim-spec/": "dir",
-  ".poolside/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".poolside/skills/oprim-how/": "dir",
+  ".poolside/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".poolside/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".poolside/skills/oprim-why/": "dir",
+  ".poolside/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".poolside/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".qwen/": "dir",
   ".qwen/skills/": "dir",
-  ".qwen/skills/oprim-archive/": "dir",
-  ".qwen/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".qwen/skills/oprim-bet/": "dir",
-  ".qwen/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".qwen/skills/oprim-criteria/": "dir",
-  ".qwen/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".qwen/skills/oprim-explore/": "dir",
-  ".qwen/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".qwen/skills/oprim-pdr/": "dir",
-  ".qwen/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".qwen/skills/oprim-reconcile/": "dir",
-  ".qwen/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".qwen/skills/oprim-review/": "dir",
-  ".qwen/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".qwen/skills/oprim-sequence/": "dir",
-  ".qwen/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".qwen/skills/oprim-spec/": "dir",
-  ".qwen/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".qwen/skills/oprim-how/": "dir",
+  ".qwen/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".qwen/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".qwen/skills/oprim-why/": "dir",
+  ".qwen/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".qwen/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".skills/": "dir",
-  ".skills/oprim-archive/": "dir",
-  ".skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".skills/oprim-bet/": "dir",
-  ".skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".skills/oprim-criteria/": "dir",
-  ".skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".skills/oprim-explore/": "dir",
-  ".skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".skills/oprim-pdr/": "dir",
-  ".skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".skills/oprim-reconcile/": "dir",
-  ".skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".skills/oprim-review/": "dir",
-  ".skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".skills/oprim-sequence/": "dir",
-  ".skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".skills/oprim-spec/": "dir",
-  ".skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
+  ".skills/oprim-how/": "dir",
+  ".skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".skills/oprim-why/": "dir",
+  ".skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".skills/oprim-why/reference.md": "146de874c1dafd11",
   ".vibe/": "dir",
   ".vibe/skills/": "dir",
-  ".vibe/skills/oprim-archive/": "dir",
-  ".vibe/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".vibe/skills/oprim-bet/": "dir",
-  ".vibe/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".vibe/skills/oprim-criteria/": "dir",
-  ".vibe/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".vibe/skills/oprim-explore/": "dir",
-  ".vibe/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".vibe/skills/oprim-pdr/": "dir",
-  ".vibe/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".vibe/skills/oprim-reconcile/": "dir",
-  ".vibe/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".vibe/skills/oprim-review/": "dir",
-  ".vibe/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".vibe/skills/oprim-sequence/": "dir",
-  ".vibe/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
-  ".vibe/skills/oprim-spec/": "dir",
-  ".vibe/skills/oprim-spec/SKILL.md": "a3fcc74cf63f48e7",
-  "AGENTS.md": "828f4c5882396da7",
-  "GEMINI.md": "828f4c5882396da7",
+  ".vibe/skills/oprim-how/": "dir",
+  ".vibe/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".vibe/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".vibe/skills/oprim-why/": "dir",
+  ".vibe/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".vibe/skills/oprim-why/reference.md": "146de874c1dafd11",
+  "AGENTS.md": "395c19d0366477c2",
+  "GEMINI.md": "395c19d0366477c2",
   "oprim/": "dir",
   "oprim/bets/": "dir",
   "oprim/bets/_closed/": "dir",
@@ -333,105 +190,14 @@ exports[`product-mode parity — oprim update > install parity: update with ever
 exports[`product-mode parity — oprim update > install parity: update with every agent selected 2`] = `
 "<!-- oprim:start -->
 
-## oprim workflows
+## oprim
 
-### Bet authoring (oprim-bet)
-Create a new bet in \`oprim/bets/\`; its \`bet.md\` frontmatter places it on the board (no other file is edited).
-A bet is **exploring** (\`status: exploring\`: an idea — title + why now only, no \`lane\`/\`rank\`, off the board) or **decided** (on the board, needs a real kill criterion). Throwaway thoughts can go as a line in \`oprim/inbox.md\` (never validated).
+This project keeps its product decisions in \`oprim/\` (bets, PDRs, specs). Use these skills, installed in your agent's skills directory (e.g. \`.agents/skills/<name>/SKILL.md\`); each points to a \`reference.md\` beside it:
 
-0. Ask: capture an exploring idea or a decided bet? (To decide an existing exploring bet, see step 10.)
+- \`oprim-why\` — explore a problem, create or decide a bet, write a PDR, sequence the board, set outcome metrics, review KPIs, close a bet
+- \`oprim-how\` — write a decided bet's spec delta (requirements, scenarios, invariants, design, tasks) or promote it to OpenSpec
 
-1. Show naming tip: "verb + object [for context] — e.g. 'Improve bet naming for scannability'"
-2. Ask for the bet title. Validate: fewer than 4 words OR fewer than 25 chars → warn, suggest reformulation, ask "Proceed anyway? (y/N)".
-3. Assign next BET ID: scan \`oprim/bets/BET-(\\d+)\` and \`oprim/bets/_closed/BET-(\\d+)\` dirs, max+1 zero-padded to 3 digits (default 001).
-4. Check \`oprim/\` exists — stop if not, advise \`oprim init\`; if \`oprim/sequence.yaml\` or \`oprim/bets/pending/\` exists, stop and advise \`oprim migrate\`.
-4b. Read \`oprim/config.yaml\`'s \`rules.bet\` — if non-empty, apply it as additional guidance and reflect it in the generated content; if empty, behavior is unchanged.
-5. Exploring: gather only why now (owner optional) and keep every other section as its \`<placeholder>\`; skip 5b. Decided: gather owner, review date (YYYY-MM-DD), why now, alternatives, expected outcomes, kill criteria (required — if there is none, offer exploring instead), PDR links.
-5b. Only if \`oprim/config.yaml\` has \`mode: portfolio\` or \`oprim context list\` labels a registered source \`portfolio\`: ask which Active objective(s) the bet serves and add \`- Objectives: OBJ-NNN\` (local) or \`<source>:OBJ-NNN\` (portfolio source), or \`None\`, to \`## Links\`; otherwise omit that line.
-6. Write \`oprim/bets/BET-NNN-<slug>/bet.md\` starting with the mandatory frontmatter — decided: \`status: decided\`, \`lane: backlog\`, \`rank: <highest backlog rank + 10, or 10>\`, \`blocked_by: []\`; exploring: \`status: exploring\`, \`blocked_by: []\` only — then all fields (no \`- Decision:\` line), ending with an empty \`## Outcome\` section (KPI reviews append to it).
-7. Edit no other file — there is no \`sequence.yaml\`; \`oprim status\` computes the board from frontmatter.
-8. Ask: "Scaffold a discovery.md now? (y/N)" — if "y", write \`oprim/bets/BET-NNN-<slug>/discovery.md\`.
-9. Report what was created.
-10. Deciding an exploring bet: refuse — naming \`## Kill criteria / rollback trigger\` and changing nothing — while that section is missing or only a \`<placeholder>\`; otherwise set \`status: decided\`, \`lane: backlog\`, \`rank: <highest backlog rank + 10, or 10>\` in one edit and change nothing else.
-
-### Criteria authoring (oprim-criteria)
-Create or append to the \`outcomes:\` block in the frontmatter of \`oprim/bets/BET-NNN-<slug>/bet.md\` (the bet's measurement contract). Never write a \`criteria.yaml\`.
-
-1. Ask which bet (e.g. BET-042). Verify it is open under \`oprim/bets/\` — if not found, stop and advise the \`oprim-bet\` skill.
-2. Gather: metric ID (snake_case), name, baseline, target, timeframe, launch date, segment.
-3. Ask source type (amplitude / bigquery).
-   - Amplitude: event, aggregation (unique_users/event_count/property_sum), denominator_event.
-   - BigQuery: table, metric_column, filter, aggregation, denominator_query.
-4. Entry keys: \`id\`, \`name\`, \`baseline\`, \`target\`, \`timeframe\`, \`launch_date\`, \`source: { type, definition }\`, \`segment\`. If \`outcomes:\` exists, append to it (never overwrite prior entries); if not, add it after the existing frontmatter keys. Change no other key and nothing below the frontmatter.
-5. Ask if adding more metrics.
-6. Report what was created.
-
-### PDR authoring (oprim-pdr)
-Create a new Product Decision Record in \`oprim/decisions/\`.
-
-1. Ask for decision title.
-2. Assign next PDR ID: scan \`oprim/decisions/PDR-(\\d+)-\`, max+1 zero-padded to 3 digits (default 001).
-2b. Read \`oprim/config.yaml\`'s \`rules.pdr\` — if non-empty, apply it as additional guidance and reflect it in the generated content; if empty, behavior is unchanged.
-3. Gather: context, decision, alternatives, consequences, evidence, related bets/specs.
-4. Ask if superseding an existing PDR.
-5. Write \`oprim/decisions/PDR-NNN-<slug>.md\`. If superseding, update old PDR Status.
-6. Report what was created.
-
-### KPI review (oprim-review)
-Append a dated KPI review entry under the \`## Outcome\` section of the bet's \`bet.md\` (open or closed). Never write to \`oprim/reviews/\`.
-
-1. Ask which bet (e.g. BET-042) and find it in \`oprim/bets/\` or \`oprim/bets/_closed/\`.
-1b. Read \`oprim/config.yaml\`'s \`rules.review\` — if non-empty, apply it as additional guidance and reflect it in the generated content; if empty, behavior is unchanged.
-2. Read the \`outcomes:\` frontmatter block for pre-fill (none → empty table; advise the \`oprim-criteria\` skill). Check the bet's \`measurements/\` for \`run-*.yaml\` — offer the most recent run's actuals as defaults.
-3. Otherwise ask for each metric's actual value.
-4. Status: actual >= target → hit; actual < target → missed; not provided → pending.
-5. Ask reviewer name and decision quality notes.
-6. Append \`### YYYY-MM-DD KPI review\` (reviewer, metric table, \`#### Decision quality\`, \`#### Actions\` checklist: record the verdict done/killed, update PDRs, re-sequence bets) at the end of \`## Outcome\` (create the section at the end of the file if absent). Leave earlier entries and the rest of the file unchanged.
-7. Report what was appended.
-
-### Bet archiving (oprim-archive)
-Close a bet (done or killed) — edits only its own \`bet.md\`, then moves it to \`oprim/bets/_closed/\`.
-
-1. Ask for bet ID (accept bet-005, 005, 5, BET-005 — normalize to BET-NNN), and whether it shipped (done, default) or was killed.
-2. Verify the open bet directory \`oprim/bets/BET-NNN[-<slug>]/\` exists (stop and advise \`oprim migrate\` if \`oprim/sequence.yaml\` exists).
-3. Check other open bets' frontmatter for a \`blocked_by\` that names the target bet — warn if found (do not edit them; a closed blocker counts as satisfied). Also check other open bet dirs for delta specs against the same requirement (matching \`### Requirement:\` headers, whitespace-insensitive) — warn if an overlap is found. Also check the bet's \`tasks.md\` (if present) for unchecked \`- [ ]\` items — warn with the count if any remain. Ask "Archive anyway? (y/N)" if any warning fires.
-4. If the bet shipped and \`oprim/bets/BET-NNN…/specs/\` exists, fold each capability's \`## ADDED\`/\`## MODIFIED\`/\`## REMOVED Requirements\` delta into \`oprim/specs/<capability>/spec.md\` (matching \`### Requirement:\` blocks by header and \`### Rule:\` invariants by their \`INV-<TAG>-<NN>\` ID; create the current-truth file if the delta is entirely ADDED). Keep the preamble (title, \`## Purpose\`) and every requirement the delta doesn't MODIFY/REMOVE — including ones under legacy \`## ADDED\`/\`## MODIFIED Requirements\` headings in current truth — and write the result as preamble + \`## Invariants\` (only if any) + one \`## Requirements\` section. Stop without writing if current truth has \`### Requirement:\` or \`### Rule:\` headers you couldn't place — last-write-wins on overlaps, no 3-way merge. Skip this step entirely if no \`specs/\` dir is present.
-5. In its \`bet.md\` frontmatter set \`status: done\` (or \`killed\`) and delete \`lane:\` and \`rank:\`.
-6. Move directory: \`oprim/bets/BET-NNN… → oprim/bets/_closed/BET-NNN…\` (no board file to update).
-7. Report what was done.
-
-### Sequencing board (oprim-sequence)
-Validate the primer sequencing board. It is computed from open bets' \`bet.md\` frontmatter (\`lane\`, \`rank\`, \`blocked_by\`) — no board file exists.
-
-1. **Read board** — group open bets (\`oprim/bets/BET-*/bet.md\`, not \`_closed/\`) by \`lane\`, sorted by \`rank\` then ID (or run \`oprim status --json\`); stop and advise \`oprim migrate\` if \`oprim/sequence.yaml\` exists
-2. **Check WIP limits** — compare the \`now\` count against \`sequencing.wip_limits.now\` in \`oprim/config.yaml\`
-3. **Validate blockers** — for each bet in \`now\`, confirm every \`blocked_by\` entry names a closed bet (under \`oprim/bets/_closed/\`) or is absent
-4. **Validate PDR preconditions** — confirm every PDR on the bet's \`## Links\` \`PDRs:\` line exists in \`oprim/decisions/\`
-5. **Report violations** — list any WIP excess, unresolved blockers, or missing PDRs
-6. **Suggest moves** — recommend bets to defer to \`next\` or \`later\` to resolve violations
-7. **Apply a confirmed move** — edit only the moved bet's \`lane:\`/\`rank:\` frontmatter; ranks are sparse integers (between 10 and 20 → 15), so no other bet's file changes
-
-
-### Problem exploration (oprim-explore)
-Investigate a problem or opportunity and compare candidate framings, before any decision artifact is written. Read-only and non-committal — never writes a \`bet.md\`.
-
-1. Ask for the problem or opportunity (a sentence or two).
-2. Surface related PDRs: scan \`oprim/decisions/PDR-*.md\`, extract keywords from the problem statement, list matches by filename/title/body relevance.
-3. Surface related ideas: scan open bets with \`status: exploring\` in their \`bet.md\` frontmatter the same way.
-4. Surface related bets: scan \`oprim/bets/\` and \`oprim/bets/_closed/\` for bets with similar titles or "Why now" content — flag closed matches explicitly, since they may mean this ground has been covered before.
-5. Ask for candidate approaches/framings (description + main tradeoff each) and present them side by side without recommending one, unless asked.
-6. Report what was surfaced and, if the user has converged on a candidate, tell them to run \`/oprim:bet\` to draft the decision — explore does not create the bet itself.
-
-
-### Artifact reconciliation (oprim-reconcile)
-Detect and fix drift across linked oprim artifacts (PDR ↔ bet, bet ↔ bet, bet ↔ spec). Never batch-applies a fix — every proposed change is confirmed individually before being written.
-
-1. Scan every \`bet.md\` under \`oprim/bets/\` and \`oprim/bets/_closed/\`: check each \`## Links\` reference (PDRs, Notes / Related bets as BET IDs, Spec (delta), OpenSpec change); a leftover \`NOTE-NNN\` ID points at \`oprim migrate\` actually resolves to an existing file/path.
-2. If \`oprim/notes/\`, \`oprim/reviews/\` or a bet \`criteria.yaml\` still exists, record one drift entry whose fix is \`oprim migrate\` (reviews and outcomes now live in \`bet.md\`).
-3. If nothing is found, report "No drift detected" and stop.
-4. Otherwise, list every drift entry, propose a specific fix per entry (e.g. remove a dangling ID from a \`## Links\` line), and ask "Apply this fix? (y/N)" one item at a time — apply only confirmed fixes.
-5. Report how many drift entries were found, fixed, and left unresolved.
-
+Without the skills, the \`oprim/\` files are the contract: edit them directly and run \`oprim validate\`.
 
 <!-- oprim:end -->
 "
@@ -440,38 +206,18 @@ Detect and fix drift across linked oprim artifacts (PDR ↔ bet, bet ↔ bet, be
 exports[`product-mode parity — oprim update > update on an existing product workspace leaves config.yaml unchanged when schema is current 1`] = `
 {
   ".claude/": "dir",
-  ".claude/commands/": "dir",
-  ".claude/commands/oprim/": "dir",
-  ".claude/commands/oprim/archive.md": "805d76430424f833",
-  ".claude/commands/oprim/context-init.md": "9cb8f49548a3352f",
-  ".claude/commands/oprim/explore.md": "e51162794d285e27",
-  ".claude/commands/oprim/promote.md": "26bde5ffc9ade1cb",
-  ".claude/commands/oprim/reconcile.md": "a7d5c6f69f8fe909",
-  ".claude/commands/oprim/sequence.md": "323523a1ea76eeeb",
   ".claude/hooks/": "dir",
   ".claude/hooks/config.json": "ffd9ccf8a7eda7d5",
-  ".claude/hooks/on-prompt-submit.sh": "44069961d953a2c5",
-  ".claude/hooks/on-stop.sh": "315adf9c86f68cac",
+  ".claude/hooks/on-prompt-submit.sh": "7989f3f66cc75e8f",
+  ".claude/hooks/on-stop.sh": "cbf0396777ad3df6",
   ".claude/settings.json": "05f70238e23d512f",
   ".claude/skills/": "dir",
-  ".claude/skills/oprim-archive/": "dir",
-  ".claude/skills/oprim-archive/SKILL.md": "515e1c1eb66127ef",
-  ".claude/skills/oprim-bet/": "dir",
-  ".claude/skills/oprim-bet/SKILL.md": "da33ae334e3da0b5",
-  ".claude/skills/oprim-context-init/": "dir",
-  ".claude/skills/oprim-context-init/SKILL.md": "3cf3c81e36be017a",
-  ".claude/skills/oprim-criteria/": "dir",
-  ".claude/skills/oprim-criteria/SKILL.md": "6cab223f5e346c9a",
-  ".claude/skills/oprim-explore/": "dir",
-  ".claude/skills/oprim-explore/SKILL.md": "91c93138eec3ccfa",
-  ".claude/skills/oprim-pdr/": "dir",
-  ".claude/skills/oprim-pdr/SKILL.md": "c51d643eda0cee93",
-  ".claude/skills/oprim-reconcile/": "dir",
-  ".claude/skills/oprim-reconcile/SKILL.md": "a3cf9bad19d92f04",
-  ".claude/skills/oprim-review/": "dir",
-  ".claude/skills/oprim-review/SKILL.md": "7321944a40aec185",
-  ".claude/skills/oprim-sequence/": "dir",
-  ".claude/skills/oprim-sequence/SKILL.md": "0c8791fb53fc4459",
+  ".claude/skills/oprim-how/": "dir",
+  ".claude/skills/oprim-how/SKILL.md": "099849fea8545ed8",
+  ".claude/skills/oprim-how/reference.md": "0b525cb19cbc75c8",
+  ".claude/skills/oprim-why/": "dir",
+  ".claude/skills/oprim-why/SKILL.md": "964e89b3989dbbc9",
+  ".claude/skills/oprim-why/reference.md": "146de874c1dafd11",
   ".mcp.json": "e24a7b2633c67673",
   "oprim/": "dir",
   "oprim/bets/": "dir",

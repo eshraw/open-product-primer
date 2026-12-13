@@ -263,7 +263,7 @@ export function parseCurrentTruthInvariantIds(currentTruthContent: string): stri
 
 /**
  * Folds a bet's spec delta into current truth, mirroring the ADDED-append /
- * MODIFIED-replace-or-note / REMOVED-delete-or-note algorithm `/oprim:archive` uses.
+ * MODIFIED-replace-or-note / REMOVED-delete-or-note algorithm the oprim-why skill uses to close a bet.
  * Keeps the preamble and every untouched requirement, and always writes canonical format.
  * Throws if `currentTruth` is null and the delta contains MODIFIED/REMOVED requirements
  * (nothing to modify/remove against yet), or if current truth has requirement headers

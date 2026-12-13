@@ -7,8 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initCommand } from '../commands/init';
 import { checkbox, confirm, select } from '@inquirer/prompts';
 import { installAgentSkills, claudeAgents } from '../lib/install-agent';
-import { renderSkillBody, renderCursorCommand, renderAgentInstructions } from '../lib/workflow-renderer';
-import { loadWorkflowSchema, workflowIdsFor } from '../lib/workflow-schema';
+import { renderSkillBody } from '../lib/workflow-renderer';
+import { bundledSkillFiles } from '../lib/skills';
 import { checkSkillVersionDrift, type Check } from '../lib/integrity';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -17,7 +17,7 @@ vi.mock('@inquirer/prompts', () => ({
   select: vi.fn().mockResolvedValue('openspec'),
 }));
 
-const WORKFLOWS = ['prioritize', 'stakeholder-update', 'roadmap-comms', 'publish'];
+const WORKFLOWS = ['stakeholder-update', 'roadmap-comms', 'publish'];
 const COMMS = ['stakeholder-update', 'roadmap-comms'];
 const PERSONAS = ['c-level', 'eng-lead', 'data-eng'];
 
@@ -53,44 +53,38 @@ function setRules(yamlBlock: string): void {
 }
 
 describe('prioritize / comms / publish install', () => {
-  it('portfolio mode installs all four on every agent surface', async () => {
+  it('portfolio mode installs the comms/publish skills and oprim-portfolio (prioritize) on every agent surface', async () => {
     await init('portfolio', ['claude', 'cursor', 'codex', 'poolside']);
-    for (const id of WORKFLOWS) {
-      expect(fs.existsSync(p('.claude', 'skills', `oprim-${id}`, 'SKILL.md'))).toBe(true);
-      expect(fs.existsSync(p('.claude', 'commands', 'oprim', `${id}.md`))).toBe(true);
-      expect(fs.existsSync(p('.cursor', 'commands', `oprim-${id}.md`))).toBe(true);
-      expect(fs.existsSync(p('.poolside', 'skills', `oprim-${id}`, 'SKILL.md'))).toBe(true);
-      expect(read('AGENTS.md')).toContain(`(oprim-${id})`);
+    for (const name of [...WORKFLOWS.map((id) => `oprim-${id}`), 'oprim-portfolio']) {
+      for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+        expect(fs.existsSync(p(dir, 'skills', name, 'SKILL.md'))).toBe(true);
+      }
+      expect(read('AGENTS.md')).toContain(`\`${name}\``);
     }
+    expect(fs.existsSync(p('.claude', 'commands'))).toBe(false);
   });
 
   it('product mode installs none of them', async () => {
     await init('product', ['claude', 'cursor', 'codex', 'poolside']);
     for (const id of WORKFLOWS) {
       expect(fs.existsSync(p('.claude', 'skills', `oprim-${id}`))).toBe(false);
-      expect(fs.existsSync(p('.cursor', 'commands', `oprim-${id}.md`))).toBe(false);
+      expect(fs.existsSync(p('.cursor', 'skills', `oprim-${id}`))).toBe(false);
       expect(read('AGENTS.md')).not.toContain(`oprim-${id}`);
     }
   });
 });
 
-describe('prioritize content', () => {
-  it('forbids editing any bet.md (the board) on every surface and only proposes a diff', () => {
-    const surfaces = [
-      renderSkillBody('prioritize'),
-      renderCursorCommand('prioritize'),
-      renderAgentInstructions('portfolio'),
-    ];
-    for (const text of surfaces) {
-      expect(text).toMatch(/[Nn]ever write or edit any `bet\.md`/);
-    }
-    const body = renderSkillBody('prioritize');
-    expect(body).toContain('oprim ovw --portfolio --json');
-    expect(body).toMatch(/nothing was written/);
-    expect(body).toMatch(/addressed to that product's owner/);
-    expect(body).toMatch(/never a diff to their file/);
+describe('prioritize content (oprim-portfolio)', () => {
+  it('forbids editing any bet.md (the board) and only proposes a diff', () => {
+    const body = bundledSkillFiles('oprim-portfolio')['reference.md'];
+    const prioritize = body.slice(body.indexOf('## Prioritize'));
+    expect(prioritize).toContain('**never edit any `bet.md`**');
+    expect(prioritize).toContain('oprim ovw --portfolio --json');
+    expect(prioritize).toMatch(/nothing was written/);
+    expect(prioritize).toMatch(/addressed to its owner and never phrased as a diff/);
     // It shows its inputs per bet rather than a hidden score.
-    for (const input of ['Objectives', 'Risk', 'Door', 'Rationale']) expect(body).toContain(input);
+    for (const input of ['Objectives', 'Risk', 'Door', 'Rationale']) expect(prioritize).toContain(input);
+    expect(prioritize).toContain('There is no hidden score');
   });
 });
 
@@ -112,7 +106,6 @@ describe('comms content', () => {
     for (const id of COMMS) {
       expect(renderSkillBody(id)).not.toContain('Ask about assumptions first');
       expect(renderSkillBody(id)).not.toContain('oprim:portfolio');
-      expect(renderCursorCommand(id)).not.toContain('oprim:portfolio');
     }
     await init('portfolio', ['claude', 'codex']);
     for (const id of COMMS) {
@@ -120,7 +113,6 @@ describe('comms content', () => {
       expect(skill).toContain('Ask about assumptions first');
       expect(skill).not.toContain('oprim:portfolio');
     }
-    expect(read('AGENTS.md')).toMatch(/1b\. Before drafting, ask 2–3 questions about what this audience/);
 
     setRules('rules:\n  roadmap-comms:\n    ask_first: false\n');
     installAgentSkills('claude', tmpDir, 'none');
@@ -167,18 +159,15 @@ describe('reviewer personas', () => {
     await init('portfolio', ['cursor', 'codex', 'poolside']);
     expect(fs.existsSync(p('.claude', 'agents'))).toBe(false);
     expect(fs.readdirSync(p('.poolside', 'skills')).some((d) => d.startsWith('persona'))).toBe(false);
-    expect(read('AGENTS.md')).not.toContain('c-level perspective');
-    expect(workflowIdsFor('cursor-command', 'portfolio').some((id) => id.startsWith('persona'))).toBe(false);
+    expect(read('AGENTS.md')).not.toContain('c-level');
   });
 
-  it('a project override in oprim/workflows/ forks a persona body', async () => {
+  it('a project override in oprim/workflows/ is no longer read (BET-089)', async () => {
     await init('portfolio', ['claude']);
     fs.mkdirSync(p('oprim', 'workflows'), { recursive: true });
-    const forked = '---\nname: c-level\ndescription: Our CEO\ntools: Read, Edit\n---\n\nBe our CEO.\n';
-    fs.writeFileSync(p('oprim', 'workflows', 'persona-c-level.template.md'), forked);
+    fs.writeFileSync(p('oprim', 'workflows', 'persona-c-level.template.md'), 'Be our CEO.\n');
     installAgentSkills('claude', tmpDir, 'none');
-    expect(read('.claude', 'agents', 'c-level.md')).toBe(forked);
-    expect(read('.claude', 'agents', 'eng-lead.md')).toBe(claudeAgents('portfolio')['eng-lead']);
+    expect(read('.claude', 'agents', 'c-level.md')).toBe(claudeAgents('portfolio')['c-level']);
   });
 
   it('skill-drift check passes on a fresh install and flags an edited agent', async () => {
@@ -191,15 +180,6 @@ describe('reviewer personas', () => {
     const drifted: Check[] = [];
     checkSkillVersionDrift(tmpDir, drifted);
     expect(drifted.map((c) => c.name)).toEqual(['agent: Claude subagent data-eng is out of date']);
-  });
-
-  it('rejects a claude.agent that is not a lowercase slug', () => {
-    fs.mkdirSync(p('oprim', 'workflows'), { recursive: true });
-    fs.writeFileSync(
-      p('oprim', 'workflows', 'persona-c-level.schema.yaml'),
-      'id: persona-c-level\ndescription: x\nclaude:\n  agent: ../evil\ncursor: {}\npoolside: {}\ninline: false\n'
-    );
-    expect(() => loadWorkflowSchema('persona-c-level', tmpDir)).toThrow(/persona-c-level\.schema\.yaml.*claude\.agent/);
   });
 
   it('data-eng reviews the outcomes: block and appends to bet.md, never inside the frontmatter (BET-086)', () => {

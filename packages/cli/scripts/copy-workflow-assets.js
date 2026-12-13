@@ -1,20 +1,28 @@
 #!/usr/bin/env node
-// tsc only compiles .ts files — the bundled *.schema.yaml / *.template.md workflow definitions
-// (and their non-overridable variant files) are plain assets that must be copied into dist/
-// alongside the compiled workflow-schema.js / workflow-renderer.js that read them at runtime.
+// tsc only compiles .ts files. The bundled skills (src/skills/<name>/SKILL.md + reference.md) and
+// the remaining PM-loop workflow definitions (src/workflows/*.schema.yaml / *.template.md) are
+// plain assets that must be copied into dist/ next to the compiled code that reads them.
 const fs = require('fs');
 const path = require('path');
 
-const srcDir = path.join(__dirname, '..', 'src', 'workflows');
-const distDir = path.join(__dirname, '..', 'dist', 'workflows');
+const root = path.join(__dirname, '..');
 
-// Start clean so a workflow deleted from src/ (e.g. note.* in BET-086) does not linger in dist/ —
-// workflow-schema.ts enumerates this directory to decide what to install.
-fs.rmSync(distDir, { recursive: true, force: true });
-fs.mkdirSync(distDir, { recursive: true });
-
-for (const filename of fs.readdirSync(srcDir)) {
-  if (filename.endsWith('.yaml') || filename.endsWith('.md')) {
-    fs.copyFileSync(path.join(srcDir, filename), path.join(distDir, filename));
+// Start clean so a file deleted from src/ does not linger in dist/ — both directories are
+// enumerated at runtime to decide what to install.
+function copyTree(rel, keep) {
+  const src = path.join(root, 'src', rel);
+  const dist = path.join(root, 'dist', rel);
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.mkdirSync(dist, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      copyTree(path.join(rel, entry.name), keep);
+    } else if (keep(entry.name)) {
+      fs.copyFileSync(path.join(src, entry.name), path.join(dist, entry.name));
+    }
   }
 }
+
+const assets = (name) => name.endsWith('.yaml') || name.endsWith('.md');
+copyTree('workflows', assets);
+copyTree('skills', assets);

@@ -65,7 +65,7 @@ describe('oprim validate — exit codes', () => {
   });
 
   it('4.4 --strict exits non-zero on a non-required failure alone', async () => {
-    // checkSkillVersionDrift only fires when .claude/skills/ exists with a known skill name
+    // checkSkillVersionDrift reports a retired oprim skill left in .claude/skills/
     const skillDir = path.join(tmpDir, '.claude', 'skills', 'oprim-bet');
     fs.mkdirSync(skillDir, { recursive: true });
     fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# stale content\n', 'utf-8');
@@ -83,7 +83,7 @@ describe('oprim validate — exit codes', () => {
     expect(process.exitCode).toBeUndefined();
 
     const allOutput = logLines.join('\n');
-    expect(allOutput).toContain('oprim-bet is out of date');
+    expect(allOutput).toContain('oprim-bet is retired');
   });
 });
 

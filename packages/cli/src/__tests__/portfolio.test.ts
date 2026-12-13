@@ -10,7 +10,7 @@ import { readWorkspaceMode } from '../lib/workspace-mode';
 import { mergePortfolioConfigSchema } from '../lib/config-merge';
 import { checkPortfolioNoSpecs, checkPortfolioScaffold, runWorkspaceModeChecks } from '../lib/portfolio/checks';
 import { assembleOprimWorkspaceContent } from '../lib/remote-context';
-import { installAgentSkills, codexInstructions } from '../lib/install-agent';
+import { installAgentSkills } from '../lib/install-agent';
 import { loadWorkflowSchema, workflowIdsFor } from '../lib/workflow-schema';
 import type { Check } from '../lib/integrity';
 
@@ -121,13 +121,14 @@ describe('oprim init --mode portfolio', () => {
     exit.mockRestore();
   });
 
-  it('does not install the oprim-spec skill even if spec_framework is native', async () => {
+  it('does not install the oprim-how skill even if spec_framework is native', async () => {
     await initPortfolio(['claude', 'cursor']);
     installAgentSkills('claude', tmpDir, 'native');
     installAgentSkills('cursor', tmpDir, 'native');
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-spec'))).toBe(false);
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-spec'))).toBe(false);
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-bet', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(p('.claude', 'skills', 'oprim-how'))).toBe(false);
+    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-how'))).toBe(false);
+    expect(fs.existsSync(p('.claude', 'skills', 'oprim-why', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(p('.claude', 'skills', 'oprim-portfolio', 'SKILL.md'))).toBe(true);
   });
 });
 
@@ -245,71 +246,36 @@ describe('remote context export of a portfolio workspace', () => {
   });
 });
 
-describe('mode-gated workflow install', () => {
-  function overrideModes(id: string, modes: string): void {
-    const bundled = fs.readFileSync(path.join(__dirname, '..', 'workflows', `${id}.schema.yaml`), 'utf-8');
-    fs.mkdirSync(p('oprim', 'workflows'), { recursive: true });
-    fs.writeFileSync(p('oprim', 'workflows', `${id}.schema.yaml`), bundled + `modes: ${modes}\n`);
-  }
-
-  it('bundled schemas: spec-authoring is product-only, PM workflows portfolio-only, the rest both', () => {
-    expect(loadWorkflowSchema('spec-authoring').modes).toEqual(['product']);
-    expect(loadWorkflowSchema('bet').modes).toEqual(['product', 'portfolio']);
-    expect(workflowIdsFor('claude-skill', 'portfolio')).toEqual([
-      ...workflowIdsFor('claude-skill', 'product'),
+describe('mode-gated install (BET-089)', () => {
+  it('PM-loop workflows and personas are portfolio-only', () => {
+    expect(workflowIdsFor('skill', 'product')).toEqual([]);
+    expect(workflowIdsFor('claude-agent', 'product')).toEqual([]);
+    expect(workflowIdsFor('skill', 'portfolio')).toEqual([
       'capture',
       'triage',
       'ingest',
       'start-day',
       'plan-week',
-      'objective',
-      'delegate',
-      'prioritize',
       'stakeholder-update',
       'roadmap-comms',
       'publish',
     ]);
-    expect(workflowIdsFor('claude-agent', 'product')).toEqual([]);
+    expect(loadWorkflowSchema('capture').modes).toEqual(['portfolio']);
   });
 
-  it('a portfolio-only workflow is skipped in product mode for every agent surface', async () => {
+  it('oprim/workflows/ overrides are ignored and reported by the drift check', async () => {
     vi.mocked(confirm).mockResolvedValue(false);
-    await initCommand().parseAsync(['--name', 'shop'], { from: 'user' });
-    overrideModes('explore', '[portfolio]');
-
-    expect(workflowIdsFor('claude-skill', 'product', tmpDir)).not.toContain('explore');
-    for (const agent of ['claude', 'poolside', 'codex'] as const) installAgentSkills(agent, tmpDir);
-
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-explore'))).toBe(false);
-    expect(fs.existsSync(p('.claude', 'commands', 'oprim', 'explore.md'))).toBe(false);
-    expect(fs.existsSync(p('.poolside', 'skills', 'oprim-explore'))).toBe(false);
-    const agentsMd = read('AGENTS.md');
-    expect(agentsMd).not.toContain('### Problem exploration (oprim-explore)');
-    expect(codexInstructions()).toContain('### Problem exploration (oprim-explore)'); // bundled product default still has it
-  });
-
-  it('a portfolio-only workflow is installed in portfolio mode', async () => {
-    await initPortfolio([]);
-    overrideModes('explore', '[portfolio]');
-    installAgentSkills('claude', tmpDir);
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-explore', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(p('.claude', 'commands', 'oprim', 'explore.md'))).toBe(true);
-  });
-
-  it('an override without modes/order inherits them from the bundled schema', () => {
+    await initCommand().parseAsync(['--name', 'shop', '--agent', 'claude'], { from: 'user' });
     fs.mkdirSync(p('oprim', 'workflows'), { recursive: true });
-    const bundled = fs.readFileSync(path.join(__dirname, '..', 'workflows', 'spec-authoring.schema.yaml'), 'utf-8');
-    fs.writeFileSync(p('oprim', 'workflows', 'spec-authoring.schema.yaml'), bundled.replace(/^title: null$/m, 'title: Forked'));
-    expect(loadWorkflowSchema('spec-authoring', tmpDir).modes).toEqual(['product']);
-    const betBundled = fs.readFileSync(path.join(__dirname, '..', 'workflows', 'bet.schema.yaml'), 'utf-8');
-    fs.writeFileSync(p('oprim', 'workflows', 'bet.schema.yaml'), betBundled.replace(/^order: \d+\n/m, ''));
-    expect(loadWorkflowSchema('bet', tmpDir).order).toBe(loadWorkflowSchema('bet').order);
-  });
-
-  it('an invalid modes value fails loudly naming the override file and value', () => {
-    overrideModes('bet', '[team]');
-    expect(() => loadWorkflowSchema('bet', tmpDir)).toThrowError(/bet\.schema\.yaml.*unknown mode "team"/);
-    overrideModes('review', '[]');
-    expect(() => loadWorkflowSchema('review', tmpDir)).toThrowError(/review\.schema\.yaml.*non-empty/);
+    fs.writeFileSync(p('oprim', 'workflows', 'bet.template.md'), 'FORKED\n');
+    installAgentSkills('claude', tmpDir, 'none');
+    expect(read('.claude', 'skills', 'oprim-why', 'SKILL.md')).not.toContain('FORKED');
+    const { checkSkillVersionDrift } = await import('../lib/integrity');
+    const checks: Check[] = [];
+    checkSkillVersionDrift(tmpDir, checks);
+    expect(checks.map((c) => c.name)).toContain(
+      'workflows: oprim/workflows/ overrides are no longer read — found bet.template.md'
+    );
+    expect(checks.every((c) => !c.required)).toBe(true);
   });
 });

@@ -199,7 +199,7 @@ export function sectionBody(body: string, heading: string): string | null {
 
 /**
  * A template placeholder line: `<...>` on its own (optionally as a list item). Both the bet
- * template in `oprim/templates/bet.md` (`- <condition and action>`) and the one the oprim-bet
+ * template in `oprim/templates/bet.md` (`- <condition and action>`) and the one the oprim-why
  * skill writes from (`<kill criteria as bullet list>`) use this form, so a template change that
  * keeps the angle-bracket convention keeps this check in step.
  */

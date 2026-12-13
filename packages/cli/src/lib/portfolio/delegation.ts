@@ -1,7 +1,7 @@
 // BET-078 / PDR-001 — two-way delegation links between a portfolio bet and the product bets it
 // was delegated to.
 //
-// The `/oprim:delegate` workflow does the drafting and writing; this module only *reads* both sides
+// The `oprim-portfolio` skill's Delegate step does the drafting and writing; this module only *reads* both sides
 // and checks the invariants afterwards. A portfolio bet stores the qualified reference
 // (`- Delegated to: checkout:BET-031`, or `checkout:pending-handoff` while a git product's handoff
 // file has not been applied); the product bet stores `- Delegated from: <portfolio>:BET-004`. The
@@ -158,7 +158,7 @@ export function checkDelegationLinks(
       checks.push({
         name: `delegation: ${portfolioBet} → ${product} (pending handoff)`,
         pass: true,
-        note: `once the product applies outputs/handoffs/${product}-${portfolioBet}.md, run /oprim:delegate ${portfolioBet} --to ${product} --link BET-MMM`,
+        note: `once the product applies outputs/handoffs/${product}-${portfolioBet}.md, run the oprim-portfolio skill: delegate ${portfolioBet} --to ${product} --link BET-MMM`,
         required: true,
       });
       continue;
@@ -227,7 +227,7 @@ export function checkDelegationLinks(
           checks.push({
             name: `delegation: ${productRef} applied the ${from.id} handoff but the portfolio still says pending-handoff`,
             pass: false,
-            note: `run /oprim:delegate ${from.id} --to ${p.source} --link ${id}`,
+            note: `run the oprim-portfolio skill: delegate ${from.id} --to ${p.source} --link ${id}`,
             required: false,
           });
           continue;

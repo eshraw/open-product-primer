@@ -61,7 +61,7 @@ export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): 
     checks.push({
       name: `bet: ${bet.id} promoted without outcomes`,
       pass: false,
-      note: `Add an outcomes: block to oprim/bets/${bet.dirName}/bet.md frontmatter, or run the oprim-criteria skill`,
+      note: `Add an outcomes: block to oprim/bets/${bet.dirName}/bet.md frontmatter, or use the oprim-why skill (Outcomes)`,
       required: false,
     });
   }

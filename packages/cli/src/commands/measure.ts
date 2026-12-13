@@ -37,9 +37,9 @@ export function measureCommand(): Command {
 
       if (!outcome.ok) {
         console.error(chalk.red(outcome.message));
-        if (outcome.reason === 'not-found') console.error(`Use ${chalk.cyan('/oprim:bet')} to create the bet first.`);
+        if (outcome.reason === 'not-found') console.error(`Use ${chalk.cyan('oprim-why')} skill to create the bet first.`);
         if (outcome.reason === 'no-outcomes') {
-          console.error(`Run ${chalk.cyan('/oprim:criteria ' + betIdInput)} to add an outcomes: block.`);
+          console.error(`Use the ${chalk.cyan('oprim-why')} skill (Outcomes) to add an outcomes: block to ${betIdInput}.`);
         }
         process.exit(1);
       }
@@ -54,6 +54,6 @@ export function measureCommand(): Command {
       const { hit, missed, pending } = outcome.summary;
       console.log('\n' + chalk.green('✓') + ` Run result: measurements/${outcome.runFile}`);
       console.log(`\n  ${chalk.green(`${hit} hit`)}  ${chalk.red(`${missed} missed`)}  ${chalk.yellow(`${pending} pending`)}`);
-      console.log(`\nRun ${chalk.cyan('/oprim:review ' + outcome.betId)} to create a review.`);
+      console.log(`\nUse the ${chalk.cyan('oprim-why')} skill (KPI review) to review ${outcome.betId}.`);
     });
 }

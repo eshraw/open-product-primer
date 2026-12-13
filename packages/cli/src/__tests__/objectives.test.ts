@@ -10,7 +10,7 @@ import { checkbox, confirm, select } from '@inquirer/prompts';
 import { listObjectives, checkObjectiveLinks, hasPortfolioContext, isInactiveObjectiveStatus } from '../lib/portfolio/objectives';
 import { objectiveTemplate } from '../lib/portfolio/templates';
 import { checkCrossProductRefs, collectRefs, RefResolver } from '../lib/portfolio/refs';
-import { renderSkillBody } from '../lib/workflow-renderer';
+import { bundledSkillFiles } from '../lib/skills';
 import type { Check } from '../lib/integrity';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -150,38 +150,37 @@ describe('oprim-objective workflow', () => {
     await initCommand().parseAsync(args, { from: 'user' });
   }
 
-  it('is installed for every agent surface in portfolio mode', async () => {
+  it('is part of oprim-portfolio, installed for every agent surface in portfolio mode', async () => {
     await init('portfolio');
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(p('.cursor', 'commands', 'oprim-objective.md'))).toBe(true);
-    expect(fs.existsSync(p('.poolside', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).toContain('### Objective authoring (oprim-objective)');
+    for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+      expect(fs.existsSync(p(dir, 'skills', 'oprim-portfolio', 'reference.md'))).toBe(true);
+    }
+    expect(fs.existsSync(p('.cursor', 'commands'))).toBe(false);
+    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).toContain('`oprim-portfolio`');
   });
 
   it('is not installed for any agent in product mode', async () => {
     await init('product');
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.existsSync(p('.cursor', 'commands', 'oprim-objective.md'))).toBe(false);
-    expect(fs.existsSync(p('.poolside', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).not.toContain('oprim-objective');
+    for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+      expect(fs.existsSync(p(dir, 'skills', 'oprim-portfolio'))).toBe(false);
+    }
+    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).not.toContain('oprim-portfolio');
   });
 
-  it('assigns max+1 IDs, honours rules.objective, and supersedes by rewriting Status', () => {
-    const body = renderSkillBody('objective');
-    expect(body).toContain('`OBJ-(\\d+)-`');
-    expect(body).toMatch(/Assign max\+1, zero-padded to 3 digits/);
-    expect(body).toContain('rules.objective');
-    expect(body).toContain('Superseded by OBJ-NNN');
-    expect(body).not.toContain('OKF');
+  it('assigns max+1 IDs, honours rules, and supersedes by rewriting Status', () => {
+    const { 'SKILL.md': skill, 'reference.md': ref } = bundledSkillFiles('oprim-portfolio');
+    expect(ref).toContain('`OBJ-(\\d+)-`');
+    expect(ref).toMatch(/\+ 1, zero-padded to 3 digits/);
+    expect(skill).toContain('rules.objective');
+    expect(ref).toContain('Superseded by OBJ-NNN');
+    expect(ref).not.toContain('OKF');
   });
 
-  it('the bet workflow adds an Objectives line only where a portfolio exists', () => {
-    const body = renderSkillBody('bet');
-    expect(body).toContain('- Objectives: <OBJ refs or "None"');
-    expect(body).toMatch(/mode: portfolio`, or `oprim context list` labels at least one registered source `portfolio`/);
-    expect(body).toMatch(/Otherwise skip it and leave the `- Objectives:` line out/);
+  it('creating a bet adds an Objectives line only where a portfolio exists', () => {
+    const ref = bundledSkillFiles('oprim-why')['reference.md'];
+    expect(ref).toContain('- Objectives: OBJ-NNN');
+    expect(ref).toMatch(/only if `mode: portfolio`, or `oprim context list` labels a source `portfolio`/);
+    expect(ref).toContain('Otherwise leave the line out');
   });
 });
 

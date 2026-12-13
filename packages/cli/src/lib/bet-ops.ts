@@ -73,7 +73,7 @@ export function applyPlan<R>(plan: Plan<R>): void {
 
 // ─── Slugs and frontmatter edits ──────────────────────────────────────────────
 
-/** The oprim-bet slug rule: lowercase, non-alphanumerics → `-`, collapsed, trimmed, ≤ 40 chars at a hyphen. */
+/** The bet slug rule (oprim-why reference): lowercase, non-alphanumerics → `-`, collapsed, trimmed, ≤ 40 chars at a hyphen. */
 export function slugify(title: string): string {
   const slug = title
     .toLowerCase()

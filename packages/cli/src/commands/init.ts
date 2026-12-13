@@ -8,7 +8,6 @@ import {
   installAgentSkills,
   promptAgentSelection,
   promptFrameworkSelection,
-  promptPdrSurfacing,
   promptClaudeModsSelection,
   promptEnableFunctionHooks,
   isFunctionHooksActive,
@@ -143,16 +142,12 @@ export function initCommand(): Command {
             chalk.yellow('No agents selected.') +
             ' Run ' +
             chalk.cyan('oprim update') +
-            ' after configuring an AI tool to install /oprim:* skills.'
+            ' after configuring an AI tool to install the oprim skills.'
         );
       } else {
-        let pdrSurfacing = false;
-        if (selectedAgents.includes('claude')) {
-          pdrSurfacing = await promptPdrSurfacing();
-        }
         console.log('\n' + chalk.bold('Installing agent skills...'));
         for (const agent of selectedAgents) {
-          installAgentSkills(agent as Agent, projectRoot, specFramework, pdrSurfacing);
+          installAgentSkills(agent as Agent, projectRoot, specFramework);
         }
         console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selectedAgents.join(', ')}`);
         setupMcpConfig(projectRoot, selectedAgents, opts.mcp !== false);
@@ -179,9 +174,9 @@ export function initCommand(): Command {
         '\n' +
           chalk.bold('Next:') +
           ' capture your first product decision. A bet is a time-bound commitment — what you\'re building, why now, and what would make you stop.' +
-          '\nOpen your AI agent and run ' +
-          chalk.cyan('/oprim:bet') +
-          ' to create one.'
+          '\nOpen your AI agent and ask it to create a bet (the ' +
+          chalk.cyan('oprim-why') +
+          ' skill).'
       );
     });
 }

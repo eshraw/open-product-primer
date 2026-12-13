@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { installAgentSkills, promptAgentSelection, promptFrameworkSelection, promptPdrSurfacing, resolveSpecFramework, Agent } from '../lib/install-agent';
+import { installAgentSkills, promptAgentSelection, promptFrameworkSelection, resolveSpecFramework, Agent } from '../lib/install-agent';
 import { readAgentsFromConfig, writeAgentsToConfig } from '../lib/detect';
 import { detectLayout } from '../lib/bets';
 import { mergeConfigSchema, mergePortfolioConfigSchema, mergeSpecFramework } from '../lib/config-merge';
@@ -23,7 +23,7 @@ function persistSpecFramework(configPath: string, framework: string): void {
 
 export function updateCommand(): Command {
   return new Command('update')
-    .description('Refresh /oprim:* assistant commands and skills from package templates')
+    .description('Refresh the oprim agent skills from the package')
     .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
     .action(async (opts: { mcp?: boolean }) => {
       const mcpEnabled = opts.mcp !== false;
@@ -59,14 +59,12 @@ export function updateCommand(): Command {
 
       if (configAgents !== null && configAgents.length > 0) {
         let specFramework = resolveSpecFramework(projectRoot);
-        let pdrSurfacing = false;
         if (configAgents.includes('claude')) {
           specFramework = await selectFramework();
-          pdrSurfacing = await promptPdrSurfacing();
         }
         persistSpecFramework(configPath, specFramework);
         for (const agent of configAgents) {
-          installAgentSkills(agent as Agent, projectRoot, specFramework, pdrSurfacing);
+          installAgentSkills(agent as Agent, projectRoot, specFramework);
         }
         console.log(`\nAgent skills updated: ${configAgents.join(', ')}`);
         setupMcpConfig(projectRoot, configAgents, mcpEnabled);
@@ -77,13 +75,12 @@ export function updateCommand(): Command {
         if (fs.existsSync(path.join(projectRoot, '.claude'))) {
           const specFramework = await selectFramework();
           persistSpecFramework(configPath, specFramework);
-          const pdrSurfacing = await promptPdrSurfacing();
-          installAgentSkills('claude', projectRoot, specFramework, pdrSurfacing);
+          installAgentSkills('claude', projectRoot, specFramework);
           legacyAgents.push('claude');
         }
 
         if (fs.existsSync(path.join(projectRoot, '.cursor'))) {
-          installAgentSkills('cursor', projectRoot);
+          installAgentSkills('cursor', projectRoot, resolveSpecFramework(projectRoot));
           legacyAgents.push('cursor');
         }
 
@@ -122,15 +119,13 @@ export function updateCommand(): Command {
       }
 
       let addSpecFramework = resolveSpecFramework(projectRoot);
-      let addPdrSurfacing = false;
       if (selected.includes('claude')) {
         addSpecFramework = await selectFramework();
-        addPdrSurfacing = await promptPdrSurfacing();
       }
       persistSpecFramework(configPath, addSpecFramework);
       console.log('\n' + chalk.bold('Installing agent skills...'));
       for (const agent of selected) {
-        installAgentSkills(agent as Agent, projectRoot, addSpecFramework, addPdrSurfacing);
+        installAgentSkills(agent as Agent, projectRoot, addSpecFramework);
       }
 
       const merged = Array.from(new Set([...currentAgents, ...selected]));

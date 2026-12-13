@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { checkBetIntegrity, checkSkillVersionDrift, type Check } from '../lib/integrity';
-import { CLAUDE_SKILLS, OPRIM_CONTEXT_SKILL_STEP } from '../lib/install-agent';
+import { bundledSkillFiles } from '../lib/skills';
 import { writeBet } from './helpers/bets';
 
 let tmpDir: string;
@@ -159,45 +159,42 @@ describe('checkBetIntegrity — frontmatter', () => {
 // ── Skill version drift ──────────────────────────────────────────────────────
 
 describe('checkSkillVersionDrift', () => {
-  const skillName = 'oprim-bet';
-  const bundledContent = CLAUDE_SKILLS[skillName]!;
+  const skillName = 'oprim-why';
+  const bundled = bundledSkillFiles(skillName);
 
-  function writeSkill(name: string, content: string): void {
-    const skillDir = path.join(tmpDir, '.claude', 'skills', name);
+  function writeSkill(rel: string, name: string, files: Record<string, string>): void {
+    const skillDir = path.join(tmpDir, rel, name);
     fs.mkdirSync(skillDir, { recursive: true });
-    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), content, 'utf-8');
+    for (const [file, content] of Object.entries(files)) fs.writeFileSync(path.join(skillDir, file), content, 'utf-8');
   }
 
-  it('4.5 warns when installed skill content differs from bundled content', () => {
-    writeSkill(skillName, bundledContent + '\n<!-- outdated -->');
+  it('4.5 warns when an installed skill file differs from the bundled file', () => {
+    writeSkill('.claude/skills', skillName, { ...bundled, 'reference.md': bundled['reference.md'] + '\n<!-- outdated -->' });
     const checks = runDriftChecks();
-    expect(checks.some((c) => c.name.includes(`${skillName} is out of date`) && !c.pass)).toBe(true);
+    expect(checks).toContainEqual(
+      expect.objectContaining({ name: `agent: Claude skill ${skillName} is out of date`, pass: false, required: false })
+    );
   });
 
-  it('4.6 does not warn when installed skill matches bundled content', () => {
-    writeSkill(skillName, bundledContent);
+  it('4.6 does not warn when the installed skill matches byte-for-byte', () => {
+    writeSkill('.claude/skills', skillName, bundled);
     const checks = runDriftChecks();
     expect(checks.some((c) => c.name.includes(skillName))).toBe(false);
   });
 
-  it('4.7 ignores the PDR-surfacing Step 0 prefix when comparing', () => {
-    // Simulate content written by withContextStep: insert step after closing ---
-    const lines = bundledContent.split('\n');
-    let closingDash = -1;
-    let dashCount = 0;
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i]!.trim() === '---') {
-        dashCount++;
-        if (dashCount === 2) { closingDash = i; break; }
-      }
-    }
-    const front = lines.slice(0, closingDash + 1).join('\n');
-    const body = lines.slice(closingDash + 1).join('\n').trimStart();
-    const withStep0 = `${front}\n\n${OPRIM_CONTEXT_SKILL_STEP}\n\n${body}`;
+  it('4.7 checks every agent skills directory, not only Claude', () => {
+    writeSkill('.cursor/skills', skillName, { ...bundled, 'SKILL.md': 'stale' });
+    writeSkill('.skills', skillName, bundled);
+    const names = runDriftChecks().map((c) => c.name);
+    expect(names).toContain(`agent: Cursor skill ${skillName} is out of date`);
+    expect(names.some((n) => n.startsWith('agent: Kimi'))).toBe(false);
+  });
 
-    writeSkill(skillName, withStep0);
-    const checks = runDriftChecks();
-    expect(checks.some((c) => c.name.includes(skillName))).toBe(false);
+  it('4.7b reports a retired per-workflow skill left behind', () => {
+    writeSkill('.claude/skills', 'oprim-bet', { 'SKILL.md': 'old' });
+    expect(runDriftChecks()).toContainEqual(
+      expect.objectContaining({ name: 'agent: Claude skill oprim-bet is retired', pass: false, required: false })
+    );
   });
 
   it('4.8 skips all drift checks when .claude/skills/ is absent', () => {

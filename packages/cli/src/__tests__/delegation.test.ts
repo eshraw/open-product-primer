@@ -14,7 +14,7 @@ import { buildPortfolioView } from '../lib/portfolio/view';
 import { writeBet as writeBetFixture } from './helpers/bets';
 import { renderPortfolioTerminal } from '../lib/portfolio/render';
 import { checkCrossProductRefs } from '../lib/portfolio/refs';
-import { loadWorkflowSchema, workflowIdsFor } from '../lib/workflow-schema';
+import { bundledSkillFiles } from '../lib/skills';
 import type { Check } from '../lib/integrity';
 import { validateCommand } from '../commands/validate';
 
@@ -243,7 +243,7 @@ describe('checkDelegationLinks', () => {
     writeBet(search, 'open', 'BET-014-index', ['- Delegated from: acme-portfolio:BET-006']);
     const [f] = failures(run());
     expect(f).toMatchObject({ required: false });
-    expect(f.note).toBe('run /oprim:delegate BET-006 --to search --link BET-014');
+    expect(f.note).toBe('run the oprim-portfolio skill: delegate BET-006 --to search --link BET-014');
   });
 
   it('oprim validate exits non-zero on a broken pair in a portfolio workspace', async () => {
@@ -301,25 +301,17 @@ describe('delegated status in the portfolio view', () => {
 
 // ─── workflow ────────────────────────────────────────────────────────────────
 
-describe('delegate workflow', () => {
-  it('is portfolio-only and installed as a Claude command', () => {
-    const schema = loadWorkflowSchema('delegate');
-    expect(schema.modes).toEqual(['portfolio']);
-    expect(workflowIdsFor('claude-skill', 'portfolio')).toContain('delegate');
-    expect(workflowIdsFor('claude-skill', 'product')).not.toContain('delegate');
-  });
-
-  it('every rendering forbids cache writes and git writes, and requires confirmation', () => {
-    const dir = path.join(__dirname, '..', 'workflows');
-    for (const file of ['delegate.template.md', 'delegate.inline.md', 'delegate.cursor-command.md']) {
-      const body = fs.readFileSync(path.join(dir, file), 'utf-8');
-      expect(body, file).toContain('~/.oprim/remote-context-cache/');
-      expect(body, file).toMatch(/never run git commit|`git commit`/i);
-      expect(body, file).toMatch(/push/);
-      expect(body, file).toContain('(y/N)');
-      expect(body, file).toContain('pending-handoff');
-      expect(body, file).toContain('outputs/handoffs/<product>-BET-NNN.md');
-      expect(body, file).toContain('--link');
-    }
+describe('delegate step of the oprim-portfolio skill (BET-089)', () => {
+  it('forbids cache writes and git writes, and requires confirmation', () => {
+    const files = bundledSkillFiles('oprim-portfolio');
+    const body = files['SKILL.md'] + files['reference.md'];
+    expect(body).toContain('~/.oprim/remote-context-cache/');
+    expect(body).toMatch(/Never run git writes \(`commit`, `branch`, `push`\)/);
+    expect(body).toContain('(y/N)');
+    expect(body).toContain('pending-handoff');
+    expect(body).toContain('outputs/handoffs/<product>-BET-NNN.md');
+    expect(body).toContain('--link');
+    expect(files['SKILL.md']).toContain('If `mode` is not `portfolio`, stop');
   });
 });
+

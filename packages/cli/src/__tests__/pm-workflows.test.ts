@@ -5,8 +5,9 @@ import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initCommand } from '../commands/init';
 import { checkbox, confirm, select } from '@inquirer/prompts';
-import { installAgentSkills, CLAUDE_SKILLS } from '../lib/install-agent';
-import { renderSkillBody, renderCursorCommand, renderAgentInstructions } from '../lib/workflow-renderer';
+import { installAgentSkills } from '../lib/install-agent';
+import { renderSkillBody } from '../lib/workflow-renderer';
+import { bundledSkillFiles } from '../lib/skills';
 import { applyAskFirstBlocks, readAskFirstRules, renderContextFor } from '../lib/workflow-rules';
 import { checkSkillVersionDrift, type Check } from '../lib/integrity';
 
@@ -17,8 +18,7 @@ vi.mock('@inquirer/prompts', () => ({
 }));
 
 const PM_WORKFLOWS = ['capture', 'triage', 'ingest', 'start-day', 'plan-week'];
-const COMMAND_WORKFLOWS = ['triage', 'ingest', 'start-day', 'plan-week'];
-const ASK_FIRST_HEADING = 'Ask about assumptions first';
+const ASK_FIRST_MARKER = 'oprim:portfolio';
 
 let tmpDir: string;
 const p = (...parts: string[]): string => path.join(tmpDir, ...parts);
@@ -52,21 +52,17 @@ function setRules(yamlBlock: string): void {
 }
 
 describe('PM workflows install', () => {
-  it('portfolio mode installs all five for every agent surface', async () => {
+  it('portfolio mode installs all five as skills for every agent surface (BET-089: no commands)', async () => {
     await init('portfolio', ['claude', 'cursor', 'codex', 'poolside']);
     for (const id of PM_WORKFLOWS) {
-      expect(fs.existsSync(p('.claude', 'skills', `oprim-${id}`, 'SKILL.md'))).toBe(true);
-      expect(fs.existsSync(p('.poolside', 'skills', `oprim-${id}`, 'SKILL.md'))).toBe(true);
+      for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+        expect(fs.existsSync(p(dir, 'skills', `oprim-${id}`, 'SKILL.md'))).toBe(true);
+      }
     }
-    for (const id of COMMAND_WORKFLOWS) {
-      expect(fs.existsSync(p('.claude', 'commands', 'oprim', `${id}.md`))).toBe(true);
-      expect(fs.existsSync(p('.cursor', 'commands', `oprim-${id}.md`))).toBe(true);
-    }
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-capture', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(p('.claude', 'commands'))).toBe(false);
+    expect(fs.existsSync(p('.cursor', 'commands'))).toBe(false);
     const agentsMd = read('AGENTS.md');
-    for (const heading of ['(oprim-capture)', '(oprim-triage)', '(oprim-ingest)', '(oprim-start-day)', '(oprim-plan-week)']) {
-      expect(agentsMd).toContain(heading);
-    }
+    for (const id of PM_WORKFLOWS) expect(agentsMd).toContain(`\`oprim-${id}\``);
   });
 
   it('product mode installs none of them', async () => {
@@ -74,7 +70,7 @@ describe('PM workflows install', () => {
     for (const id of PM_WORKFLOWS) {
       expect(fs.existsSync(p('.claude', 'skills', `oprim-${id}`))).toBe(false);
       expect(fs.existsSync(p('.poolside', 'skills', `oprim-${id}`))).toBe(false);
-      expect(fs.existsSync(p('.cursor', 'commands', `oprim-${id}.md`))).toBe(false);
+      expect(fs.existsSync(p('.cursor', 'skills', `oprim-${id}`))).toBe(false);
     }
     expect(read('AGENTS.md')).not.toContain('oprim-capture');
   });
@@ -137,42 +133,30 @@ describe('applyAskFirstBlocks', () => {
 });
 
 describe('ask-first rule', () => {
-  it('product render of bet/pdr/criteria carries no portfolio markers', () => {
-    for (const id of ['bet', 'pdr', 'criteria']) {
-      const body = renderSkillBody(id);
-      expect(body).not.toContain('oprim:portfolio');
-      expect(body).not.toContain(ASK_FIRST_HEADING);
-      expect(renderCursorCommand(id)).not.toContain('oprim:portfolio');
+  it('the core skills carry no portfolio markers: ask-first is read from config at run time (BET-089)', () => {
+    for (const skill of ['oprim-why', 'oprim-how', 'oprim-portfolio'] as const) {
+      for (const content of Object.values(bundledSkillFiles(skill))) expect(content).not.toContain(ASK_FIRST_MARKER);
     }
-    expect(renderAgentInstructions('product')).not.toContain('oprim:portfolio');
+    expect(bundledSkillFiles('oprim-why')['SKILL.md']).toMatch(/`mode: portfolio` and no `ask_first: false`/);
   });
 
-  it('portfolio default: bet/pdr/criteria skills include the ask-first step on every surface', async () => {
-    await init('portfolio', ['claude', 'cursor', 'codex']);
-    for (const name of ['oprim-bet', 'oprim-pdr', 'oprim-criteria']) {
-      const skill = read('.claude', 'skills', name, 'SKILL.md');
-      expect(skill).toContain(ASK_FIRST_HEADING);
-      expect(skill).not.toContain('oprim:portfolio');
-    }
-    expect(read('.cursor', 'commands', 'oprim-bet.md')).toMatch(/ask 2–3 questions about the assumptions/);
-    expect(read('AGENTS.md')).toMatch(/4c\. Before drafting any bet content/);
-  });
-
-  it('rules.<id>.ask_first: false turns it off per workflow in portfolio mode', async () => {
+  it('PM-loop skills keep the ask-first block in portfolio mode; rules.<id>.ask_first: false turns it off', async () => {
     await init('portfolio', ['claude']);
-    setRules('rules:\n  pdr:\n    ask_first: false\n');
+    const on = read('.claude', 'skills', 'oprim-stakeholder-update', 'SKILL.md');
+    expect(on).not.toContain(ASK_FIRST_MARKER);
+    setRules('rules:\n  stakeholder-update:\n    ask_first: false\n');
     installAgentSkills('claude', tmpDir, 'none');
-    expect(read('.claude', 'skills', 'oprim-pdr', 'SKILL.md')).toBe(CLAUDE_SKILLS['oprim-pdr']);
-    expect(read('.claude', 'skills', 'oprim-bet', 'SKILL.md')).toContain(ASK_FIRST_HEADING);
+    const off = read('.claude', 'skills', 'oprim-stakeholder-update', 'SKILL.md');
+    expect(off.length).toBeLessThan(on.length);
+    expect(read('.claude', 'skills', 'oprim-roadmap-comms', 'SKILL.md')).toBe(
+      renderSkillBody('roadmap-comms', undefined, { mode: 'portfolio', askFirst: {} })
+    );
   });
 
-  it('rules.<id>.ask_first: true turns it on in product mode; string rules still parse', async () => {
+  it('readAskFirstRules: map rules with ask_first parse, string rules are ignored', async () => {
     await init('product', ['claude']);
     setRules('rules:\n  bet:\n    text: "Always link an objective"\n    ask_first: true\n  pdr: "Cite evidence"\n');
     expect(readAskFirstRules(tmpDir)).toEqual({ bet: true });
-    installAgentSkills('claude', tmpDir);
-    expect(read('.claude', 'skills', 'oprim-bet', 'SKILL.md')).toContain(ASK_FIRST_HEADING);
-    expect(read('.claude', 'skills', 'oprim-pdr', 'SKILL.md')).toBe(CLAUDE_SKILLS['oprim-pdr']);
   });
 
   it('skill-drift check passes on a fresh portfolio install', async () => {

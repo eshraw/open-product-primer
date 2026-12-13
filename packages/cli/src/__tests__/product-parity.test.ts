@@ -8,6 +8,9 @@
 // (`### Rule:` blocks) are a deliberate workflow-text change; nothing else in the tree moved.
 // BET-088 re-recorded them to add the project MCP config files (`.mcp.json`, `.cursor/mcp.json`,
 // `.gemini/settings.json`, `.codex/config.toml`); only those paths were added.
+// BET-089 re-recorded them for the three-skill install: oprim-why/oprim-how (SKILL.md + reference.md)
+// in every agent's skills dir (new: .agents/skills, .gemini/skills), no Claude/Cursor commands, a
+// pointer block in AGENTS.md/GEMINI.md, and hooks without the sequencing nudges.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { OPRIM_CONTEXT_SKILL_STEP } from './install-agent';
 import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
+import { AGENT_SKILLS_DIR, CORE_SKILLS, LEGACY_SKILL_NAMES, bundledSkillFiles, type SkillAgent } from './skills';
 import { renderSkillBody } from './workflow-renderer';
 import { renderContextFor } from './workflow-rules';
 import type { WorkspaceMode } from './workspace-mode';
@@ -119,38 +119,86 @@ export function checkLegacyFoldArtifacts(projectRoot: string, checks: Check[]): 
   });
 }
 
+const AGENT_LABEL: Record<SkillAgent, string> = {
+  claude: 'Claude',
+  cursor: 'Cursor',
+  codex: 'Codex',
+  gemini: 'Gemini',
+  poolside: 'Poolside',
+  vibe: 'Vibe',
+  qwen: 'Qwen',
+  kimi: 'Kimi',
+  dsh: 'DeepSeek Harness',
+};
+
+// Workflow ids a project could fork in oprim/workflows/ before BET-089; those files are now ignored.
+const RETIRED_OVERRIDE_IDS = [
+  'archive', 'bet', 'context', 'criteria', 'delegate', 'explore', 'objective', 'pdr',
+  'prioritize', 'promote', 'reconcile', 'review', 'sequence', 'spec-authoring', 'tutorial',
+];
+
+/**
+ * Installed oprim skills vs the bundled files, for every agent whose skills directory exists.
+ * The three core skills are a plain byte compare (INV-SKILLS-02); the PM-loop skills are rendered
+ * for this workspace's mode and ask-first rules (BET-080). Only installed skills are checked.
+ */
 export function checkSkillVersionDrift(projectRoot: string, checks: Check[]): void {
   const ctx = renderContextFor(projectRoot);
   checkAgentVersionDrift(projectRoot, ctx.mode, checks);
+  checkRetiredOverrides(projectRoot, checks);
 
-  const skillsDir = path.join(projectRoot, '.claude', 'skills');
-  if (!fs.existsSync(skillsDir)) return;
+  const expected: Record<string, Record<string, string>> = {};
+  for (const skill of CORE_SKILLS) expected[skill] = bundledSkillFiles(skill);
+  for (const id of workflowIdsFor('skill', ctx.mode)) {
+    expected[loadWorkflowSchema(id).skillName as string] = { 'SKILL.md': renderSkillBody(id, undefined, ctx) };
+  }
 
-  // Bundled defaults (no project overrides), rendered for this workspace's mode and ask-first
-  // rules — a portfolio install legitimately differs from the product rendering (BET-080).
-  const bundledSkills: Record<string, string> = Object.fromEntries(
-    workflowIdsFor('claude-skill', ctx.mode).map((id) => [
-      loadWorkflowSchema(id).skillName as string,
-      renderSkillBody(id, undefined, ctx),
-    ])
-  );
-  bundledSkills['oprim-spec'] = renderSkillBody('spec-authoring', undefined, ctx);
-
-  for (const [name, bundledContent] of Object.entries(bundledSkills)) {
-    const skillPath = path.join(skillsDir, name, 'SKILL.md');
-    if (!fs.existsSync(skillPath)) continue;
-
-    const installed = fs.readFileSync(skillPath, 'utf-8');
-    const stripped = installed.replace('\n\n' + OPRIM_CONTEXT_SKILL_STEP + '\n\n', '\n\n');
-    if (stripped !== bundledContent) {
+  const seen = new Set<string>();
+  for (const [agent, rel] of Object.entries(AGENT_SKILLS_DIR) as [SkillAgent, string][]) {
+    const skillsDir = path.join(projectRoot, rel);
+    if (seen.has(rel) || !fs.existsSync(skillsDir)) continue;
+    seen.add(rel);
+    for (const name of LEGACY_SKILL_NAMES) {
+      if (!fs.existsSync(path.join(skillsDir, name, 'SKILL.md'))) continue;
       checks.push({
-        name: `agent: Claude skill ${name} is out of date`,
+        name: `agent: ${AGENT_LABEL[agent]} skill ${name} is retired`,
         pass: false,
-        note: "Run 'oprim update' to refresh",
+        note: "Run 'oprim update' to replace it with oprim-why/oprim-how/oprim-portfolio",
         required: false,
       });
     }
+    for (const [name, files] of Object.entries(expected)) {
+      if (!fs.existsSync(path.join(skillsDir, name, 'SKILL.md'))) continue;
+      const drifted = Object.entries(files).some(([file, content]) => {
+        const p = path.join(skillsDir, name, file);
+        return !fs.existsSync(p) || fs.readFileSync(p, 'utf-8') !== content;
+      });
+      if (drifted) {
+        checks.push({
+          name: `agent: ${AGENT_LABEL[agent]} skill ${name} is out of date`,
+          pass: false,
+          note: "Run 'oprim update' to refresh",
+          required: false,
+        });
+      }
+    }
   }
+}
+
+function checkRetiredOverrides(projectRoot: string, checks: Check[]): void {
+  const dir = path.join(projectRoot, 'oprim', 'workflows');
+  if (!fs.existsSync(dir)) return;
+  const stale = fs
+    .readdirSync(dir)
+    .filter((f) => RETIRED_OVERRIDE_IDS.some((id) => f === `${id}.schema.yaml` || f === `${id}.template.md`))
+    .sort();
+  if (stale.length === 0) return;
+  checks.push({
+    name: `workflows: oprim/workflows/ overrides are no longer read — found ${stale.join(', ')}`,
+    pass: false,
+    note: 'Workflows are now the oprim-why/oprim-how/oprim-portfolio skills; move custom guidance to rules.<skill> in oprim/config.yaml',
+    required: false,
+  });
 }
 
 // BET-081 — installed reviewer-persona subagents (.claude/agents/<name>.md) vs the bundled bodies.
@@ -158,7 +206,7 @@ function checkAgentVersionDrift(projectRoot: string, mode: WorkspaceMode, checks
   const agentsDir = path.join(projectRoot, '.claude', 'agents');
   if (!fs.existsSync(agentsDir)) return;
   for (const id of workflowIdsFor('claude-agent', mode)) {
-    const name = loadWorkflowSchema(id).claude.agent as string;
+    const name = loadWorkflowSchema(id).agent as string;
     const agentPath = path.join(agentsDir, `${name}.md`);
     if (!fs.existsSync(agentPath)) continue;
     if (fs.readFileSync(agentPath, 'utf-8') !== renderSkillBody(id, undefined, { mode, askFirst: {} })) {

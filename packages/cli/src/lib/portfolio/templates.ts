@@ -50,7 +50,7 @@ const handbookGlossaryBody = `# Glossary
 const stateBody = `# State
 
 <!-- Personal, never exported (lives outside oprim/). Your current working picture: what you are
-     focused on, what is in flight, what is blocked. /oprim:start-day and /oprim:plan-week read
+     focused on, what is in flight, what is blocked. oprim-start-day and oprim-plan-week read
      and update these four sections (keep the headings); the CLI never parses it. -->
 
 ## Focus
@@ -79,7 +79,7 @@ const wikiLogBody = `# Wiki log
      wiki/people/, per-product notes in wiki/products/, decision context in wiki/decisions/. -->
 `;
 
-// BET-077 — `oprim/templates/objective.md`. /oprim:objective checks whether it begins with
+// BET-077 — `oprim/templates/objective.md`. The oprim-portfolio skill checks whether it begins with
 // frontmatter to decide whether new objectives carry OKF frontmatter (incl. period and status).
 const objectiveBody = `# OBJ-XXX: <Objective title>
 

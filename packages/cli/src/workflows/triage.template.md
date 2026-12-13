@@ -24,10 +24,10 @@ Process items top to bottom. For each, ask one AskUserQuestion with the item tex
 The user can always pick "Other" to name a different product or stop triaging. If they stop, leave the remaining items unchecked and go to step 4.
 
 ### 3. Apply the choice
-Notes are exploring bets: a `bet.md` with frontmatter `status: exploring` and `blocked_by: []` (no `lane`/`rank`), a `# Decision: BET-NNN <title>` heading, the item under `## Why now`, and every other section left as the `oprim-bet` template placeholders.
+Notes are exploring bets: a `bet.md` with frontmatter `status: exploring` and `blocked_by: []` (no `lane`/`rank`), a `# Decision: BET-NNN <title>` heading, the item under `## Why now`, and every other section left as the `oprim-why` bet template placeholders.
 - **Idea in a local product**: show the target path (`<product path>/oprim/bets/BET-NNN-<slug>/bet.md`, NNN = that workspace's max `BET-(\d+)` across `oprim/bets/` and `oprim/bets/_closed/` + 1, zero-padded to 3) and the content you will write, and ask for confirmation. Only on "yes", write it (title from the item, `## Why now` = the item text plus any context) and record destination `<product>:BET-NNN`. On "no", leave the item unchecked.
 - **Idea in a git product** (or a product with no local path): do not write into the product. Append a handoff entry to `outputs/handoffs/<product>.md` (create it with a `# Handoffs for <product>` heading if missing): `- <YYYY-MM-DD> idea candidate: <item text> (from inbox)`. Record destination `<product>:handoff`.
-- **Portfolio idea**: create an exploring bet `oprim/bets/BET-NNN-<slug>/bet.md` in this workspace the same way (the `oprim-bet` skill's exploring path). Record destination `BET-NNN`.
+- **Portfolio idea**: create an exploring bet `oprim/bets/BET-NNN-<slug>/bet.md` in this workspace the same way (the `oprim-why` skill's exploring path). Record destination `BET-NNN`.
 - **Personal task**: append `- <item text>` under `## In progress` in `STATE.md` (create the section if missing). Record destination `STATE.md`.
 - **Discard**: change nothing except the inbox line. Record destination `discarded`.
 
@@ -35,4 +35,4 @@ Notes are exploring bets: a `bet.md` with frontmatter `status: exploring` and `b
 For every routed item, change its line in `inbox.md` from `- [ ] …` to `- [x] … → <destination>` (e.g. `→ checkout:BET-012`, `→ BET-004`, `→ STATE.md`, `→ discarded`). Edit only those lines; leave unrouted items and all other lines untouched.
 
 ### 5. Report
-One line per routed item with its destination, then the count of items still open. Append `- <YYYY-MM-DD> /oprim:triage` under `## Last commands` in `STATE.md`.
+One line per routed item with its destination, then the count of items still open. Append `- <YYYY-MM-DD> oprim-triage` under `## Last commands` in `STATE.md`.

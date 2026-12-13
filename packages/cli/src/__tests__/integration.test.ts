@@ -49,9 +49,9 @@ describe('oprim init --agent claude', () => {
     // agents persisted to config
     expect(readAgentsFromConfig(tmpDir)).toEqual(['claude']);
 
-    // Claude skills installed
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands', 'oprim', 'promote.md'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'))).toBe(true);
+    // BET-089 — the oprim skills, no commands
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands'))).toBe(false);
 
     // Cursor NOT installed
     expect(fs.existsSync(path.join(tmpDir, '.cursor'))).toBe(false);
@@ -63,8 +63,8 @@ describe('oprim init --agent claude', () => {
 describe('oprim init --agent claude — claude-mods selection', () => {
   it('installs a selected mod and offers to enable function hooks', async () => {
     vi.mocked(checkbox).mockResolvedValueOnce(['spec-delta-drift-interceptor']);
-    // confirm() call order: PDR surfacing, then the function-hooks enable prompt
-    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    // the only confirm() is the function-hooks enable prompt (BET-089 dropped PDR surfacing)
+    vi.mocked(confirm).mockResolvedValueOnce(true);
 
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
@@ -126,10 +126,10 @@ describe('oprim update with agents: [claude] in config', () => {
     await cmd.parseAsync([], { from: 'user' });
 
     // Claude skills installed
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands', 'oprim', 'promote.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'))).toBe(true);
 
-    // Cursor commands NOT installed (even though .cursor/ exists)
-    expect(fs.existsSync(path.join(tmpDir, '.cursor', 'commands', 'oprim-pdr.md'))).toBe(false);
+    // Cursor skills NOT installed (even though .cursor/ exists)
+    expect(fs.existsSync(path.join(tmpDir, '.cursor', 'skills'))).toBe(false);
   });
 
   it('does not write view scripts, and points a v3 workspace at oprim migrate', async () => {
@@ -188,53 +188,16 @@ describe('oprim init — no notes/ or reviews/ (BET-086)', () => {
 
 // bet-020 — PDR surfacing opt-in defaults to true ─────────────────────────────
 
-describe('oprim init — PDR surfacing accepted (default)', () => {
-  it('installs the oprim:context skill and prepends a Step 0 context invocation to other skills', async () => {
-    // the only confirm() before agent install is the PDR-surfacing prompt
-    vi.mocked(confirm).mockResolvedValueOnce(true);
-
+describe('oprim init — no PDR-surfacing prompt (BET-089)', () => {
+  it('asks no PDR-surfacing question and installs no oprim:context skill', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context', 'SKILL.md'))).toBe(true);
-
-    const pdrSkill = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'), 'utf-8');
-    expect(pdrSkill).toContain('oprim:context');
-  });
-});
-
-describe('oprim init — PDR surfacing opted out', () => {
-  it('does not install the oprim:context skill and installs other skills unchanged', async () => {
-    // the only confirm() before agent install is the PDR-surfacing prompt
-    vi.mocked(confirm).mockResolvedValueOnce(false);
-
-    const cmd = initCommand();
-    await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
-
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context', 'SKILL.md'))).toBe(false);
-
-    const pdrSkill = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'), 'utf-8');
-    expect(pdrSkill).not.toContain('oprim:context');
-  });
-});
-
-describe('oprim update — PDR surfacing re-prompts with default true', () => {
-  it('passes default: true to the PDR-surfacing confirm prompt', async () => {
-    fs.mkdirSync(path.join(tmpDir, 'oprim'), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmpDir, 'oprim', 'config.yaml'),
-      'version: 1\nagents:\n  - claude\n'
-    );
-    fs.mkdirSync(path.join(tmpDir, '.claude'), { recursive: true });
-
-    const cmd = updateCommand();
-    await cmd.parseAsync([], { from: 'user' });
-
-    const pdrPromptCall = vi
-      .mocked(confirm)
-      .mock.calls.map((call) => call[0] as { message: string; default: boolean })
-      .find((call) => call.message.includes('PDR surfacing'));
-    expect(pdrPromptCall?.default).toBe(true);
+    expect(vi.mocked(confirm).mock.calls.some((call) => String(call[0]?.message).includes('PDR'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context'))).toBe(false);
+    // PDR surfacing is a step inside the skills instead
+    const why = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'), 'utf-8');
+    expect(why).toContain('oprim/decisions/PDR-*.md');
   });
 });
 
@@ -321,7 +284,7 @@ describe('oprim update — config schema merge', () => {
 // bet-023 — native spec framework selection and persistence ───────────────────
 
 describe('oprim init — native framework selection', () => {
-  it('persists integrations.spec_framework: native to oprim/config.yaml and installs the oprim-spec skill', async () => {
+  it('persists integrations.spec_framework: native to oprim/config.yaml and installs the oprim-how skill', async () => {
     vi.mocked(select).mockResolvedValueOnce('native' as never);
 
     const cmd = initCommand();
@@ -330,7 +293,7 @@ describe('oprim init — native framework selection', () => {
     const configContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'utf-8');
     expect(configContent).toContain('spec_framework: native');
 
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-spec', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-how', 'SKILL.md'))).toBe(true);
   });
 });
 

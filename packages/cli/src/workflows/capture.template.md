@@ -3,7 +3,7 @@ name: oprim-capture
 description: Append a timestamped item to inbox.md — capture now, triage later
 ---
 
-Append one item to `inbox.md` at the project root. Capture is meant to take seconds: do not ask follow-up questions, do not classify, do not route. Routing happens later in `/oprim:triage`.
+Append one item to `inbox.md` at the project root. Capture is meant to take seconds: do not ask follow-up questions, do not classify, do not route. Routing happens later in `oprim-triage`.
 
 ## Steps
 

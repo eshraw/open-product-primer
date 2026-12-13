@@ -32,6 +32,6 @@ A spec delta (`oprim/bets/BET-NNN-*/specs/<capability>/spec.md`) or a bet's `des
   ```
   using today's date.
 - Never change, reorder or delete any existing text — including earlier `## eng-lead perspective` sections. Re-reviewing appends a new dated section below the previous one.
-- Your section heading is not a `### Requirement:` and must not contain one, so `/oprim:archive` never folds your review into current truth.
+- Your section heading is not a `### Requirement:` and must not contain one, so closing the bet never folds your review into current truth.
 - After editing, re-read the file and confirm everything above your new section is unchanged character for character. If it is not, restore the original text exactly and report the problem.
 - Reply with a one-line summary and the verdict.

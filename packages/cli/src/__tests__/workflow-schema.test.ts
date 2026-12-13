@@ -1,241 +1,55 @@
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { loadWorkflowSchema, loadWorkflowTemplate } from '../lib/workflow-schema';
+// The remaining schema + template workflows: the portfolio PM loop and reviewer personas
+// (BET-089 moved every core workflow into the three static skills; BET-092 moves these out).
+import { describe, it, expect } from 'vitest';
+import { bundledWorkflowIds, loadWorkflowSchema, loadWorkflowTemplate, workflowIdsFor } from '../lib/workflow-schema';
+import { renderSkillBody } from '../lib/workflow-renderer';
 
-let tmpDir: string;
-let overridesDir: string;
+const PM_LOOP = ['capture', 'triage', 'ingest', 'start-day', 'plan-week', 'stakeholder-update', 'roadmap-comms', 'publish'];
+const PERSONAS = ['persona-c-level', 'persona-eng-lead', 'persona-data-eng'];
 
-beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-workflow-schema-test-'));
-  overridesDir = path.join(tmpDir, 'oprim', 'workflows');
-  fs.mkdirSync(overridesDir, { recursive: true });
+describe('bundled workflows', () => {
+  it('are only the PM loop and the reviewer personas', () => {
+    expect(bundledWorkflowIds()).toEqual([...PM_LOOP, ...PERSONAS].sort());
+  });
+
+  it('are all portfolio-only and have a template', () => {
+    for (const id of bundledWorkflowIds()) {
+      expect(loadWorkflowSchema(id).modes).toEqual(['portfolio']);
+      expect(loadWorkflowTemplate(id).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('PM-loop workflows are skills; personas are Claude subagents', () => {
+    for (const id of PM_LOOP) {
+      expect(loadWorkflowSchema(id).skillName).toBe(`oprim-${id}`);
+      expect(loadWorkflowSchema(id).agent).toBeNull();
+    }
+    expect(PERSONAS.map((id) => loadWorkflowSchema(id).agent)).toEqual(['c-level', 'eng-lead', 'data-eng']);
+  });
 });
 
-afterEach(() => {
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+describe('workflowIdsFor', () => {
+  it('installs nothing in product mode', () => {
+    expect(workflowIdsFor('skill', 'product')).toEqual([]);
+    expect(workflowIdsFor('claude-agent', 'product')).toEqual([]);
+  });
+
+  it('orders the portfolio install by `order`', () => {
+    const ids = workflowIdsFor('skill', 'portfolio');
+    expect(ids).toEqual([...ids].sort((a, b) => (loadWorkflowSchema(a).order as number) - (loadWorkflowSchema(b).order as number)));
+    expect(new Set(ids)).toEqual(new Set(PM_LOOP));
+    expect(workflowIdsFor('claude-agent', 'portfolio')).toEqual(PERSONAS);
+  });
 });
 
-describe('loadWorkflowSchema', () => {
-  it('bundled only: returns the CLI-bundled schema when no override exists', () => {
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.id).toBe('bet');
-    expect(schema.skillName).toBe('oprim-bet');
-    expect(schema.claude.skill).toBe(true);
-  });
-
-  it('resolves the bundled schema when no projectRoot is given at all', () => {
-    const schema = loadWorkflowSchema('pdr');
-    expect(schema.skillName).toBe('oprim-pdr');
-  });
-
-  it('override schema only: project schema.yaml overrides the bundled one, template still bundled', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'bet.schema.yaml'),
-      [
-        'id: bet',
-        'skillName: oprim-bet-custom',
-        'title: null',
-        'description: Custom bet description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.skillName).toBe('oprim-bet-custom');
-    expect(schema.description).toBe('Custom bet description');
-
-    const template = loadWorkflowTemplate('bet', tmpDir);
-    expect(template).toBe(loadWorkflowTemplate('bet')); // still the bundled default
-  });
-
-  it('override template only: project template.md overrides the bundled one, schema still bundled', () => {
-    fs.writeFileSync(path.join(overridesDir, 'bet.template.md'), '---\nname: oprim-bet\n---\n\nCustom body.\n');
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.skillName).toBe('oprim-bet'); // still bundled
-
-    const template = loadWorkflowTemplate('bet', tmpDir);
-    expect(template).toBe('---\nname: oprim-bet\n---\n\nCustom body.\n');
-  });
-
-  it('override both: project schema and template both take precedence', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'pdr.schema.yaml'),
-      [
-        'id: pdr',
-        'skillName: oprim-pdr',
-        'title: null',
-        'description: Overridden pdr description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-    fs.writeFileSync(path.join(overridesDir, 'pdr.template.md'), 'Overridden pdr template.\n');
-
-    expect(loadWorkflowSchema('pdr', tmpDir).description).toBe('Overridden pdr description');
-    expect(loadWorkflowTemplate('pdr', tmpDir)).toBe('Overridden pdr template.\n');
-  });
-
-  it('malformed override schema: fails with an actionable error naming the file, no silent fallback', () => {
-    const overridePath = path.join(overridesDir, 'bet.schema.yaml');
-    fs.writeFileSync(overridePath, 'not: [valid yaml');
-
-    expect(() => loadWorkflowSchema('bet', tmpDir)).toThrowError(/bet\.schema\.yaml/);
-  });
-
-  it('override schema missing required fields fails with an actionable error naming the file', () => {
-    const overridePath = path.join(overridesDir, 'bet.schema.yaml');
-    fs.writeFileSync(overridePath, 'id: bet\n');
-
-    expect(() => loadWorkflowSchema('bet', tmpDir)).toThrowError(/bet\.schema\.yaml/);
-  });
-
-  it('vibe.skill defaults to poolside.skill when a schema declares no vibe key (bet-042)', () => {
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.vibe.skill).toBe(true);
-  });
-
-  it('qwen.skill defaults to poolside.skill when a schema declares no qwen key (bet-043)', () => {
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.qwen.skill).toBe(true);
-  });
-
-  it('qwen.skill can be overridden independently of poolside.skill', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'bet.schema.yaml'),
-      [
-        'id: bet',
-        'skillName: oprim-bet',
-        'title: null',
-        'description: Custom bet description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: true',
-        'qwen:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.qwen.skill).toBe(false);
-  });
-
-  it('kimi.skill defaults to poolside.skill when a schema declares no kimi key (bet-044)', () => {
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.kimi.skill).toBe(true);
-  });
-
-  it('kimi.skill can be overridden independently of poolside.skill', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'bet.schema.yaml'),
-      [
-        'id: bet',
-        'skillName: oprim-bet',
-        'title: null',
-        'description: Custom bet description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: true',
-        'kimi:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.kimi.skill).toBe(false);
-  });
-
-  it('dsh.skill defaults to poolside.skill when a schema declares no dsh key (bet-048)', () => {
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.dsh.skill).toBe(true);
-  });
-
-  it('dsh.skill can be overridden independently of poolside.skill', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'bet.schema.yaml'),
-      [
-        'id: bet',
-        'skillName: oprim-bet',
-        'title: null',
-        'description: Custom bet description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: true',
-        'dsh:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.dsh.skill).toBe(false);
-  });
-
-  it('vibe.skill can be overridden independently of poolside.skill', () => {
-    fs.writeFileSync(
-      path.join(overridesDir, 'bet.schema.yaml'),
-      [
-        'id: bet',
-        'skillName: oprim-bet',
-        'title: null',
-        'description: Custom bet description',
-        'claude:',
-        '  skill: true',
-        '  command: null',
-        'cursor:',
-        '  skill: false',
-        '  command: null',
-        'poolside:',
-        '  skill: true',
-        'vibe:',
-        '  skill: false',
-        'inline: false',
-      ].join('\n')
-    );
-
-    const schema = loadWorkflowSchema('bet', tmpDir);
-    expect(schema.poolside.skill).toBe(true);
-    expect(schema.vibe.skill).toBe(false);
+describe('renderSkillBody', () => {
+  it('keeps ask-first blocks in portfolio mode unless ask_first is false', () => {
+    const ids = workflowIdsFor('skill', 'portfolio').filter((id) => loadWorkflowTemplate(id).includes('<!-- oprim:portfolio:start -->'));
+    for (const id of ids) {
+      const on = renderSkillBody(id, undefined, { mode: 'portfolio', askFirst: {} });
+      const off = renderSkillBody(id, undefined, { mode: 'portfolio', askFirst: { [id]: false } });
+      expect(on).not.toContain('oprim:portfolio:start');
+      expect(off.length).toBeLessThan(on.length);
+    }
   });
 });

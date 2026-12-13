@@ -5,7 +5,7 @@ description: Render a one-way, Notion-ready PRD from a local or qualified bet or
 
 Compose a readable PRD from a bet or PDR — its decision, success criteria and specs — as Notion-compatible markdown in `outputs/publish/`. Publishing is **one-way**: git stays the source of truth, the published page is a snapshot, and nothing is ever read back from Notion.
 
-Usage: `/oprim:publish <ref>` where `<ref>` is `BET-NNN`, `PDR-NNN`, or a qualified `<source>:BET-NNN` / `<source>:PDR-NNN`.
+Usage: `oprim-publish <ref>` where `<ref>` is `BET-NNN`, `PDR-NNN`, or a qualified `<source>:BET-NNN` / `<source>:PDR-NNN`.
 
 **Interactive prompts:** Use the **AskUserQuestion tool** for every question in this skill — do not write questions as plain text.
 
