@@ -1,11 +1,11 @@
-// BET-085 task 6.6 — `oprim migrate`: v3 (sequence.yaml + bets/pending + bets/archived) → v4
+// BET-085 task 6.6 — `oprim init` (formerly `oprim migrate`): v3 (sequence.yaml + bets/pending + bets/archived) → v4
 // (state in bet.md frontmatter). Plan, verify, then write; a failed plan writes nothing.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { migrateCommand } from '../commands/migrate';
+import { upgrade } from './helpers/upgrade';
 import { planV4Migration } from '../lib/migrate-v4';
 import { computeBoard, loadBets, parseBetFile } from '../lib/bets';
 import { checkBetIntegrity, type Check } from '../lib/integrity';
@@ -79,12 +79,12 @@ function tree(): Record<string, string> {
   return outTree;
 }
 
-const run = (): Promise<unknown> => migrateCommand().parseAsync([], { from: 'user' });
+const run = (): Promise<unknown> => upgrade();
 const frontmatter = (rel: string): Record<string, unknown> => parseBetFile(fs.readFileSync(p(rel), 'utf-8')).frontmatter ?? {};
 
 // ─── tests ───────────────────────────────────────────────────────────────────
 
-describe('oprim migrate — v3 → v4', () => {
+describe('oprim init — v3 → v4 upgrade (formerly oprim migrate)', () => {
   it('moves every bet into frontmatter, keeping the board and removing the v3 files', async () => {
     v3Workspace(
       [
@@ -236,7 +236,7 @@ describe('oprim migrate — v3 → v4', () => {
     const after = tree();
     out = [];
     await run();
-    expect(out.join('\n')).toContain('already on the v4 layout');
+    expect(out.join('\n')).not.toContain('moved to the v4 layout');
     expect(tree()).toEqual(after);
   });
 

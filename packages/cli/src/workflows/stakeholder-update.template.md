@@ -28,7 +28,7 @@ Before drafting, ask 2–3 questions about what this audience already believes a
 <!-- oprim:portfolio:end -->
 
 ### 3. Gather inputs (read-only)
-- `oprim ovw --portfolio --json` — boards, delegations, objective coverage, overdue reviews.
+- `oprim status --portfolio --json` — boards, delegations, objective coverage, overdue reviews.
 - `oprim/objectives/OBJ-*.md` — Active objectives and their key results.
 - KPI reviews: the dated `### YYYY-MM-DD KPI review` entries under each bet's `## Outcome` section — this portfolio's bets directly, each product's via `oprim context --source <product>` — keeping reviews dated inside the period.
 - Bet decisions for every bet mentioned (`## Status`, `## Expected outcomes`, `## Kill criteria`), plus `oprim/bets/_closed/` entries closed inside the period (`status: done` shipped, `status: killed` was killed).

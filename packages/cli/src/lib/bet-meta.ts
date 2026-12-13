@@ -1,4 +1,4 @@
-// BET-079 — bet.md parsing shared by `oprim ovw` (single board) and the portfolio view.
+// BET-079 — bet.md parsing shared by `oprim status` (single board) and the portfolio view.
 // Pure string parsing plus one directory lookup; no behaviour of its own.
 import * as fs from 'fs';
 import { resolveBetDir, betFileIn } from './bets';

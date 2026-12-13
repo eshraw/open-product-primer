@@ -1,6 +1,6 @@
 // Static registry of installable Claude Code "mods" — see
 // oprim/bets/_closed/BET-074-migrate-claude-mods-to-function-hooks/design.md. Both `oprim init`'s
-// mod-selection prompt and the `oprim claude-mods` command read from this single registry, so a
+// mod-selection prompt and `oprim update` (claude_mods: in config, BET-090) read from this single registry, so a
 // future mod (BET-052–073) is added here once rather than duplicated per entry point.
 //
 // A registry entry declares one of two shapes:

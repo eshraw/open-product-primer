@@ -20,6 +20,8 @@ beforeEach(() => {
     errorLines.push(args.map(String).join(' '));
   });
   process.exitCode = undefined;
+  // BET-090 — validate now also runs doctor's scaffold checks; a missing oprim/ is required.
+  fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets'), { recursive: true });
 });
 
 afterEach(() => {
@@ -56,11 +58,11 @@ describe('oprim validate — exit codes', () => {
     expect(process.exitCode).toBe(1);
   });
 
-  it('exits non-zero on a local v3 layout, pointing at oprim migrate', async () => {
+  it('exits non-zero on a local v3 layout, pointing at oprim init', async () => {
     writeSequence('now: []\n');
     await validateCommand().parseAsync(['--json'], { from: 'user' });
     const parsed = JSON.parse(logLines[0]!);
-    expect(parsed.checks).toContainEqual(expect.objectContaining({ pass: false, required: true, note: expect.stringContaining('oprim migrate') }));
+    expect(parsed.checks).toContainEqual(expect.objectContaining({ pass: false, required: true, note: expect.stringContaining('oprim init') }));
     expect(process.exitCode).toBe(1);
   });
 
@@ -72,6 +74,21 @@ describe('oprim validate — exit codes', () => {
 
     await validateCommand().parseAsync(['--strict'], { from: 'user' });
     expect(process.exitCode).toBe(1);
+  });
+
+  it('--ci exits non-zero on a non-required failure alone (BET-090)', async () => {
+    const skillDir = path.join(tmpDir, '.claude', 'skills', 'oprim-bet');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# stale content\n', 'utf-8');
+
+    await validateCommand().parseAsync(['--ci'], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('--help lists --ci and hides --strict (BET-090)', () => {
+    const help = validateCommand().helpInformation();
+    expect(help).toContain('--ci');
+    expect(help).not.toContain('--strict');
   });
 
   it('4.5 non-strict mode tolerates a non-required failure', async () => {
@@ -169,5 +186,81 @@ describe('oprim validate — --diff', () => {
     const allOutput = errorLines.join('\n');
     expect(allOutput).toContain('not found');
     expect(process.exitCode).toBe(1);
+  });
+});
+
+// ── doctor's checks (BET-090) ───────────────────────────────────────────────
+
+describe('oprim validate — workspace health (formerly oprim doctor)', () => {
+  const run = async (args: string[]): Promise<Array<{ name: string; pass: boolean; required: boolean; info?: boolean; note?: string }>> => {
+    await validateCommand().parseAsync(['--json', ...args], { from: 'user' });
+    return JSON.parse(logLines[logLines.length - 1]!).checks;
+  };
+
+  it('a missing oprim/ is a required failure pointing at oprim init', async () => {
+    fs.rmSync(path.join(tmpDir, 'oprim'), { recursive: true, force: true });
+    const checks = await run([]);
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'scaffold: oprim/', pass: false, required: true, note: expect.stringContaining('oprim init') }));
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('a missing config.yaml or templates/ is non-required: fails --ci only', async () => {
+    const checks = await run([]);
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'config: oprim/config.yaml', pass: false, required: false }));
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'scaffold: oprim/templates/', pass: false, required: false }));
+    expect(process.exitCode).toBeUndefined();
+
+    await run(['--ci']);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('a primer/ leftover is a required failure', async () => {
+    fs.rmSync(path.join(tmpDir, 'oprim'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(tmpDir, 'primer'));
+    const checks = await run([]);
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'migration: primer/ detected', required: true, note: expect.stringContaining('oprim init') }));
+  });
+
+  it('machine-local checks are information only and never fail --ci', async () => {
+    for (const d of ['decisions', 'templates']) fs.mkdirSync(path.join(tmpDir, 'oprim', d), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'version: 1\n');
+    const dir = path.join(tmpDir, 'oprim', 'bets', 'BET-001');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'bet.md'),
+      [
+        '---', 'status: exploring', 'blocked_by: []', 'outcomes:', '  - id: activation', '    name: Activation', '    baseline: 0.1',
+        '    target: 0.2', '    timeframe: 30 days', '    source:', '      type: amplitude', '---', '# Decision: BET-001 Try it', '',
+      ].join('\n')
+    );
+    const saved = process.env.AMPLITUDE_API_KEY;
+    delete process.env.AMPLITUDE_API_KEY;
+    try {
+      const checks = await run(['--ci']);
+      for (const name of ['measurement: AMPLITUDE_API_KEY', 'integration: OpenSpec', 'integration: Graphify']) {
+        expect(checks.find((c) => c.name === name)).toMatchObject({ info: true });
+      }
+      expect(checks.find((c) => c.name === 'measurement: AMPLITUDE_API_KEY')).toMatchObject({ pass: false });
+      expect(checks.filter((c) => !c.pass && !c.info)).toEqual([]);
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      if (saved !== undefined) process.env.AMPLITUDE_API_KEY = saved;
+    }
+  });
+
+  it('reports a declared agent whose directory is missing, and Claude hooks not registered', async () => {
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'version: 1\nagents:\n  - claude\n  - cursor\n');
+    fs.mkdirSync(path.join(tmpDir, '.claude'));
+    const checks = await run([]);
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'agent: cursor environment (.cursor/)', pass: false, required: false }));
+    expect(checks).toContainEqual(expect.objectContaining({ name: 'agent: Claude settings.json (Stop hook)', pass: false, required: false }));
+  });
+
+  it('flags a legacy current-truth spec and points at oprim init', async () => {
+    const spec = path.join(tmpDir, 'oprim', 'specs', 'foo');
+    fs.mkdirSync(spec, { recursive: true });
+    fs.writeFileSync(path.join(spec, 'spec.md'), '## ADDED Requirements\n\n### Requirement: Foo SHALL bar\nBody.\n');
+    const checks = await run([]);
+    expect(checks.find((c) => c.name.startsWith('spec: foo uses legacy delta headings'))?.name).toContain('oprim init');
   });
 });

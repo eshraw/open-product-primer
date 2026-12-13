@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { writeFile } from './scaffold';
-import { detectAvailableAgents, writeClaudeModsToConfig } from './detect';
+import { detectAvailableAgents, writeClaudeModsToConfig, readClaudeModsFromConfig } from './detect';
 import { readSpecFramework, deriveDefaultSpecFramework } from './config-merge';
 import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
 import { readWorkspaceMode, type WorkspaceMode } from './workspace-mode';
@@ -210,7 +210,12 @@ function removeModHookFromSettings(settings: Record<string, unknown>, hookFile: 
  * auto-load convention picks it up as a function-hooks plugin — settings.json is untouched for
  * these. Persists the resulting selection to oprim/config.yaml's claude_mods key.
  */
-export function applyClaudeModsSelection(projectRoot: string, selectedIds: string[], previousIds: string[]): void {
+export function applyClaudeModsSelection(
+  projectRoot: string,
+  selectedIds: string[],
+  previousIds: string[],
+  opts: { persist?: boolean } = {}
+): void {
   const claudeDir = path.join(projectRoot, '.claude');
   const hooksDir = path.join(claudeDir, 'hooks');
   const skillsDir = path.join(claudeDir, 'skills');
@@ -264,7 +269,32 @@ export function applyClaudeModsSelection(projectRoot: string, selectedIds: strin
     writeSettings(settingsPath, settings);
   }
 
-  writeClaudeModsToConfig(selectedIds, projectRoot);
+  if (opts.persist !== false) writeClaudeModsToConfig(selectedIds, projectRoot);
+}
+
+/** Mods whose files are on disk: a plugin mod's directory, or any of a classic mod's hook scripts. */
+export function installedClaudeMods(projectRoot: string): string[] {
+  const claudeDir = path.join(projectRoot, '.claude');
+  return CLAUDE_MODS_REGISTRY.filter((mod) =>
+    isPluginMod(mod)
+      ? fs.existsSync(path.join(claudeDir, 'skills', mod.id))
+      : mod.hookFiles.some((h) => fs.existsSync(path.join(claudeDir, 'hooks', h.filename)))
+  ).map((mod) => mod.id);
+}
+
+/**
+ * BET-090 — `oprim update` makes the installed mods match `claude_mods:` in oprim/config.yaml
+ * (formerly `oprim claude-mods`): every listed mod is (re)written, every installed mod no longer
+ * listed is removed, unknown IDs are returned and skipped. The config file itself is never
+ * rewritten — it is the source.
+ */
+export function syncClaudeModsFromConfig(projectRoot: string): { applied: string[]; unknown: string[] } {
+  const listed = readClaudeModsFromConfig(projectRoot);
+  const known = listed.filter((id) => getClaudeMod(id) !== undefined);
+  const unknown = listed.filter((id) => getClaudeMod(id) === undefined);
+  const stale = installedClaudeMods(projectRoot).filter((id) => !known.includes(id));
+  applyClaudeModsSelection(projectRoot, known, stale, { persist: false });
+  return { applied: known, unknown };
 }
 
 // ─── Skills (BET-089) ────────────────────────────────────────────────────────

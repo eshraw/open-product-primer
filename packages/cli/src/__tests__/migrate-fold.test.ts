@@ -1,4 +1,4 @@
-// BET-086 — `oprim migrate` folds notes, criteria.yaml and KPI reviews into bet.md.
+// BET-086 — `oprim init` (formerly `oprim migrate`) folds notes, criteria.yaml and KPI reviews into bet.md.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { planFoldMigration, applyFoldMigration, needsFoldMigration, slugify } from '../lib/migrate-fold';
 import { loadBets, parseBetFile, sectionBody } from '../lib/bets';
 import { checkBetIntegrity, type Check } from '../lib/integrity';
-import { migrateCommand } from '../commands/migrate';
+import { upgrade } from './helpers/upgrade';
 import { writeBet } from './helpers/bets';
 
 let root: string;
@@ -192,7 +192,7 @@ describe('planFoldMigration / applyFoldMigration', () => {
   });
 });
 
-describe('doctor/validate point leftovers at oprim migrate', () => {
+describe('validate points leftovers at oprim init', () => {
   it('a leftover criteria.yaml, oprim/notes/ or oprim/reviews/ is a required failure', () => {
     writeBet(root, { id: 'BET-030', slug: 'foo' });
     write('oprim/bets/BET-030-foo/criteria.yaml', METRICS);
@@ -203,11 +203,11 @@ describe('doctor/validate point leftovers at oprim migrate', () => {
     expect(legacy).toMatchObject({ pass: false, required: true });
     expect(legacy!.name).toContain('oprim/bets/BET-030-foo/criteria.yaml');
     expect(legacy!.name).toContain('oprim/notes/');
-    expect(legacy!.note).toContain('oprim migrate');
+    expect(legacy!.note).toContain('oprim init');
   });
 });
 
-describe('oprim migrate (command)', () => {
+describe('oprim init upgrade (formerly oprim migrate)', () => {
   let out: string[];
   beforeEach(() => {
     out = [];
@@ -229,21 +229,23 @@ describe('oprim migrate (command)', () => {
     write('oprim/bets/pending/BET-001-one/criteria.yaml', METRICS);
     write('oprim/notes/NOTE-001-a.md', note('NOTE-001', 'An idea worth keeping', 'Body.'));
 
-    await migrateCommand().parseAsync([], { from: 'user' });
+    await upgrade();
     expect(process.exitCode).toBeUndefined();
     expect(parseBetFile(read('oprim/bets/BET-001-one/bet.md')).frontmatter?.outcomes).toHaveLength(2);
     expect(parseBetFile(read('oprim/bets/BET-002-an-idea-worth-keeping/bet.md')).frontmatter?.status).toBe('exploring');
     expect(fs.existsSync(p('oprim/notes'))).toBe(false);
 
     out = [];
-    await migrateCommand().parseAsync([], { from: 'user' });
-    expect(out.join('\n')).toContain('nothing to fold into bet.md');
+    await upgrade();
+    // A no-op upgrade is silent: init prints its own output after it.
+    expect(out.join('\n')).not.toContain('folded into bet.md');
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('exits non-zero and writes nothing when the plan has a problem', async () => {
     writeBet(root, { id: 'BET-001' });
     write('oprim/reviews/2026-03-01-BET-404-kpi.md', '# KPI Review: BET-404\n');
-    await migrateCommand().parseAsync([], { from: 'user' });
+    await upgrade();
     expect(process.exitCode).toBe(1);
     expect(out.join('\n')).toContain('orphan review');
     expect(fs.existsSync(p('oprim/reviews/2026-03-01-BET-404-kpi.md'))).toBe(true);

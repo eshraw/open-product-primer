@@ -12,7 +12,7 @@ Produce a plan for the coming week from `STATE.md`, the inbox and the boards, th
 ### 1. Gather inputs — all optional except STATE.md
 - Read `STATE.md` at the project root: `## Focus`, `## In progress`, `## Blockers`, `## Last commands`. If it is missing, start from an empty one with those four headings.
 - Read the open items (`- [ ]` lines) in `inbox.md`. Do not triage them here; only count them and note anything urgent.
-- Read the boards: run `oprim ovw --portfolio --json` from the project root. If that command or flag is not available, or it fails, run `oprim status --json` (this workspace's `now` / `next` lanes and their `blocked_by`, computed from bet frontmatter) instead. Do not report the fallback as an error.
+- Read the boards: run `oprim status --portfolio --json` from the project root. If that command or flag is not available, or it fails, run `oprim status --json` (this workspace's `now` / `next` lanes and their `blocked_by`, computed from bet frontmatter) instead. Do not report the fallback as an error.
 - Read the `## Last commands` dates to see which days this week `oprim-start-day` ran.
 
 ### 2. Calendar and chat — only if such tools are available

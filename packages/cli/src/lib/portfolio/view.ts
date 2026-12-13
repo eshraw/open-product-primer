@@ -1,4 +1,4 @@
-// BET-079 / PDR-001 — the cross-product portfolio view behind `oprim ovw --portfolio`.
+// BET-079 / PDR-001 — the cross-product portfolio view behind `oprim status --portfolio`.
 //
 // Board-vision rule: the board is each owner's opinion, rendered deterministically. This module
 // only reads files (the portfolio's and each product's, via remote context) and builds a plain

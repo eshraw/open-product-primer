@@ -14,7 +14,7 @@
 //
 // A workspace still on the v3 layout (`sequence.yaml`, `bets/pending/`, `bets/archived/`) is read
 // through `readV3Workspace()` (read-only) and reported as `layout: 'v3'`. Locally that is a
-// required validate failure pointing at `oprim migrate`; for remote sources it keeps a v4
+// required validate failure pointing at `oprim init`; for remote sources it keeps a v4
 // portfolio able to render products that have not migrated yet.
 import * as fs from 'fs';
 import * as path from 'path';
@@ -27,7 +27,8 @@ export const STATUSES = ['exploring', 'decided', 'done', 'killed'] as const;
 export type BetStatus = (typeof STATUSES)[number];
 /** The only keys a bet's frontmatter may hold. */
 export const FRONTMATTER_KEYS = ['status', 'lane', 'rank', 'blocked_by', 'outcomes'] as const;
-export const OUTCOME_SOURCE_TYPES = ['amplitude', 'bigquery'] as const;
+// BET-090 — `manual`: a metric nobody can query (e.g. a CLI command count); it is checked by hand in a KPI review.
+export const OUTCOME_SOURCE_TYPES = ['amplitude', 'bigquery', 'manual'] as const;
 export const KILL_CRITERIA_HEADING = 'Kill criteria / rollback trigger';
 
 export const CLOSED_DIR = '_closed';
@@ -226,7 +227,7 @@ const isMap = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 /**
  * Validates an `outcomes:` value. Returns one message per problem (empty when valid). Each entry
  * needs `id`, `name`, numeric `baseline` and `target`, `timeframe` and a `source.type` of
- * `amplitude` or `bigquery`.
+ * `amplitude`, `bigquery` or `manual`.
  */
 export function validateOutcomes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return ['outcomes must be a list of metric entries'];
@@ -291,7 +292,7 @@ function readV4Bet(root: string, parent: string, dirName: string, inClosed: bool
       id,
       file: rel(dir),
       message: legacy
-        ? `${id} still has bet-decision.md — rename it to bet.md (run 'oprim migrate')`
+        ? `${id} still has bet-decision.md — rename it to bet.md (run 'oprim init')`
         : `${id} has no bet.md`,
       required: true,
     });

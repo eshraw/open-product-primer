@@ -27,7 +27,7 @@ export interface CriteriaMetric {
   timeframe: string;
   launch_date: string | null;
   source: {
-    type: 'amplitude' | 'bigquery';
+    type: 'amplitude' | 'bigquery' | 'manual';
     definition: AmplitudeDefinition | BigQueryDefinition;
   };
   segment?: string | null;
@@ -42,7 +42,7 @@ export type LoadedOutcomes =
 /**
  * The metrics in a bet's `outcomes:` frontmatter block. The bet is resolved open or closed via
  * `resolveBetDir()`. `criteria.yaml` is never read — a leftover one is a doctor/validate failure
- * pointing at `oprim migrate`.
+ * pointing at `oprim init`.
  */
 export function loadBetOutcomes(projectRoot: string, betIdInput: string): LoadedOutcomes {
   const resolved = resolveBetDir(projectRoot, betIdInput);
@@ -54,7 +54,7 @@ export function loadBetOutcomes(projectRoot: string, betIdInput: string): Loaded
   const raw = frontmatter.outcomes;
   if (raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)) {
     const legacy = fs.existsSync(path.join(resolved.dir, 'criteria.yaml'))
-      ? " (it still has a criteria.yaml — run 'oprim migrate' to move it into bet.md)"
+      ? " (it still has a criteria.yaml — run 'oprim init' to move it into bet.md)"
       : '';
     return { ok: false, reason: 'no-outcomes', message: `${resolved.id} has no outcomes to measure${legacy}` };
   }

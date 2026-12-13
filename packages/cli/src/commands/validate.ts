@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
@@ -69,9 +69,10 @@ function runDiff(projectRoot: string, betIdInput: string): void {
 
 export function validateCommand(): Command {
   return new Command('validate')
-    .description('CI-gateable validation of oprim board and spec-delta integrity')
+    .description('Check workspace health, board and spec-delta integrity; --ci to gate a merge')
     .option('--json', 'print machine-readable JSON instead of the human-readable report')
-    .option('--strict', 'exit non-zero if any check fails, not only required ones')
+    .option('--ci', 'CI gate: exit non-zero if any check fails, not only required ones')
+    .addOption(new Option('--strict', 'same as --ci').hideHelp())
     .option('--diff <bet-id>', "preview a bet's spec-delta merge result without writing files")
     .action((opts) => {
       const projectRoot = process.cwd();
@@ -89,7 +90,7 @@ export function validateCommand(): Command {
         printReport(checks);
       }
 
-      if (validateShouldFail(checks, Boolean(opts.strict))) {
+      if (validateShouldFail(checks, Boolean(opts.ci || opts.strict))) {
         process.exitCode = 1;
       }
     });

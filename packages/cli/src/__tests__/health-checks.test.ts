@@ -1,16 +1,16 @@
+// BET-090 — the remote-context checks oprim doctor ran, now part of oprim validate.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { doctorCommand } from '../commands/doctor';
-import { writeBet } from './helpers/bets';
+import { validateCommand } from '../commands/validate';
 
 let tmpDir: string;
 let logLines: string[];
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-doctor-test-'));
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-validate-health-test-'));
   vi.spyOn(process, 'cwd').mockReturnValue(tmpDir);
   logLines = [];
   vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
@@ -23,35 +23,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('oprim doctor — closed bet exclusion', () => {
-  it('does not emit a discovery check for bets under oprim/bets/_closed/', async () => {
-    writeBet(tmpDir, { id: 'BET-002', status: 'done' });
-    // No discovery.md — if doctor scanned closed bets, it would warn here
-
-    await doctorCommand().parseAsync([], { from: 'user' });
-
-    const allOutput = logLines.join('\n');
-    expect(allOutput).not.toContain('BET-002');
-  });
-
-  it('still emits a discovery warning for active bets missing discovery.md', async () => {
-    writeBet(tmpDir, { id: 'BET-005' });
-    // No discovery.md — doctor should warn
-
-    await doctorCommand().parseAsync([], { from: 'user' });
-
-    const allOutput = logLines.join('\n');
-    expect(allOutput).toContain('BET-005');
-  });
-});
-
-// bet-026 — remote_context checks use the identity-only fetch (single file), never a full
-// resolution, and separately flag git sources that have never been fully resolved.
-describe('oprim doctor — remote context checks', () => {
+describe('oprim validate — remote context checks (formerly oprim doctor)', () => {
   let cacheDir: string;
 
   beforeEach(() => {
-    cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-doctor-remote-context-cache-'));
+    cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-validate-health-remote-context-cache-'));
     process.env['OPRIM_REMOTE_CONTEXT_CACHE_DIR'] = cacheDir;
     process.env['OPRIM_REMOTE_CONTEXT_THROTTLE_MS'] = '0';
   });
@@ -74,12 +50,12 @@ describe('oprim doctor — remote context checks', () => {
   }
 
   it('reports a healthy local-path source', async () => {
-    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-doctor-sibling-'));
+    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-validate-health-sibling-'));
     fs.mkdirSync(path.join(repoDir, '.oprim-context'), { recursive: true });
     fs.writeFileSync(path.join(repoDir, '.oprim-context', 'context.yaml'), 'name: sibling\nversion: "1"\n');
     writeConfig([{ name: 'sibling', path: repoDir }]);
 
-    await doctorCommand().parseAsync([], { from: 'user' });
+    await validateCommand().parseAsync([], { from: 'user' });
 
     const output = logLines.join('\n');
     expect(output).toContain('remote_context: sibling (path)');
@@ -89,7 +65,7 @@ describe('oprim doctor — remote context checks', () => {
   it('reports a missing local path distinctly, with a fix suggestion', async () => {
     writeConfig([{ name: 'ghost', path: path.join(tmpDir, 'does-not-exist') }]);
 
-    await doctorCommand().parseAsync([], { from: 'user' });
+    await validateCommand().parseAsync([], { from: 'user' });
 
     const output = logLines.join('\n');
     expect(output).toContain('remote_context: ghost (path)');
@@ -97,10 +73,10 @@ describe('oprim doctor — remote context checks', () => {
   });
 
   it('reports a missing identity file distinctly from an unreachable source', async () => {
-    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-doctor-noidentity-'));
+    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-validate-health-noidentity-'));
     writeConfig([{ name: 'no-identity', path: repoDir }]);
 
-    await doctorCommand().parseAsync([], { from: 'user' });
+    await validateCommand().parseAsync([], { from: 'user' });
 
     const output = logLines.join('\n');
     expect(output).toContain('Missing remote context identity');
@@ -108,7 +84,7 @@ describe('oprim doctor — remote context checks', () => {
   });
 
   it('flags a git source that has never been fully resolved, distinct from its health check', async () => {
-    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-doctor-gitsrc-'));
+    const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-validate-health-gitsrc-'));
     execFileSync('git', ['init', '--quiet', '-b', 'main'], { cwd: repoDir });
     execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir });
     execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
@@ -119,7 +95,7 @@ describe('oprim doctor — remote context checks', () => {
 
     writeConfig([{ name: 'acme', git: repoDir }]);
 
-    await doctorCommand().parseAsync([], { from: 'user' });
+    await validateCommand().parseAsync([], { from: 'user' });
 
     const output = logLines.join('\n');
     expect(output).toContain('remote_context: acme (git)');
@@ -130,7 +106,7 @@ describe('oprim doctor — remote context checks', () => {
   it('does not emit any remote_context checks when none are configured', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim'), { recursive: true });
 
-    await doctorCommand().parseAsync([], { from: 'user' });
+    await validateCommand().parseAsync([], { from: 'user' });
 
     expect(logLines.join('\n')).not.toContain('remote_context:');
   });

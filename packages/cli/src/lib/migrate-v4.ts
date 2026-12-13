@@ -1,4 +1,4 @@
-// BET-085 — `oprim migrate`: v3 (sequence.yaml + bets/pending + bets/archived + bet-decision.md)
+// BET-085 — `oprim init`: v3 (sequence.yaml + bets/pending + bets/archived + bet-decision.md)
 // → v4 (state in each bet.md's frontmatter, closed bets under bets/_closed/).
 //
 // Plan everything in memory, verify the plan, then write. Any verification failure means nothing is

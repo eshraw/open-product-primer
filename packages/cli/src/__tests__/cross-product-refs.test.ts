@@ -194,7 +194,7 @@ describe('RefResolver', () => {
     expect(legacy).toHaveLength(1);
     expect(legacy[0]).toMatchObject({ pass: false, required: false });
     expect(legacy[0].name).toContain('no longer supported');
-    expect(legacy[0].note).toContain('oprim migrate');
+    expect(legacy[0].note).toContain('oprim init');
   });
 
   it('does not match a longer ID with the same prefix', () => {

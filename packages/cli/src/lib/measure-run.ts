@@ -44,7 +44,7 @@ export interface MeasureOptions {
   onEvent?: (e: MeasureEvent) => void;
 }
 
-function pendingResult(metric: CriteriaMetric, source: 'amplitude' | 'bigquery', notes: string): MetricResult {
+function pendingResult(metric: CriteriaMetric, source: CriteriaMetric['source']['type'], notes: string): MetricResult {
   return { id: metric.id, name: metric.name, source, actual: null, target: metric.target, status: 'pending', notes };
 }
 
@@ -118,6 +118,9 @@ export async function runMeasurement(projectRoot: string, betIdInput: string, op
         emit({ kind: 'error', metric, notes });
         results.push(pendingResult(metric, 'bigquery', notes));
       }
+    } else if (metric.source.type === 'manual') {
+      // BET-090 — nothing to query: the actual is recorded by hand in a KPI review.
+      results.push(pendingResult(metric, 'manual', 'manual metric — record the actual in a KPI review'));
     }
   }
 

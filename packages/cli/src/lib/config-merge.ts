@@ -80,7 +80,7 @@ export function mergeSpecFramework(existingContent: string, framework: string): 
   return { content: lines.join('\n'), changed: true };
 }
 
-// ─── BET-085 — raw-text edits used by `oprim migrate` ───────────────────────
+// ─── BET-085 — raw-text edits used by `oprim init` ───────────────────────
 
 const isTopLevel = (line: string): boolean => /^[A-Za-z_][\w-]*:/.test(line);
 

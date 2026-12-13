@@ -1,15 +1,16 @@
+// BET-090 — `oprim status <ID>` (formerly `oprim show`).
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { showCommand } from '../commands/show';
+import { statusCommand } from '../commands/status';
 
 let tmpDir: string;
 let logLines: string[];
 let errorLines: string[];
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-show-command-test-'));
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-status-id-command-test-'));
   vi.spyOn(process, 'cwd').mockReturnValue(tmpDir);
   logLines = [];
   errorLines = [];
@@ -57,10 +58,10 @@ function writeNote(fileName: string, title: string, tags: string[]): void {
 }
 
 async function runShow(args: string[]): Promise<void> {
-  await showCommand().parseAsync(args, { from: 'user' });
+  await statusCommand().parseAsync(args, { from: 'user' });
 }
 
-describe('oprim show — resolves each artifact type', () => {
+describe('oprim status <ID> — resolves each artifact type', () => {
   it('4.2 shows a bet by ID', async () => {
     writeBet('BET-030-foo', 'Some bet', 'decided');
     await runShow(['BET-030']);
@@ -86,7 +87,7 @@ describe('oprim show — resolves each artifact type', () => {
     process.exitCode = undefined;
     await runShow(['NOTE-012']);
     expect(errors.join('\n')).toContain('notes are now exploring bets');
-    expect(errors.join('\n')).toContain('oprim migrate');
+    expect(errors.join('\n')).toContain('oprim init');
     expect(process.exitCode).toBe(1);
     process.exitCode = undefined;
     spy.mockRestore();
@@ -99,7 +100,7 @@ describe('oprim show — resolves each artifact type', () => {
   });
 });
 
-describe('oprim show — JSON output', () => {
+describe('oprim status <ID> — JSON output', () => {
   it('4.2 JSON shape includes type, id, path, fields, and content', async () => {
     writeBet('BET-030-foo', 'Some bet', 'decided');
     await runShow(['BET-030', '--json']);
@@ -112,7 +113,7 @@ describe('oprim show — JSON output', () => {
   });
 });
 
-describe('oprim show — closed bets', () => {
+describe('oprim status <ID> — closed bets', () => {
   it('resolves a bet under oprim/bets/_closed/', async () => {
     writeBet('BET-012-old', 'Old bet', 'done');
     await runShow(['BET-012', '--json']);
@@ -122,7 +123,11 @@ describe('oprim show — closed bets', () => {
   });
 });
 
-describe('oprim show — unresolvable ID', () => {
+describe('oprim status <ID> — unresolvable ID', () => {
+  beforeEach(() => {
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'bets'), { recursive: true });
+  });
+
   it('4.2 reports an error and exits non-zero', async () => {
     await runShow(['BET-999']);
     expect(errorLines.join('\n')).toContain('not found');

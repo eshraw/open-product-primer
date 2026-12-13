@@ -124,5 +124,5 @@ export function portfolioScaffoldFiles(): PortfolioScaffoldFile[] {
   ];
 }
 
-/** Root-level personal paths (outside oprim/) whose existence `oprim doctor` checks in portfolio mode. */
+/** Root-level personal paths (outside oprim/) whose existence `oprim validate` checks in portfolio mode. */
 export const PORTFOLIO_PERSONAL_PATHS = ['STATE.md', 'inbox.md', 'wiki/', 'outputs/'];

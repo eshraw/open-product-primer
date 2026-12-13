@@ -26,11 +26,11 @@ Active
 ## Rationale
 <rationale>
 ```
-5. **Supersession**: if it supersedes another objective, set that objective's Status to `Superseded by OBJ-NNN`. Don't edit the bets that link to it: `oprim doctor` reports bets left serving no Active objective.
+5. **Supersession**: if it supersedes another objective, set that objective's Status to `Superseded by OBJ-NNN`. Don't edit the bets that link to it: `oprim validate` reports bets left serving no Active objective.
 6. **Report**: bets link to it with `- Objectives: OBJ-NNN`, and products with `<portfolio-source-name>:OBJ-NNN`.
 
 ## Delegate
-Turn a portfolio bet into a product team's bet without copying it. The portfolio bet gets `- Delegated to: <product>:BET-MMM`, and the product bet gets `- Delegated from: <qualifier>:BET-NNN`. After that they evolve independently. `oprim validate` checks that the two links agree, and `oprim ovw --portfolio` reads the product bet's state live.
+Turn a portfolio bet into a product team's bet without copying it. The portfolio bet gets `- Delegated to: <product>:BET-MMM`, and the product bet gets `- Delegated from: <qualifier>:BET-NNN`. After that they evolve independently. `oprim validate` checks that the two links agree, and `oprim status --portfolio` reads the product bet's state live.
 
 1. **Resolve** the open portfolio bet and the product. The product must be a `products:` entry (skip `status: sunset`) whose source is registered.
    - **Already delegated**: if the portfolio bet already says `Delegated to: <product>:BET-MMM`, stop.
@@ -43,7 +43,7 @@ Turn a portfolio bet into a product team's bet without copying it. The portfolio
    - **Propose from the portfolio bet**: title, why now, expected outcomes, kill criterion, and objectives qualified as `<qualifier>:OBJ-NNN`.
    - **Ask fresh** for the owner, review date, door type and risks, because the product owns them.
    - **`## Links`**: `- PDRs: None`, `- Objectives: …`, `- Delegated from: <qualifier>:BET-NNN` and `- OpenSpec change: <to be filled when promoted>`.
-   - **Old layout**: if the product is on the v3 layout (`oprim/sequence.yaml` or `oprim/bets/pending/`), stop: the product team must run `oprim migrate` first.
+   - **Old layout**: if the product is on the v3 layout (`oprim/sequence.yaml` or `oprim/bets/pending/`), stop: the product team must run `oprim init` first.
 5. **Local product** (`path:`):
    - Re-scan the product's IDs.
    - Show the target path, the full file, and the line that will be added to the portfolio bet.
@@ -60,7 +60,7 @@ Turn a portfolio bet into a product team's bet without copying it. The portfolio
 This step only proposes: **never edit any `bet.md`**, in the portfolio or a product.
 
 1. **Gather**:
-   - `oprim ovw --portfolio --json`: boards, dependencies, delegations, coverage and hygiene.
+   - `oprim status --portfolio --json`: boards, dependencies, delegations, coverage and hygiene.
    - Every open portfolio bet's frontmatter and body (`oprim status --json`).
    - Product bets via `oprim context --source <product>`.
    - `oprim/objectives/OBJ-*.md`: only Active objectives count.

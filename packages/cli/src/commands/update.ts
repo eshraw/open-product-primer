@@ -2,7 +2,16 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { installAgentSkills, promptAgentSelection, promptFrameworkSelection, resolveSpecFramework, Agent } from '../lib/install-agent';
+import {
+  installAgentSkills,
+  promptAgentSelection,
+  promptFrameworkSelection,
+  resolveSpecFramework,
+  syncClaudeModsFromConfig,
+  isFunctionHooksActive,
+  printManualFunctionHooksActivation,
+  Agent,
+} from '../lib/install-agent';
 import { readAgentsFromConfig, writeAgentsToConfig } from '../lib/detect';
 import { detectLayout } from '../lib/bets';
 import { mergeConfigSchema, mergePortfolioConfigSchema, mergeSpecFramework } from '../lib/config-merge';
@@ -23,7 +32,7 @@ function persistSpecFramework(configPath: string, framework: string): void {
 
 export function updateCommand(): Command {
   return new Command('update')
-    .description('Refresh the oprim agent skills from the package')
+    .description('Refresh agent skills, hooks, Claude mods (claude_mods: in oprim/config.yaml) and MCP config')
     .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
     .action(async (opts: { mcp?: boolean }) => {
       const mcpEnabled = opts.mcp !== false;
@@ -36,7 +45,7 @@ export function updateCommand(): Command {
       if (fs.existsSync(primerDir) && detectLayout(projectRoot) === 'v3') {
         console.log(
           chalk.yellow('!') +
-            " This workspace is on the v3 layout (sequence.yaml / bets/pending). Run 'oprim migrate' to move bet state into bet.md frontmatter."
+            " This workspace is on the v3 layout (sequence.yaml / bets/pending). Run 'oprim init' to move bet state into bet.md frontmatter."
         );
       }
 
@@ -92,6 +101,17 @@ export function updateCommand(): Command {
         }
       }
 
+      // BET-090 — Claude mods follow `claude_mods:` in oprim/config.yaml (formerly `oprim claude-mods`).
+      const claudeInstalled = configAgents !== null ? configAgents.includes('claude') : fs.existsSync(path.join(projectRoot, '.claude'));
+      if (claudeInstalled) {
+        const { applied, unknown } = syncClaudeModsFromConfig(projectRoot);
+        for (const id of unknown) console.log(chalk.yellow('!') + ` claude_mods: unknown mod '${id}' — skipped`);
+        if (applied.length > 0) {
+          console.log(chalk.green('✓') + ` Claude mods: ${applied.join(', ')}`);
+          if (!isFunctionHooksActive(projectRoot)) printManualFunctionHooksActivation();
+        }
+      }
+
       // ── Post-update: offer to add more agents ────────────────────────────────
 
       const currentAgents = configAgents ?? [];
@@ -104,7 +124,7 @@ export function updateCommand(): Command {
 
       if (!addMore) {
         persistSpecFramework(configPath, resolveSpecFramework(projectRoot));
-        console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
+        console.log('\nRun ' + chalk.cyan('oprim validate') + ' to verify your setup.');
         return;
       }
 
@@ -114,7 +134,7 @@ export function updateCommand(): Command {
       if (selected.length === 0) {
         persistSpecFramework(configPath, resolveSpecFramework(projectRoot));
         console.log('\n' + chalk.yellow('No agents selected.'));
-        console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
+        console.log('\nRun ' + chalk.cyan('oprim validate') + ' to verify your setup.');
         return;
       }
 
@@ -132,6 +152,6 @@ export function updateCommand(): Command {
       writeAgentsToConfig(merged, projectRoot);
       console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selected.join(', ')}`);
       setupMcpConfig(projectRoot, selected, mcpEnabled);
-      console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
+      console.log('\nRun ' + chalk.cyan('oprim validate') + ' to verify your setup.');
     });
 }

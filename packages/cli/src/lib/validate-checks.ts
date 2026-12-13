@@ -150,7 +150,7 @@ export function checkLegacySpecFormat(projectRoot: string, checks: Check[]): voi
     if (!fs.existsSync(specPath)) continue;
     if (!readCurrentTruth(fs.readFileSync(specPath, 'utf-8')).legacy) continue;
     checks.push({
-      name: `spec: ${capability} uses legacy delta headings — run 'oprim migrate --specs'`,
+      name: `spec: ${capability} uses legacy delta headings — run 'oprim init'`,
       pass: false,
       required: false,
     });

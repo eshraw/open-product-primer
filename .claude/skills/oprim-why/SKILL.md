@@ -6,7 +6,7 @@ description: Decide why, in what order and with what outcome to build things. Ex
 Use this skill for the **why, order and outcome** side of oprim: bets, PDRs, the board, outcome metrics, KPI reviews and closing bets. Specs and implementation detail are `oprim-how`'s job.
 
 ## Before you act
-1. **Check the workspace.** If `oprim/` is missing, stop and advise `oprim init`. If `oprim/sequence.yaml` or `oprim/bets/pending/` exists, the workspace is on the old v3 layout: stop and advise `oprim migrate`.
+1. **Check the workspace.** If `oprim/` is missing, stop and advise `oprim init`. If `oprim/sequence.yaml` or `oprim/bets/pending/` exists, the workspace is on the old v3 layout: stop and advise `oprim init`.
 2. **Read `oprim/config.yaml`.** Note `mode` (absent means `product`) and `rules.why`. Older configs may name a rule per workflow instead (`rules.bet`, `rules.pdr`, `rules.criteria`, `rules.review`, `rules.sequence`, `rules.archive`, `rules.explore`): apply the one that matches the action. A rule is either a string (extra guidance) or a map `{ text, ask_first }`.
 3. **Ask first** when `ask_first: true` is set on the matching rule, or when `mode: portfolio` and no `ask_first: false` is set. Before drafting, ask 2–3 questions about the assumptions the work rests on (who it is for, what evidence says the problem is real, what would have to be true), and record unanswered ones as open questions.
 4. **Surface related PDRs.** Pick 3–10 distinctive keywords from the request. For each `oprim/decisions/PDR-*.md`, check its filename and first 25 lines. List matches as `PDR-NNN: <title> — <Status>` before drafting. Say nothing if none match.

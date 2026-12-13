@@ -10,7 +10,7 @@ Produce a short plan for today from what is already written down, then update `S
 ### 1. Gather inputs — all optional except STATE.md
 - Read `STATE.md` at the project root: `## Focus`, `## In progress`, `## Blockers`, `## Last commands`. If it is missing, start from an empty one with those four headings.
 - Read the open items (`- [ ]` lines) in `inbox.md`. Do not triage them here; only count them and note anything urgent.
-- Read the boards: run `oprim ovw --portfolio --json` from the project root. If that command or flag is not available, or it fails, run `oprim status --json` (this workspace's `now` / `next` lanes and their `blocked_by`, computed from bet frontmatter) instead. Do not report the fallback as an error.
+- Read the boards: run `oprim status --portfolio --json` from the project root. If that command or flag is not available, or it fails, run `oprim status --json` (this workspace's `now` / `next` lanes and their `blocked_by`, computed from bet frontmatter) instead. Do not report the fallback as an error.
 
 ### 2. Calendar and chat — only if such tools are available
 If calendar or chat (e.g. Slack) tools are available in this session, use them to read today's meetings and unread mentions or direct messages since the last `oprim-start-day` in `## Last commands`. If no such tools are available, skip this step silently.

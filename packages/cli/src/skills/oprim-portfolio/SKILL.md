@@ -23,4 +23,4 @@ Ask one question at a time, using your agent's question tool if it has one.
 - Never copy a product bet's status or lane into a portfolio file.
 
 ## Tools
-Read products with `oprim context --source <product>` and the cross-product view with `oprim ovw --portfolio --json` when a shell is available. Otherwise read the registered `path:` sources directly. Use the MCP `status`/`validate` tools when available. Every write here is a plain file edit.
+Read products with `oprim context --source <product>` and the cross-product view with `oprim status --portfolio --json` when a shell is available. Otherwise read the registered `path:` sources directly. Use the MCP `status`/`validate` tools when available. Every write here is a plain file edit.

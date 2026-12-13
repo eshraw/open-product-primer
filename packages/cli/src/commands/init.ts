@@ -27,10 +27,11 @@ import { readWorkspaceMode, isWorkspaceMode, WORKSPACE_MODES, type WorkspaceMode
 import { portfolioConfigTemplate } from '../lib/portfolio/templates';
 import { scaffoldPortfolio } from '../lib/portfolio/scaffold';
 import { setupMcpConfig } from './mcp-setup';
+import { runUpgrade } from './upgrade';
 
 export function initCommand(): Command {
   return new Command('init')
-    .description('Initialize oprim in the current repository')
+    .description('Set up oprim in this repository, or upgrade an existing workspace')
     .option('--name <name>', 'project name (defaults to directory name)')
     .option(
       '--agent <name>',
@@ -51,6 +52,15 @@ export function initCommand(): Command {
         console.error(`Supported modes: ${WORKSPACE_MODES.join(', ')}`);
         process.exit(1);
       }
+
+      // BET-090 — an existing workspace is upgraded first (formerly `oprim migrate`). A step with
+      // problems writes nothing and stops init before anything is scaffolded (INV-CLI-03).
+      if (!runUpgrade(projectRoot)) {
+        console.error(chalk.red('\nThe workspace upgrade stopped — fix the problems above, then run oprim init again.'));
+        process.exitCode = 1;
+        return;
+      }
+
       const existingConfig = fs.existsSync(path.join(projectRoot, 'oprim', 'config.yaml'));
       const existingMode = readWorkspaceMode(projectRoot);
       if (opts.mode !== undefined && existingConfig && opts.mode !== existingMode) {
@@ -169,7 +179,7 @@ export function initCommand(): Command {
         }
       }
 
-      console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
+      console.log('\nRun ' + chalk.cyan('oprim validate') + ' to verify your setup.');
       console.log(
         '\n' +
           chalk.bold('Next:') +

@@ -132,7 +132,7 @@ describe('oprim update with agents: [claude] in config', () => {
     expect(fs.existsSync(path.join(tmpDir, '.cursor', 'skills'))).toBe(false);
   });
 
-  it('does not write view scripts, and points a v3 workspace at oprim migrate', async () => {
+  it('does not write view scripts, and points a v3 workspace at oprim init', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim'));
     fs.writeFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'version: 1\nagents:\n  - claude\n');
     fs.writeFileSync(path.join(tmpDir, 'oprim', 'sequence.yaml'), 'now: []\n');
@@ -141,7 +141,7 @@ describe('oprim update with agents: [claude] in config', () => {
     await updateCommand().parseAsync([], { from: 'user' });
 
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'scripts'))).toBe(false);
-    expect(logSpy.mock.calls.map((c) => String(c[0])).some((l) => l.includes("Run 'oprim migrate'"))).toBe(true);
+    expect(logSpy.mock.calls.map((c) => String(c[0])).some((l) => l.includes("Run 'oprim init'"))).toBe(true);
     // never migrates implicitly
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'sequence.yaml'))).toBe(true);
   });

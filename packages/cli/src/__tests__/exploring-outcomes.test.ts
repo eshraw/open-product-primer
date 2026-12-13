@@ -16,8 +16,7 @@ import {
 } from '../lib/bets';
 import { checkBetIntegrity, type Check } from '../lib/integrity';
 import { betTemplate } from '../lib/templates';
-import { ovwCommand } from '../commands/ovw';
-import { listCommand } from '../commands/list';
+import { statusCommand } from '../commands/status';
 import { writeBet } from './helpers/bets';
 
 let root: string;
@@ -110,11 +109,21 @@ describe('outcomes: frontmatter block', () => {
     expect(problem!.message).toContain('target');
   });
 
+  it('accepts a manual source with no definition (BET-090)', () => {
+    writeBet(root, {
+      id: 'BET-001',
+      extraFrontmatter: ['outcomes:', '  - id: cli_commands', '    name: Visible CLI commands', '    baseline: 13', '    target: 6', '    timeframe: at release', '    launch_date: null', '    source:', '      type: manual'].join('\n'),
+    });
+    const { bets, problems } = loadBets(root);
+    expect(required(problems)).toEqual([]);
+    expect(bets[0].outcomes[0]).toMatchObject({ id: 'cli_commands', source: { type: 'manual' } });
+  });
+
   it('rejects an unknown source.type and a non-list block', () => {
     writeBet(root, { id: 'BET-001', extraFrontmatter: OUTCOMES.replace('type: amplitude', 'type: mixpanel') });
     writeBet(root, { id: 'BET-002', extraFrontmatter: 'outcomes: { id: x }' });
     const messages = required(loadBets(root).problems).join('\n');
-    expect(messages).toMatch(/BET-001: metric activation_rate: source\.type must be one of amplitude \| bigquery/);
+    expect(messages).toMatch(/BET-001: metric activation_rate: source\.type must be one of amplitude \| bigquery \| manual/);
     expect(messages).toMatch(/BET-002: outcomes must be a list/);
   });
 
@@ -164,7 +173,7 @@ describe('kill-criterion guard', () => {
 
 // ─── 2.x ovw / list ─────────────────────────────────────────────────────────
 
-describe('oprim ovw / list with exploring bets', () => {
+describe('oprim status with exploring bets', () => {
   let out: string[];
   beforeEach(() => {
     out = [];
@@ -173,11 +182,11 @@ describe('oprim ovw / list with exploring bets', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  it('ovw prints an EXPLORING section after the lanes, in ID order', async () => {
+  it('prints an EXPLORING section after the lanes, in ID order', async () => {
     writeBet(root, { id: 'BET-001', lane: 'now', title: 'On the board' });
     writeBet(root, { id: 'BET-005', status: 'exploring', title: 'Second idea' });
     writeBet(root, { id: 'BET-003', status: 'exploring', title: 'First idea' });
-    await ovwCommand().parseAsync([], { from: 'user' });
+    await statusCommand().parseAsync([], { from: 'user' });
     const text = out.join('\n');
     const backlog = text.indexOf('── BACKLOG ──');
     const exploring = text.indexOf('── EXPLORING ──');
@@ -188,16 +197,18 @@ describe('oprim ovw / list with exploring bets', () => {
     expect(text.slice(0, exploring)).not.toContain('BET-003');
   });
 
-  it('ovw omits the EXPLORING section when there are none', async () => {
+  it('omits the EXPLORING section when there are none', async () => {
     writeBet(root, { id: 'BET-001', lane: 'now' });
-    await ovwCommand().parseAsync([], { from: 'user' });
+    await statusCommand().parseAsync([], { from: 'user' });
     expect(out.join('\n')).not.toContain('EXPLORING');
   });
 
-  it('list --bets shows status exploring and has no --notes flag', async () => {
+  it('--json lists exploring bets, and status <ID> shows status exploring', async () => {
     writeBet(root, { id: 'BET-002', status: 'exploring', title: 'Idea' });
-    await listCommand().parseAsync(['--bets', '--json'], { from: 'user' });
-    expect(JSON.parse(out[0]).bets[0]).toMatchObject({ id: 'BET-002', status: 'exploring' });
-    expect(listCommand().options.some((o) => o.long === '--notes')).toBe(false);
+    await statusCommand().parseAsync(['--json'], { from: 'user' });
+    expect(JSON.parse(out[0]!).exploring).toEqual([{ id: 'BET-002', title: 'Idea' }]);
+    out.length = 0;
+    await statusCommand().parseAsync(['BET-002', '--json'], { from: 'user' });
+    expect(JSON.parse(out[0]!)).toMatchObject({ id: 'BET-002', status: 'exploring' });
   });
 });

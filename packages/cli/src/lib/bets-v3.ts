@@ -1,6 +1,6 @@
 // BET-085 — read-only reader for the v3 layout (`oprim/sequence.yaml` + `bets/pending/` +
 // `bets/archived/` + `bet-decision.md`). It synthesizes the same `Bet[]` the v4 reader produces,
-// applying exactly the mapping `oprim migrate` writes, so the two cannot disagree:
+// applying exactly the mapping `oprim init` writes, so the two cannot disagree:
 //
 //   status   archived → done; `- Decision: Kill` → killed (pending or archived); else decided
 //   lane     the bet's sequence.yaml bucket; a pending, non-killed bet missing from it → backlog

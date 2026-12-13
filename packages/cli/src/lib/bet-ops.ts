@@ -51,7 +51,7 @@ function emptyPlan<R>(result: R): Plan<R> {
 /** A workspace this module can write to: an `oprim/` directory on the v4 layout. */
 function workspaceProblem(root: string): string | null {
   if (!fs.existsSync(path.join(root, 'oprim'))) return "No oprim/ workspace found — run 'oprim init' first";
-  if (detectLayout(root) === 'v3') return "This workspace is on the v3 layout — run 'oprim migrate' first";
+  if (detectLayout(root) === 'v3') return "This workspace is on the v3 layout — run 'oprim init' first";
   return null;
 }
 

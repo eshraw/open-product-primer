@@ -9,7 +9,7 @@ import { renderPortfolioTerminal, renderPortfolioMarkdown } from '../lib/portfol
 import { checkPortfolioWip } from '../lib/portfolio/wip';
 import { extractReviewDate, extractLinks, resolveBetFile } from '../lib/bet-meta';
 import type { Check } from '../lib/integrity';
-import { ovwCommand } from '../commands/ovw';
+import { statusCommand } from '../commands/status';
 
 let tmpRoot: string;
 let portfolio: string;
@@ -482,7 +482,7 @@ describe('checkPortfolioWip', () => {
 
 // ─── command ─────────────────────────────────────────────────────────────────
 
-describe('oprim ovw --portfolio', () => {
+describe('oprim status --portfolio (formerly ovw --portfolio)', () => {
   let out: string[];
   let err: string[];
 
@@ -492,15 +492,19 @@ describe('oprim ovw --portfolio', () => {
     err = [];
     vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => void out.push(a.map(String).join(' ')));
     vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void err.push(a.map(String).join(' ')));
-    vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
-    await ovwCommand().parseAsync(args, { from: 'user' });
+    process.exitCode = undefined;
+    await statusCommand().parseAsync(args, { from: 'user' });
   }
+
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
 
   it('exits non-zero outside portfolio mode', async () => {
     standardFixture({ mode: null });
     await run(['--portfolio']);
     expect(err).toEqual(['--portfolio requires mode: portfolio in oprim/config.yaml']);
-    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(process.exitCode).toBe(1);
   });
 
   it('prints JSON with the view keys', async () => {
@@ -518,9 +522,11 @@ describe('oprim ovw --portfolio', () => {
     expect(out).toEqual(['Written: oprim/portfolio-view.md']);
   });
 
-  it('rejects --json without --portfolio', async () => {
+  it('rejects --write without --portfolio', async () => {
     standardFixture();
-    await run(['--json']);
+    await run(['--write']);
     expect(err[0]).toContain('only supported with --portfolio');
+    expect(process.exitCode).toBe(1);
+    expect(fs.existsSync(path.join(portfolio, 'oprim', 'portfolio-view.md'))).toBe(false);
   });
 });

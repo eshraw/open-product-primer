@@ -128,6 +128,7 @@ The `outcomes:` block in the bet's frontmatter is its measurement contract. `opr
 2. Per metric, ask for: id (snake_case), name, baseline, target, timeframe, launch date (YYYY-MM-DD or TBD) and segment (optional). Then the source:
    - `amplitude`: event, aggregation (`unique_users` | `event_count` | `property_sum`), denominator_event.
    - `bigquery`: table, metric_column, filter, aggregation (`sum` | `count` | `count_distinct` | `avg`), denominator_query.
+   - `manual`: no definition. Use it only when no analytics source can measure the metric (e.g. a count of commands). `oprim measure` reports it as pending; record the actual in a KPI review.
 ```yaml
 outcomes:
   - id: <metric_id>

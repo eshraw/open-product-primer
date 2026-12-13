@@ -32,7 +32,7 @@ export function checkBetIntegrity(projectRoot: string, checks: Check[]): void {
     checks.push({
       name: 'bets: workspace is on the v3 layout (sequence.yaml / bets/pending / bets/archived)',
       pass: false,
-      note: "Run 'oprim migrate' to move bet state into bet.md frontmatter",
+      note: "Run 'oprim init' to move bet state into bet.md frontmatter",
       required: true,
     });
     return;
@@ -102,7 +102,7 @@ export function checkBetIntegrity(projectRoot: string, checks: Check[]): void {
 /**
  * BET-086 — notes, criteria contracts and KPI reviews now live in bet.md. A leftover
  * `oprim/notes/`, bet `criteria.yaml` or `oprim/reviews/` is a required failure pointing at
- * `oprim migrate` (criteria.yaml is never read as a fallback).
+ * `oprim init` (criteria.yaml is never read as a fallback).
  */
 export function checkLegacyFoldArtifacts(projectRoot: string, checks: Check[]): void {
   const rel = (p: string): string => path.relative(projectRoot, p).split(path.sep).join('/');
@@ -114,7 +114,7 @@ export function checkLegacyFoldArtifacts(projectRoot: string, checks: Check[]): 
   checks.push({
     name: `bets: notes, criteria.yaml and reviews now live in bet.md — found ${leftovers.join(', ')}`,
     pass: false,
-    note: "Run 'oprim migrate' to fold them into bet.md",
+    note: "Run 'oprim init' to fold them into bet.md",
     required: true,
   });
 }

@@ -107,7 +107,7 @@ describe('PM workflow content', () => {
   it('start-day and plan-week fall back to oprim status --json and treat calendar/chat as optional', () => {
     for (const id of ['start-day', 'plan-week']) {
       const body = renderSkillBody(id);
-      expect(body).toContain('oprim ovw --portfolio --json');
+      expect(body).toContain('oprim status --portfolio --json');
       expect(body).toContain('oprim status --json');
       expect(body).not.toContain('sequence.yaml');
       expect(body).toMatch(/only if such tools are available/);

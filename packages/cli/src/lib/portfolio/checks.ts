@@ -64,7 +64,7 @@ export function checkPortfolioNoSpecs(projectRoot: string, checks: Check[]): voi
 }
 
 /**
- * Mode checks shared by `oprim doctor` and `oprim validate`: an invalid `mode:` value always; the
+ * Mode checks run by `oprim validate` (BET-090: formerly also `oprim doctor`): an invalid `mode:` value always; the
  * portfolio checks only in portfolio mode. Adds nothing to a valid product workspace.
  */
 export function runWorkspaceModeChecks(projectRoot: string, checks: Check[]): void {

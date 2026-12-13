@@ -273,7 +273,7 @@ export function checkCrossProductRefs(
     checks.push({
       name: `ref: ${raw} — NOTE references are no longer supported`,
       pass: false,
-      note: `in ${origin}; notes are now exploring bets — run 'oprim migrate' in ${raw.split(':')[0]} and cite the new BET ID`,
+      note: `in ${origin}; notes are now exploring bets — run 'oprim init' in ${raw.split(':')[0]} and cite the new BET ID`,
       required: false,
     });
   }

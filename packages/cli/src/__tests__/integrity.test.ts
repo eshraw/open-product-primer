@@ -150,9 +150,9 @@ describe('checkBetIntegrity — frontmatter', () => {
     expect(f[0]!.name).toContain('lane/rank');
   });
 
-  it('a local v3 layout is a required failure pointing at oprim migrate', () => {
+  it('a local v3 layout is a required failure pointing at oprim init', () => {
     fs.writeFileSync(path.join(tmpDir, 'oprim', 'sequence.yaml'), 'now: []\n');
-    expect(failing(runChecks())).toMatchObject([{ required: true, note: "Run 'oprim migrate' to move bet state into bet.md frontmatter" }]);
+    expect(failing(runChecks())).toMatchObject([{ required: true, note: "Run 'oprim init' to move bet state into bet.md frontmatter" }]);
   });
 });
 

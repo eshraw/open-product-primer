@@ -79,7 +79,7 @@ describe('prioritize content (oprim-portfolio)', () => {
     const body = bundledSkillFiles('oprim-portfolio')['reference.md'];
     const prioritize = body.slice(body.indexOf('## Prioritize'));
     expect(prioritize).toContain('**never edit any `bet.md`**');
-    expect(prioritize).toContain('oprim ovw --portfolio --json');
+    expect(prioritize).toContain('oprim status --portfolio --json');
     expect(prioritize).toMatch(/nothing was written/);
     expect(prioritize).toMatch(/addressed to its owner and never phrased as a diff/);
     // It shows its inputs per bet rather than a hidden score.

@@ -217,7 +217,7 @@ function renderNoteBet(note: ParsedNote, betId: string, text: string, bets: stri
     '- OpenSpec change: <to be filled when promoted>',
     '',
     '## Notes',
-    `- Migrated from ${note.id} by oprim migrate (BET-086).`,
+    `- Migrated from ${note.id} by oprim init (BET-086).`,
     ...(note.tags.length > 0 ? [`- Tags: ${note.tags.join(', ')}`] : []),
     '',
     '## Outcome',

@@ -392,3 +392,23 @@ describe('oprim measure --dry-run', () => {
     expect(fs.existsSync(path.join(dir, 'measurements'))).toBe(false);
   });
 });
+
+// ─── BET-090: manual source ──────────────────────────────────────────────────
+
+describe('oprim measure with a manual metric', () => {
+  it('writes no definition and reports the metric as pending', async () => {
+    const dir = path.join(tmpDir, 'oprim', 'bets', 'BET-004-cli');
+    writeOutcomesBet(
+      dir,
+      ['metrics:', '  - id: cli_commands', '    name: Visible CLI commands', '    baseline: 13', '    target: 6', '    timeframe: at release', '    launch_date: null', '    source:', '      type: manual'].join('\n')
+    );
+    const { runMeasurement } = await import('../lib/measure-run');
+    const outcome = await runMeasurement(tmpDir, 'BET-004', { env: {}, today: '2026-12-13' });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.definitions).toEqual([]);
+    expect(outcome.results).toEqual([
+      expect.objectContaining({ id: 'cli_commands', source: 'manual', actual: null, status: 'pending' }),
+    ]);
+  });
+});
