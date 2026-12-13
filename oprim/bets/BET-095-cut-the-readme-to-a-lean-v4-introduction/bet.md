@@ -1,7 +1,7 @@
 ---
 status: decided
-lane: later
-rank: 80
+lane: now
+rank: 10
 blocked_by: [BET-085, BET-086, BET-087, BET-088, BET-089, BET-090, BET-091, BET-092, BET-093, BET-094]
 ---
 # Decision: BET-095 Cut the README to a lean v4 introduction
