@@ -22,7 +22,7 @@ const write = (rel: string, content: string) => {
   fs.mkdirSync(path.dirname(path.join(tmpDir, rel)), { recursive: true });
   fs.writeFileSync(path.join(tmpDir, rel), content);
 };
-const ENTRY = { command: 'npx', args: ['-y', '@open-product-primer/cli', 'mcp'] };
+const ENTRY = { command: 'npx', args: ['-y', 'oprim', 'mcp'] };
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oprim-mcp-config-test-'));
@@ -71,6 +71,12 @@ describe('writeMcpConfigs — JSON targets', () => {
     expect(read('.gemini/settings.json')).toBe(once);
   });
 
+  it('moves an entry written before the rename to the oprim package (BET-101)', () => {
+    write('.mcp.json', JSON.stringify({ mcpServers: { oprim: { command: 'npx', args: ['-y', '@open-product-primer/cli', 'mcp'] } } }, null, 2) + '\n');
+    expect(writeMcpConfigs(tmpDir, ['claude'])[0].action).toBe('updated');
+    expect(JSON.parse(read('.mcp.json')).mcpServers.oprim).toEqual(ENTRY);
+  });
+
   it('never rewrites a file it cannot parse', () => {
     write('.mcp.json', '{ not json');
     const [r] = writeMcpConfigs(tmpDir, ['claude']);
@@ -85,7 +91,7 @@ describe('writeMcpConfigs — Codex TOML', () => {
     write('.codex/config.toml', existing);
     writeMcpConfigs(tmpDir, ['codex']);
     expect(read('.codex/config.toml')).toBe(
-      existing + '\n[mcp_servers.oprim]\ncommand = "npx"\nargs = ["-y", "@open-product-primer/cli", "mcp"]\n'
+      existing + '\n[mcp_servers.oprim]\ncommand = "npx"\nargs = ["-y", "oprim", "mcp"]\n'
     );
     expect(hasMcpEntry(tmpDir, 'codex')).toBe(true);
   });
@@ -97,7 +103,7 @@ describe('writeMcpConfigs — Codex TOML', () => {
     );
     expect(writeMcpConfigs(tmpDir, ['codex'])[0].action).toBe('updated');
     expect(read('.codex/config.toml')).toBe(
-      '[mcp_servers.oprim]\ncommand = "npx"\nargs = ["-y", "@open-product-primer/cli", "mcp"]\nstartup_timeout_sec = 20\n\n[mcp_servers.oprim.env]\nX = "1"\n'
+      '[mcp_servers.oprim]\ncommand = "npx"\nargs = ["-y", "oprim", "mcp"]\nstartup_timeout_sec = 20\n\n[mcp_servers.oprim.env]\nX = "1"\n'
     );
     expect(writeMcpConfigs(tmpDir, ['codex'])[0].action).toBe('unchanged');
   });

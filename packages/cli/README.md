@@ -1,11 +1,11 @@
-# @open-product-primer/cli
+# oprim
 
-Global CLI for [Open Product Primer](https://github.com/eshraw/open-product-primer) — product decisions, sequencing, and KPI tracking in your repository.
+Global CLI for [oprim](https://github.com/eshraw/open-product-primer) — product decisions, sequencing, and KPI tracking in your repository.
 
 ## Install
 
 ```bash
-npm install -g @open-product-primer/cli@latest
+npm install -g oprim@latest
 ```
 
 ## Quick start
@@ -17,7 +17,7 @@ oprim doctor
 oprim update
 ```
 
-Bin aliases: `open-product-primer`, `oprim`.
+Command: `oprim`. Until 4.0 this package was `@open-product-primer/cli`.
 
 ## Commands
 
@@ -35,7 +35,7 @@ Bin aliases: `open-product-primer`, `oprim`.
 
 ### MCP server
 
-`oprim init`/`update` add an `oprim` server to each agent's committed project MCP config — `.mcp.json` (Claude), `.cursor/mcp.json`, `.gemini/settings.json`, `.codex/config.toml` (Codex loads it only for trusted projects) — running `npx -y @open-product-primer/cli mcp`. Only the `oprim` entry is ever written; other servers are left alone. With it connected, agents create, reorder and close bets through deterministic tools instead of hand-editing IDs, frontmatter and folders. It is optional: every workflow still works with plain file edits.
+`oprim init`/`update` add an `oprim` server to each agent's committed project MCP config — `.mcp.json` (Claude), `.cursor/mcp.json`, `.gemini/settings.json`, `.codex/config.toml` (Codex loads it only for trusted projects) — running `npx -y oprim mcp`. Only the `oprim` entry is ever written; other servers are left alone. With it connected, agents create, reorder and close bets through deterministic tools instead of hand-editing IDs, frontmatter and folders. It is optional: every workflow still works with plain file edits.
 
 A remote context is an oprim workspace bundled somewhere outside the current project's directory — a remote git repo or a local sibling directory — that this project can reference read-only. Content resolves fresh on demand (never a persistent clone you have to `git pull` yourself); `oprim context list` is the cheap way to see what's registered before pulling full content.
 

@@ -83,7 +83,7 @@ export function portfolioScaffoldFiles(): PortfolioScaffoldFile[] {
     { path: 'oprim/objectives/.gitkeep', content: '' },
     { path: 'oprim/templates/objective.md', content: objectiveTemplate() },
     // Written by oprim-portfolio's delegate step; outside oprim/, so never exported. STATE.md,
-    // inbox.md and wiki/ belong to the PM copilot's pm/ (@open-product-primer/pm, BET-092).
+    // inbox.md and wiki/ belong to the PM copilot's pm/ (oprim-pm, BET-092).
     { path: 'outputs/handoffs/.gitkeep', content: '' },
   ];
 }

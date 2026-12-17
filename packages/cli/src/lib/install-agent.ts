@@ -378,7 +378,7 @@ export function installAgentSkills(agent: Agent, projectRoot: string, framework 
     console.log(chalk.green('✓') + ` ${skillsRel}/${skill}/`);
   }
 
-  // BET-092: the PM copilot (daily loop, comms, personas) is @open-product-primer/pm. Core never
+  // BET-092: the PM copilot (daily loop, comms, personas) is oprim-pm. Core never
   // writes or removes its skills or agents (INV-PM-01).
 
   const instructionFile = AGENT_INSTRUCTION_FILE[agent];

@@ -9,7 +9,7 @@ import { readAgentsFromConfig } from './detect';
 
 export const MCP_SERVER_NAME = 'oprim';
 export const MCP_COMMAND = 'npx';
-export const MCP_ARGS = ['-y', '@open-product-primer/cli', 'mcp'];
+export const MCP_ARGS = ['-y', 'oprim', 'mcp'];
 
 type JsonTarget = { kind: 'json'; file: string };
 type TomlTarget = { kind: 'toml'; file: string };

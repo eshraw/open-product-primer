@@ -1,5 +1,5 @@
 {
-  "name": "@open-product-primer/pm",
+  "name": "oprim-pm",
   "version": "0.1.0",
   "description": "PM copilot for oprim workspaces — daily loop, comms and reviewer personas as agent skills",
   "keywords": [

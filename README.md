@@ -16,7 +16,7 @@ oprim owns **why, order and outcomes**: bets, product decisions (PDRs), the Now/
 ## Install
 
 ```bash
-npm install -g @open-product-primer/cli
+npm install -g oprim
 cd your-project
 oprim init
 ```

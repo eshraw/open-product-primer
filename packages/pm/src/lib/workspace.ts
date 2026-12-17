@@ -1,5 +1,5 @@
 // Read-only view of the oprim workspace the copilot installs into (INV-PM-02: nothing here
-// writes under oprim/). The agent table and detection mirror @open-product-primer/cli's
+// writes under oprim/). The agent table and detection mirror oprim's
 // lib/skills.ts AGENT_SKILLS_DIR and lib/detect.ts detectAvailableAgents(); agent-table.test.ts
 // fails if the two drift.
 import * as fs from 'fs';

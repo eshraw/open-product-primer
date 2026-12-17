@@ -1,4 +1,4 @@
-// BET-092 — the PM copilot lives in @open-product-primer/pm. INV-PM-01: core never writes or
+// BET-092 — the PM copilot lives in oprim-pm. INV-PM-01: core never writes or
 // removes a copilot skill, persona agent or pm/ file; validate only hints, never fails.
 import * as fs from 'fs';
 import * as os from 'os';
@@ -98,7 +98,7 @@ describe('copilot hint in validate', () => {
     const hints = checks.filter((c) => c.name.startsWith('pm copilot:'));
     expect(hints).toHaveLength(1);
     expect(hints[0]).toMatchObject({ pass: false, required: false, info: true });
-    expect(hints[0].note).toContain('@open-product-primer/pm');
+    expect(hints[0].note).toContain('oprim-pm');
     expect(hints[0].note).toContain('--adopt-root-files');
     expect(validateShouldFail(checks, true)).toBe(false);
   });

@@ -144,7 +144,7 @@ const RETIRED_OVERRIDE_IDS = [
 /**
  * Installed oprim skills vs the bundled files, for every agent whose skills directory exists: a
  * plain byte compare of the three core skills (INV-SKILLS-02). Only installed skills are checked;
- * PM-copilot skills belong to @open-product-primer/pm and are never compared (BET-092).
+ * PM-copilot skills belong to oprim-pm and are never compared (BET-092).
  */
 export function checkSkillVersionDrift(projectRoot: string, checks: Check[]): void {
   checkRetiredOverrides(projectRoot, checks);
@@ -218,7 +218,7 @@ export function checkCopilotLeftovers(projectRoot: string, checks: Check[]): voi
   checks.push({
     name: 'pm copilot: files from an earlier oprim install found, but no pm/',
     pass: false,
-    note: 'The PM copilot is now a separate package: npm install -g @open-product-primer/pm && oprim-pm init --adopt-root-files',
+    note: 'The PM copilot is now a separate package: npm install -g oprim-pm && oprim-pm init --adopt-root-files',
     required: false,
     info: true,
   });

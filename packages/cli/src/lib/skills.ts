@@ -55,7 +55,7 @@ export function bundledSkillFiles(skill: CoreSkill): Record<string, string> {
 // `oprim-*`, so a user's own skills are never touched (INV-SKILLS-04).
 /**
  * BET-092 — the PM-copilot skills and Claude persona agents that core installed before the split.
- * @open-product-primer/pm owns them now; core never writes or removes them (INV-PM-01) and only
+ * oprim-pm owns them now; core never writes or removes them (INV-PM-01) and only
  * looks for them to hint at installing the copilot.
  */
 export const COPILOT_SKILL_NAMES = [

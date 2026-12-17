@@ -1,11 +1,11 @@
-# @open-product-primer/pm
+# oprim-pm
 
-The PM copilot for [Open Product Primer](https://github.com/eshraw/open-product-primer) workspaces: a daily loop, comms drafts and reviewer personas, installed as agent skills. It sits on top of the oprim decision model (bets, PDRs, objectives, boards) and never changes it: it never writes under `oprim/`.
+The PM copilot for [oprim](https://github.com/eshraw/open-product-primer) workspaces: a daily loop, comms drafts and reviewer personas, installed as agent skills. It sits on top of the oprim decision model (bets, PDRs, objectives, boards) and never changes it: it never writes under `oprim/`.
 
 ## Install
 
 ```bash
-npm install -g @open-product-primer/pm
+npm install -g oprim-pm
 cd your-oprim-workspace   # run `oprim init` first
 oprim-pm init
 ```

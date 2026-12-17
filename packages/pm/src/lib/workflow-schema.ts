@@ -1,5 +1,5 @@
 // The PM-copilot workflows and Claude reviewer personas, as schema + template pairs (moved out of
-// @open-product-primer/cli in BET-092). Bundled only: project overrides are not read.
+// oprim in BET-092). Bundled only: project overrides are not read.
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';

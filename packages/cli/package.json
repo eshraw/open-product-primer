@@ -1,7 +1,7 @@
 {
-  "name": "@open-product-primer/cli",
+  "name": "oprim",
   "version": "3.0.0",
-  "description": "Open Product Primer CLI \u2014 product decisions, sequencing, and KPI tracking for repositories",
+  "description": "oprim CLI \u2014 product decisions, sequencing, and KPI tracking for repositories",
   "keywords": [
     "product",
     "decisions",
@@ -25,7 +25,6 @@
     "access": "public"
   },
   "bin": {
-    "open-product-primer": "bin/oprim.js",
     "oprim": "bin/oprim.js"
   },
   "files": [
