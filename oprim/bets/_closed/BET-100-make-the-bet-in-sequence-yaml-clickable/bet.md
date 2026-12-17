@@ -1,5 +1,5 @@
 ---
-status: exploring
+status: killed
 blocked_by: []
 ---
 # Decision: BET-100 Make the bet in sequence.yaml clickable to open the file in my IDE directly
@@ -30,3 +30,5 @@ sequence.yaml is plain YAML — there's no native way to make an `id`/`title` pa
 - Tags: usability
 
 ## Outcome
+### 2026-12-17 Decision
+- Killed: the premise is gone. BET-085 removed `sequence.yaml`, and BET-090 already made `oprim status` bet rows OSC 8 links to their `bet.md` when stdout is a TTY, which is the outcome this idea asked for.

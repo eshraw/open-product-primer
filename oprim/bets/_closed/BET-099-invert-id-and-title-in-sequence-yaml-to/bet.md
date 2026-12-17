@@ -1,5 +1,5 @@
 ---
-status: exploring
+status: killed
 blocked_by: []
 ---
 # Decision: BET-099 Invert id and title in sequence.yaml to improve visibility
@@ -30,3 +30,6 @@ sequence.yaml entries currently list `id:` before `title:` in each bet block. Si
 - Tags: usability
 
 ## Outcome
+### 2026-12-17 Decision
+- Killed: the premise is gone. BET-085 removed `sequence.yaml`; bet state is now `bet.md` frontmatter, which has no `id:`/`title:` keys to reorder (the ID comes from the folder, the title from the heading).
+- Not carried forward: `oprim status` already prints fixed-width IDs followed by aligned titles, so the board stays scannable without a title-first layout.
