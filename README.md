@@ -1,4 +1,13 @@
-# Open Product Primer
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/oprim-wordmark-dark.svg">
+    <img alt="oprim" src="docs/brand/logo/oprim-wordmark.svg" width="320">
+  </picture>
+</p>
+
+<h3 align="center">Your agent knows how. Teach it why.</h3>
+
+<p align="center">Open Product Primer · works with Claude Code, Cursor, Codex, Gemini and more</p>
 
 You're about to build something, and nobody has written down why: what problem it solves, why now, and what would make you stop. **`oprim`** puts that decision in your repo, next to the code, where your AI coding agent can read it and keep it up to date.
 
@@ -84,6 +93,7 @@ Teams customize them with `rules:` in `oprim/config.yaml`, not by editing the sk
 
 ## More
 
+- [docs/brand](docs/brand/README.md): the brand guide, logo files and design tokens
 - [WORKFLOW.md](WORKFLOW.md): the lifecycle step by step
 - [docs/reference.md](docs/reference.md): CLI, MCP server, `oprim/config.yaml`, specs and invariants, remote context
 - [docs/portfolio.md](docs/portfolio.md): one workspace across several products
