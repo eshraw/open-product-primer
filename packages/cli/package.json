@@ -1,7 +1,7 @@
 {
   "name": "oprim",
-  "version": "3.0.0",
-  "description": "oprim CLI \u2014 product decisions, sequencing, and KPI tracking for repositories",
+  "version": "4.0.0",
+  "description": "oprim CLI — product decisions, sequencing, and KPI tracking for repositories",
   "keywords": [
     "product",
     "decisions",

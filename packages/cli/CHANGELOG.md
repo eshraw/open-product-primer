@@ -17,6 +17,42 @@ The 0.7.x–0.14.x releases focused on reliability and first-run experience. The
 
 1.0.0 marks the point where the core loop — bet → sequence → promote → ship → archive — is stable enough for external use without active guidance from the project authors.
 
+## [4.0.0](https://github.com/eshraw/open-product-primer/compare/cli-v3.0.0...cli-v4.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* the CLI is published as `oprim` and the PM copilot as `oprim-pm`. Install with `npm i -g oprim`. The old @open-product-primer/* packages will be deprecated, not unpublished.
+* move CLI and pm to nodenext module resolution (BET-098)
+* `oprim update` on a workspace without `spec_framework` now writes `native` instead of `none` and installs the oprim-how skill.
+* projects with bigquery metrics must install the SDK
+* oprim no longer installs the PM daily-loop, comms or reviewer-persona skills, and `oprim init --mode portfolio` no longer creates STATE.md, inbox.md or wiki/. Existing files are left in place. Install @open-product-primer/pm and run `oprim-pm init --adopt-root-files`.
+* `oprim init` no longer prompts. Use --advanced to choose the spec framework, agents or Claude mods interactively.
+* oprim doctor, ovw, list, show, migrate and claude-mods are removed. Use oprim validate (with --ci in CI), oprim status [ID] [--portfolio], oprim init to upgrade a workspace, and
+* /oprim:* commands and the per-workflow oprim-* skills are gone; use oprim-why, oprim-how or oprim-portfolio. Project workflow overrides in oprim/workflows/ are no longer read; move custom guidance to rules.why / rules.how / rules.portfolio.
+* ship an MCP server for deterministic operations (BET-088)
+* oprim/notes/, oprim/reviews/ and bet criteria.yaml are no longer read; run `oprim migrate` then `oprim update`.
+* bet state moves into mandatory bet.md frontmatter (status, lane, rank, blocked_by). sequence.yaml, sequence-view.md, decisions-view.md, the view scripts, index.md and OKF frontmatter are removed. Run `oprim migrate`, then `oprim update`. Remote v3 sources stay readable (read-only) until they migrate; that support will be removed later.
+
+### Features
+
+* add invariants to the spec workflow (BET-087) ([45302ce](https://github.com/eshraw/open-product-primer/commit/45302cee2b485957e011fac5755d4ededab34d47))
+* fold notes, criteria and reviews into bet.md (BET-086) ([a5e4259](https://github.com/eshraw/open-product-primer/commit/a5e4259b5011da832378a1d8ff1eeed3d8665573))
+* make measurement sources pluggable (BET-093) ([4b39082](https://github.com/eshraw/open-product-primer/commit/4b39082ac25f31806d771473ce05803b47fbbb48))
+* make native specs the default spec framework (BET-096) ([a41d3c2](https://github.com/eshraw/open-product-primer/commit/a41d3c2db32c241c01d8036d57a6d00a7a4e6cdf))
+* make oprim init ask zero questions by default (BET-091) ([d9c482d](https://github.com/eshraw/open-product-primer/commit/d9c482dec8043cdfd0071cb6ecb42502cc353ce8))
+* move bet lifecycle and state into bet.md frontmatter (BET-085) ([dbd98d9](https://github.com/eshraw/open-product-primer/commit/dbd98d9391f25fb644bd0ad312f92e4b43d475c8))
+* reduce skills to three thin skills on one format (BET-089) ([90cf3ca](https://github.com/eshraw/open-product-primer/commit/90cf3cad8372ca556428f79967a345c63e366898))
+* reduce the CLI to setup, status and CI (BET-090) ([346b670](https://github.com/eshraw/open-product-primer/commit/346b670e27a6cae2b84ea39f3c1cc05a59b26507))
+* rename npm packages to oprim and oprim-pm (BET-101) ([dcb0ead](https://github.com/eshraw/open-product-primer/commit/dcb0ead122b3525346b68c854bd83456734d92e2))
+* ship an MCP server for deterministic operations (BET-088) ([661256a](https://github.com/eshraw/open-product-primer/commit/661256a5bf95cac8c04217ae98bd27cc07a4d4c7))
+* split the PM copilot out of portfolio mode (BET-092) ([57fd944](https://github.com/eshraw/open-product-primer/commit/57fd944ed86592aeb671e7ebc9519b7913e3122e))
+
+
+### Bug Fixes
+
+* move CLI and pm to nodenext module resolution (BET-098) ([6b2281e](https://github.com/eshraw/open-product-primer/commit/6b2281e3149c165f2f5d1a9c2427ebb45adb3b01))
+
 ## [3.0.0](https://github.com/eshraw/open-product-primer/compare/cli-v2.14.0...cli-v3.0.0) (2026-11-22)
 
 
