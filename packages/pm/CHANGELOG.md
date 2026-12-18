@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/eshraw/open-product-primer/compare/pm-v1.0.0...pm-v1.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* update CLI README to the current command surface and point oprim-pm's homepage at its own README ([ddf161c](https://github.com/eshraw/open-product-primer/commit/ddf161c0d9fd11b8ef640d8613dc385bee460cf6))
+
 ## [1.0.0](https://github.com/eshraw/open-product-primer/compare/pm-v0.1.0...pm-v1.0.0) (2026-12-18)
 
 

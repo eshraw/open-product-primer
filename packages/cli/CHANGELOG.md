@@ -17,6 +17,13 @@ The 0.7.x–0.14.x releases focused on reliability and first-run experience. The
 
 1.0.0 marks the point where the core loop — bet → sequence → promote → ship → archive — is stable enough for external use without active guidance from the project authors.
 
+## [4.0.1](https://github.com/eshraw/open-product-primer/compare/cli-v4.0.0...cli-v4.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* update CLI README to the current command surface and point oprim-pm's homepage at its own README ([ddf161c](https://github.com/eshraw/open-product-primer/commit/ddf161c0d9fd11b8ef640d8613dc385bee460cf6))
+
 ## [4.0.0](https://github.com/eshraw/open-product-primer/compare/cli-v3.0.0...cli-v4.0.0) (2026-12-18)
 
 
