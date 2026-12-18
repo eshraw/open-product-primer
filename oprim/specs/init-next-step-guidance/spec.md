@@ -16,8 +16,8 @@ After `oprim init` completes successfully, the CLI SHALL output a single next-st
 - **THEN** no next-step prompt is shown — only the error output
 
 ### Requirement: Next-step prompt SHALL specify the agent skill to run
-The next-step output SHALL reference `/oprim:bet` as the skill to invoke in the user's coding agent. oprim is agent-native; the CLI does not provide a `bet` command.
+The next-step output SHALL name `oprim-why` as the skill to use in the user's coding agent to create a bet. oprim is agent-native; the CLI does not provide a `bet` command.
 
 #### Scenario: Agent skill referenced in next-step output
 - **WHEN** the next-step prompt is rendered after init
-- **THEN** it contains `/oprim:bet` so the user knows exactly what to invoke in their agent without consulting docs
+- **THEN** it contains `oprim-why`, so the user knows what to use in their agent without consulting docs

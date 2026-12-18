@@ -3,7 +3,13 @@
   "packages": {
     "packages/cli": {
       "release-type": "node",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "component": "cli"
+    },
+    "packages/pm": {
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md",
+      "component": "pm"
     }
   }
 }

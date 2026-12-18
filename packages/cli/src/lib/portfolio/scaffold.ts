@@ -7,9 +7,9 @@ import { portfolioScaffoldFiles } from './templates';
  * writeFileIfAbsent, so re-running `oprim init --mode portfolio` never touches human-written files.
  * Returns the paths that were newly written.
  */
-export function scaffoldPortfolio(projectRoot: string, opts: { okf: boolean }): string[] {
+export function scaffoldPortfolio(projectRoot: string): string[] {
   const written: string[] = [];
-  for (const file of portfolioScaffoldFiles(opts.okf)) {
+  for (const file of portfolioScaffoldFiles()) {
     if (writeFileIfAbsent(path.join(projectRoot, ...file.path.split('/')), file.content)) {
       written.push(file.path);
     }

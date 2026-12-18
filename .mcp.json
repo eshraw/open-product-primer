@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "oprim": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "oprim",
+        "mcp"
+      ]
+    }
+  }
+}

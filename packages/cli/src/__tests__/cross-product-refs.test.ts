@@ -12,9 +12,10 @@ import {
 } from '../lib/portfolio/refs';
 import { checkProductRegistry, readProducts } from '../lib/portfolio/products';
 import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
-import { checkSequenceIntegrity, type Check } from '../lib/integrity';
+import { checkBetIntegrity, type Check } from '../lib/integrity';
 import { resolveFull, readIdentity, type RemoteContextSource } from '../lib/remote-context';
 import { contextCommand } from '../commands/context';
+import { writeBet } from './helpers/bets';
 
 let tmpRoot: string;
 let project: string;
@@ -40,8 +41,11 @@ afterEach(() => {
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
 interface ProductFixture {
+  /** v3 layout folders (bets/pending, bets/archived) — a product that has not run `oprim migrate`. */
   pending?: string[];
   archived?: string[];
+  /** v4 bets: `oprim/bets/[_closed/]<dir>/bet.md` with this status. */
+  v4?: Record<string, 'exploring' | 'decided' | 'done' | 'killed'>;
   decisions?: Record<string, string>; // filename → status
   notes?: string[];
   mode?: 'portfolio';
@@ -55,6 +59,9 @@ function writeWorkspace(dir: string, name: string, f: ProductFixture): void {
   );
   for (const b of f.pending ?? []) fs.mkdirSync(path.join(dir, 'oprim', 'bets', 'pending', b), { recursive: true });
   for (const b of f.archived ?? []) fs.mkdirSync(path.join(dir, 'oprim', 'bets', 'archived', b), { recursive: true });
+  for (const [b, status] of Object.entries(f.v4 ?? {})) {
+    writeBet(dir, { id: b.match(/^BET-\d+/)![0], slug: b.replace(/^BET-\d+-?/, '') || undefined, status, lane: 'next' });
+  }
   for (const [file, status] of Object.entries(f.decisions ?? {})) {
     fs.mkdirSync(path.join(dir, 'oprim', 'decisions'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'oprim', 'decisions', file), `# ${file}\n\n## Status\n${status}\n\n## Context\nx\n`);
@@ -97,14 +104,13 @@ function registerSources(sources: RemoteContextSource[], extra: Record<string, u
   writeConfig({ remote_context: { enabled: true, sources }, ...extra }, mode);
 }
 
-function writeSequence(content: string): void {
-  fs.writeFileSync(path.join(project, 'oprim', 'sequence.yaml'), content);
+/** An open v4 bet in the local project, with `blocked_by` in its frontmatter and optional Links. */
+function writeLocalBet(id: string, blockedBy: string[] = [], links = ''): void {
+  writeBet(project, { id, lane: 'now', blocked_by: blockedBy, body: links ? `\n## Links\n${links}\n` : '' });
 }
 
 function writeBetLinks(bet: string, links: string): void {
-  const dir = path.join(project, 'oprim', 'bets', 'pending', bet);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'bet-decision.md'), `# Decision: ${bet}\n\n## Status\n- Decision: Build now\n\n## Links\n${links}\n`);
+  writeBet(project, { id: bet.match(/^BET-\d+/)![0], slug: bet.replace(/^BET-\d+-?/, '') || undefined, body: `\n## Status\n- Date: 2026-01-01\n\n## Links\n${links}\n` });
 }
 
 function refChecks(): Check[] {
@@ -121,9 +127,14 @@ describe('parseRef', () => {
   });
 
   it('parses every kind', () => {
-    for (const kind of ['BET', 'PDR', 'OBJ', 'NOTE']) {
+    for (const kind of ['BET', 'PDR', 'OBJ']) {
       expect(parseRef(`acme-portfolio:${kind}-3`)?.kind).toBe(kind);
     }
+  });
+
+  it('no longer parses NOTE references (BET-086)', () => {
+    expect(parseRef('acme-portfolio:NOTE-3')).toBeNull();
+    expect(parseRef('NOTE-3')).toBeNull();
   });
 
   it('treats an unqualified ID as local', () => {
@@ -148,20 +159,42 @@ describe('parseRef', () => {
 // ─── 2. resolver ─────────────────────────────────────────────────────────────
 
 describe('RefResolver', () => {
-  it('finds pending and archived bets, PDRs with status, and notes', () => {
+  it('finds open and closed bets in a v3 product (read-only) and PDRs with status', () => {
     const dir = makeLocalProduct('checkout', {
       pending: ['BET-020-wallet-v2'],
       archived: ['BET-012-add-wallet'],
       decisions: { 'PDR-003-data-retention.md': 'Accepted' },
-      notes: ['NOTE-007-idea.md'],
     });
     registerSources([{ name: 'checkout', path: dir }]);
     const r = new RefResolver(project);
 
-    expect(r.resolve(parseRef('checkout:BET-012')!)).toMatchObject({ status: 'found', state: 'archived' });
-    expect(r.resolve(parseRef('checkout:BET-020')!)).toMatchObject({ status: 'found', state: 'pending' });
+    expect(r.resolve(parseRef('checkout:BET-012')!)).toMatchObject({ status: 'found', state: 'done' });
+    expect(r.resolve(parseRef('checkout:BET-020')!)).toMatchObject({ status: 'found', state: 'decided' });
     expect(r.resolve(parseRef('checkout:PDR-003')!)).toMatchObject({ status: 'found', state: 'Accepted' });
-    expect(r.resolve(parseRef('checkout:NOTE-007')!)).toMatchObject({ status: 'found' });
+  });
+
+  it('reads a v4 product bet\'s state from its frontmatter, open or closed', () => {
+    const dir = makeLocalProduct('checkout', { v4: { 'BET-020-wallet-v2': 'decided', 'BET-012-add-wallet': 'killed' } });
+    registerSources([{ name: 'checkout', path: dir }]);
+    const r = new RefResolver(project);
+    expect(r.resolve(parseRef('checkout:BET-012')!)).toMatchObject({ status: 'found', state: 'killed' });
+    expect(r.resolve(parseRef('checkout:BET-020')!)).toMatchObject({ status: 'found', state: 'decided' });
+  });
+
+  it('reports an exploring bet with state exploring (BET-086)', () => {
+    const dir = makeLocalProduct('checkout', { v4: { 'BET-013-idea': 'exploring' } });
+    registerSources([{ name: 'checkout', path: dir }]);
+    expect(new RefResolver(project).resolve(parseRef('checkout:BET-013')!)).toMatchObject({ status: 'found', state: 'exploring' });
+  });
+
+  it('warns (non-required) on a leftover <source>:NOTE-NNN reference (BET-086)', () => {
+    registerSources([{ name: 'checkout', path: makeLocalProduct('checkout', {}) }]);
+    writeLocalBet('BET-001', [], '- PDRs: checkout:NOTE-004');
+    const legacy = refChecks().filter((c) => c.name.includes('checkout:NOTE-004'));
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]).toMatchObject({ pass: false, required: false });
+    expect(legacy[0].name).toContain('no longer supported');
+    expect(legacy[0].note).toContain('oprim init');
   });
 
   it('does not match a longer ID with the same prefix', () => {
@@ -209,39 +242,38 @@ describe('RefResolver', () => {
 
     fs.rmSync(dir, { recursive: true, force: true });
     const res = new RefResolver(project).resolve(parseRef('checkout:BET-012')!);
-    expect(res).toMatchObject({ status: 'found', stale: true, state: 'archived' });
+    expect(res).toMatchObject({ status: 'found', stale: true, state: 'done' });
 
     const checks = (() => {
-      writeSequence('now:\n  - id: BET-001\n    blocked_by: [checkout:BET-012]\n');
+      writeLocalBet('BET-001', ['checkout:BET-012']);
       return refChecks();
     })();
-    expect(checks).toEqual([expect.objectContaining({ name: 'ref: checkout:BET-012 (archived) (stale)', pass: true })]);
+    expect(checks).toEqual([expect.objectContaining({ name: 'ref: checkout:BET-012 (done) (stale)', pass: true })]);
   });
 });
 
 // ─── 3. collection + checks ──────────────────────────────────────────────────
 
 describe('collectRefs / checkCrossProductRefs', () => {
-  it('collects from sequence fields and bet Links lines, ignoring prose', () => {
-    writeSequence(`
-now:
-  - id: BET-001
-    blocked_by: [checkout:BET-012, BET-002]
-    unlocks: [search:BET-004]
-    requires_pdrs: [acme:PDR-003]
-`);
-    writeBetLinks('BET-001-x', '- PDRs: PDR-001, acme:PDR-002\n- Objectives: None\n- Delegated to: `chekout:BET-031`\n- OpenSpec change: checkout:BET-999');
+  it('collects from open bets\' blocked_by and Links lines, ignoring prose and closed bets', () => {
+    writeLocalBet(
+      'BET-001',
+      ['checkout:BET-012', 'BET-002'],
+      '- PDRs: PDR-001, acme:PDR-002, acme:PDR-003\n- Objectives: None\n- Delegated to: `chekout:BET-031`\n- OpenSpec change: checkout:BET-999'
+    );
+    writeBet(project, { id: 'BET-000', status: 'done', blocked_by: ['search:BET-777'] });
     const raws = collectRefs(project).map((c) => c.ref.raw);
     expect(raws).toEqual(
-      expect.arrayContaining(['checkout:BET-012', 'BET-002', 'search:BET-004', 'acme:PDR-003', 'PDR-001', 'acme:PDR-002', 'chekout:BET-031'])
+      expect.arrayContaining(['checkout:BET-012', 'BET-002', 'acme:PDR-003', 'PDR-001', 'acme:PDR-002', 'chekout:BET-031'])
     );
+    expect(raws).not.toContain('search:BET-777');
     expect(raws).not.toContain('checkout:BET-999'); // not a reference-bearing Links label
   });
 
   it('missing artifact in a reachable source is a required failure', () => {
     const dir = makeLocalProduct('checkout', {});
     registerSources([{ name: 'checkout', path: dir }]);
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [checkout:BET-099]\n');
+    writeLocalBet('BET-001', ['checkout:BET-099']);
     expect(refChecks()).toEqual([
       expect.objectContaining({ name: 'ref: checkout:BET-099 not found in checkout', pass: false, required: true }),
     ]);
@@ -257,7 +289,7 @@ now:
 
   it('unreachable source with no cache is non-required', () => {
     registerSources([{ name: 'checkout', git: path.join(tmpRoot, 'no-such-repo') }]);
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [checkout:BET-012]\n');
+    writeLocalBet('BET-001', ['checkout:BET-012']);
     const [c] = refChecks();
     expect(c).toMatchObject({ pass: false, required: false });
     expect(c.name).toContain('unreachable');
@@ -266,13 +298,13 @@ now:
   it('a product workspace citing a portfolio PDR passes', () => {
     const dir = makeLocalProduct('acme-portfolio', { mode: 'portfolio', decisions: { 'PDR-003-data-retention.md': 'Accepted' } });
     registerSources([{ name: 'acme-portfolio', path: dir }]); // no mode: key → product workspace
-    writeSequence('now:\n  - id: BET-001\n    requires_pdrs: [acme-portfolio:PDR-003]\n');
+    writeLocalBet('BET-001', [], '- PDRs: acme-portfolio:PDR-003');
     const checks = refChecks();
     expect(checks).toEqual([expect.objectContaining({ pass: true, name: 'ref: acme-portfolio:PDR-003 (Accepted)' })]);
   });
 
   it('adds nothing when there are no qualified references', () => {
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [BET-002]\n');
+    writeLocalBet('BET-001', ['BET-002']);
     expect(refChecks()).toEqual([]);
   });
 
@@ -286,7 +318,7 @@ now:
       refs.push(...bets.map((b) => `${name}:${b.replace(/-slug$/, '')}`));
     }
     registerSources(sources);
-    writeSequence(`now:\n  - id: BET-001\n    blocked_by: [${refs.join(', ')}]\n`);
+    writeLocalBet('BET-001', refs);
     const start = Date.now();
     const checks = refChecks();
     expect(Date.now() - start).toBeLessThan(10_000);
@@ -297,25 +329,25 @@ now:
 
 // ─── 4. integrity ────────────────────────────────────────────────────────────
 
-describe('checkSequenceIntegrity with qualified references', () => {
+describe('checkBetIntegrity with qualified references', () => {
   function integrity(): Check[] {
     const checks: Check[] = [];
-    checkSequenceIntegrity(project, checks);
-    return checks;
+    checkBetIntegrity(project, checks);
+    return checks.filter((c) => !c.pass);
   }
 
-  it('does not flag qualified blocked_by/unlocks as dangling', () => {
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [checkout:BET-012]\n    unlocks: [search:BET-004]\n');
+  it('does not flag qualified blocked_by entries as dangling', () => {
+    writeLocalBet('BET-001', ['checkout:BET-012']);
     expect(integrity()).toEqual([]);
   });
 
   it('still flags unqualified dangling references', () => {
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [BET-999]\n');
+    writeLocalBet('BET-001', ['BET-999']);
     expect(integrity().map((c) => c.name)).toEqual(['sequence: dangling blocked_by reference BET-999']);
   });
 
   it('hints when an entry was written with a space and parsed as a map', () => {
-    writeSequence('now:\n  - id: BET-001\n    blocked_by: [checkout: BET-012]\n');
+    writeBet(project, { id: 'BET-001', frontmatter: 'status: decided\nlane: now\nrank: 10\nblocked_by: [checkout: BET-012]' });
     expect(integrity()).toEqual([
       expect.objectContaining({
         name: 'sequence: BET-001 blocked_by entry parsed as a map — write it as checkout:BET-012',

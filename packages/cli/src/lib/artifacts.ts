@@ -1,63 +1,12 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import * as yaml from 'js-yaml';
+import { parseBetFile, extractTitle, resolveBetDir, betFileIn } from './bets';
 
-export interface BetSummary {
-  id: string;
-  title: string;
-  status: string | null;
-  path: string;
-}
-
-export interface DecisionSummary {
-  id: string;
-  title: string;
-  status: string | null;
-  path: string;
-}
-
-export interface NoteSummary {
-  id: string;
-  title: string;
-  tags: string[];
-  path: string;
-}
-
-function extractBetId(dirName: string): string {
-  return dirName.match(/^BET-\d+/)?.[0] ?? dirName;
-}
-
-/** Parses a bet-decision.md body for its title and `- Decision: <status>` line. */
+/** Parses a bet.md for its title (`# Decision: BET-NNN <title>`) and frontmatter `status`. */
 export function parseBetDecision(content: string): { title: string; status: string | null } {
-  const titleMatch = content.match(/^#\s*Decision:\s*BET-\d+\s+(.*)$/m);
-  const statusMatch = content.match(/^-\s*Decision:\s*(.+)$/m);
-  return {
-    title: titleMatch ? titleMatch[1]!.trim() : '',
-    status: statusMatch ? statusMatch[1]!.trim() : null,
-  };
-}
-
-/** Enumerates bets under oprim/bets/pending/ and oprim/bets/archived/. */
-export function listBets(projectRoot: string): BetSummary[] {
-  const results: BetSummary[] = [];
-  for (const sub of ['pending', 'archived']) {
-    const dir = path.join(projectRoot, 'oprim', 'bets', sub);
-    if (!fs.existsSync(dir)) continue;
-    const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
-    for (const entry of entries) {
-      const decisionPath = path.join(dir, entry.name, 'bet-decision.md');
-      if (!fs.existsSync(decisionPath)) continue;
-      const content = fs.readFileSync(decisionPath, 'utf-8');
-      const { title, status } = parseBetDecision(content);
-      results.push({
-        id: extractBetId(entry.name),
-        title,
-        status,
-        path: path.relative(projectRoot, decisionPath),
-      });
-    }
-  }
-  return results;
+  const { frontmatter, body } = parseBetFile(content);
+  const status = frontmatter?.status;
+  return { title: extractTitle(body), status: typeof status === 'string' ? status : null };
 }
 
 /** Parses a PDR file for its id, title, and status (ported from decisionsViewScriptTemplate). */
@@ -70,53 +19,6 @@ export function parsePdrFile(content: string): { id: string | null; title: strin
   const status = statusMatch ? statusMatch[1]!.trim() : null;
 
   return { id, title, status };
-}
-
-/** Enumerates decisions (PDRs) under oprim/decisions/. */
-export function listDecisions(projectRoot: string): DecisionSummary[] {
-  const dir = path.join(projectRoot, 'oprim', 'decisions');
-  if (!fs.existsSync(dir)) return [];
-
-  const results: DecisionSummary[] = [];
-  const files = fs.readdirSync(dir).filter((f) => /^PDR-\d+.*\.md$/.test(f));
-  for (const file of files) {
-    const filePath = path.join(dir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const { id, title, status } = parsePdrFile(content);
-    if (!id) continue;
-    results.push({ id, title, status, path: path.relative(projectRoot, filePath) });
-  }
-  return results;
-}
-
-/** Parses a note's frontmatter (title, tags) — falls back to empty values if frontmatter is absent/unparsable. */
-export function parseNoteFrontmatter(content: string): { title: string; tags: string[] } {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
-  if (!fmMatch) return { title: '', tags: [] };
-  try {
-    const fm = (yaml.load(fmMatch[1]!) ?? {}) as { title?: string; tags?: string[] };
-    return { title: fm.title ?? '', tags: fm.tags ?? [] };
-  } catch {
-    return { title: '', tags: [] };
-  }
-}
-
-/** Enumerates notes under oprim/notes/. */
-export function listNotes(projectRoot: string): NoteSummary[] {
-  const dir = path.join(projectRoot, 'oprim', 'notes');
-  if (!fs.existsSync(dir)) return [];
-
-  const results: NoteSummary[] = [];
-  const files = fs.readdirSync(dir).filter((f) => /^NOTE-\d+.*\.md$/.test(f));
-  for (const file of files) {
-    const idMatch = file.match(/^(NOTE-\d+)/);
-    if (!idMatch) continue;
-    const filePath = path.join(dir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const { title, tags } = parseNoteFrontmatter(content);
-    results.push({ id: idMatch[1]!, title, tags, path: path.relative(projectRoot, filePath) });
-  }
-  return results;
 }
 
 function normalizeArtifactId(prefix: string, input: string): string {
@@ -142,7 +44,53 @@ export function resolvePdrPath(projectRoot: string, idInput: string): string | n
   return resolveByPrefix(path.join(projectRoot, 'oprim', 'decisions'), normalizeArtifactId('PDR', idInput));
 }
 
-/** Resolves a note ID (accepting `note-005`, `005`, `5`, or `NOTE-005`) to its file path under oprim/notes/. */
-export function resolveNotePath(projectRoot: string, idInput: string): string | null {
-  return resolveByPrefix(path.join(projectRoot, 'oprim', 'notes'), normalizeArtifactId('NOTE', idInput));
+// ─── One artifact by ID (BET-090: `oprim status <ID>`, formerly `oprim show`) ─────────
+
+export interface ArtifactView {
+  type: 'bet' | 'decision';
+  id: string;
+  /** Path relative to the project root. */
+  path: string;
+  fields: Record<string, unknown>;
+  content: string;
+}
+
+function extractLinksSection(content: string): string | null {
+  const match = content.match(/^##\s*Links\s*\n([\s\S]*?)(?=\n##\s|$)/m);
+  return match ? match[1]!.trim() : null;
+}
+
+function resolveBetArtifact(projectRoot: string, idInput: string): ArtifactView | null {
+  const resolved = resolveBetDir(projectRoot, idInput);
+  const betPath = resolved ? betFileIn(resolved.dir) : null;
+  if (!resolved || !betPath) return null;
+
+  const content = fs.readFileSync(betPath, 'utf-8');
+  const { frontmatter } = parseBetFile(content);
+  const { title, status } = parseBetDecision(content);
+  const fields: Record<string, unknown> = { title, status };
+  if (!resolved.closed && frontmatter) {
+    if (frontmatter.lane !== undefined) fields.lane = frontmatter.lane;
+    if (frontmatter.rank !== undefined) fields.rank = frontmatter.rank;
+  }
+  if (Array.isArray(frontmatter?.blocked_by) && frontmatter.blocked_by.length > 0) fields.blocked_by = frontmatter.blocked_by;
+  fields.links = extractLinksSection(content);
+  return { type: 'bet', id: resolved.id, path: path.relative(projectRoot, betPath), fields, content };
+}
+
+function resolveDecisionArtifact(projectRoot: string, idInput: string): ArtifactView | null {
+  const filePath = resolvePdrPath(projectRoot, idInput);
+  if (!filePath) return null;
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const { id, title, status } = parsePdrFile(content);
+  if (!id) return null;
+  return { type: 'decision', id, path: path.relative(projectRoot, filePath), fields: { title, status }, content };
+}
+
+/** A bet (open or closed) or a PDR, resolved by ID; null when nothing matches. */
+export function resolveArtifact(projectRoot: string, idInput: string): ArtifactView | null {
+  const normalized = idInput.trim().toUpperCase();
+  if (normalized.startsWith('BET')) return resolveBetArtifact(projectRoot, idInput);
+  if (normalized.startsWith('PDR')) return resolveDecisionArtifact(projectRoot, idInput);
+  return null;
 }

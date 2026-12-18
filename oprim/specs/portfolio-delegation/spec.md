@@ -1,13 +1,13 @@
 ## Requirements
 
 ### Requirement: /oprim:delegate SHALL create a linked product bet only after explicit confirmation for local-path products
-A bundled `delegate` workflow (`modes: [portfolio]`) invoked as `/oprim:delegate <BET-NNN> --to <product>` SHALL resolve `<product>` through `products:` → `remote_context.sources`. For a local-path source it SHALL show the full product bet draft, its target path and the `sequence.yaml` backlog entry, and SHALL write nothing to the product until the user confirms. It SHALL assign the product bet's ID from the product's own `oprim/bets/{pending,archived}/` using the same rule as `oprim-bet`.
+A bundled `delegate` workflow (`modes: [portfolio]`) invoked as `/oprim:delegate <BET-NNN> --to <product>` SHALL resolve `<product>` through `products:` → `remote_context.sources`. For a local-path source it SHALL show the full product bet draft, its target path and its `lane: backlog` / `rank` frontmatter, and SHALL write nothing to the product until the user confirms. It SHALL assign the product bet's ID from the product's own `oprim/bets/{pending,archived}/` using the same rule as `oprim-bet`.
 
 #### Scenario: Confirmed local delegation
 - **GIVEN** portfolio bet `BET-004` and product `checkout` registered with `path: ../checkout` whose highest bet is `BET-030`
 - **WHEN** the user runs `/oprim:delegate BET-004 --to checkout` and confirms
-- **THEN** `../checkout/oprim/bets/pending/BET-031-<slug>/bet-decision.md` is created with `- Delegated from: <portfolio>:BET-004`
-- **AND** `BET-031` is appended to `../checkout/oprim/sequence.yaml` backlog
+- **THEN** `../checkout/oprim/bets/BET-031-<slug>/bet.md` is created with `- Delegated from: <portfolio>:BET-004`
+- **AND** `BET-031` is created at the end of `checkout`'s backlog lane by its own frontmatter
 - **AND** the portfolio bet gains `- Delegated to: checkout:BET-031`
 
 #### Scenario: Declined local delegation
@@ -31,12 +31,12 @@ For a git source, the delegate workflow SHALL write `outputs/handoffs/<product>-
 - **THEN** the portfolio bet's line becomes `- Delegated to: search:BET-014`
 
 ### Requirement: A delegated portfolio bet SHALL follow the product bet's status without copying it
-The portfolio bet SHALL store only the qualified reference. Its delegated status (product lane, pending/archived, `Decision`) SHALL be read from the product at display time by the reference resolver and SHALL NOT be written into any portfolio file.
+The portfolio bet SHALL store only the qualified reference. Its delegated status (product lane, open/closed, frontmatter `status`) SHALL be read from the product at display time by the reference resolver and SHALL NOT be written into any portfolio file.
 
-#### Scenario: Product archives the delegated bet
-- **GIVEN** `checkout:BET-031` has moved to `oprim/bets/archived/`
-- **WHEN** `oprim ovw --portfolio` runs
-- **THEN** portfolio `BET-004` is shown as delegated → `checkout:BET-031 (archived)`
+#### Scenario: Product closes the delegated bet
+- **GIVEN** `checkout:BET-031` has moved to `oprim/bets/_closed/`
+- **WHEN** `oprim status --portfolio` runs
+- **THEN** portfolio `BET-004` is shown as delegated → `checkout:BET-031 (closed)`
 - **AND** no portfolio file was modified
 
 ### Requirement: Validate SHALL check that delegated pairs exist on both sides with matching back-links

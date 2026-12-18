@@ -1,7 +1,7 @@
 // BET-078 / PDR-001 — two-way delegation links between a portfolio bet and the product bets it
 // was delegated to.
 //
-// The `/oprim:delegate` workflow does the drafting and writing; this module only *reads* both sides
+// The `oprim-portfolio` skill's Delegate step does the drafting and writing; this module only *reads* both sides
 // and checks the invariants afterwards. A portfolio bet stores the qualified reference
 // (`- Delegated to: checkout:BET-031`, or `checkout:pending-handoff` while a git product's handoff
 // file has not been applied); the product bet stores `- Delegated from: <portfolio>:BET-004`. The
@@ -19,6 +19,7 @@ import {
 } from '../remote-context';
 import { readProducts } from './products';
 import { parseRef, lookupArtifact, RefResolver, type ParsedRef } from './refs';
+import { loadBets, betFileIn } from '../bets';
 
 export const PENDING_HANDOFF = 'pending-handoff';
 
@@ -59,23 +60,19 @@ export function parseDelegatedTo(tokens: string[] | undefined): DelegationTarget
   return out;
 }
 
-/** `- Delegated from:` refs in a bet-decision.md (qualified BET refs only). */
+/** `- Delegated from:` refs in a bet.md (qualified BET refs only). */
 export function parseDelegatedFrom(content: string): ParsedRef[] {
   return (extractLinks(content).get('delegated from') ?? [])
     .map((t) => parseRef(t))
     .filter((r): r is ParsedRef => r !== null && r.source !== null && r.kind === 'BET');
 }
 
+/** Open bets' bodies, in ID order (v4 frontmatter; a v3 product is read through loadBets' v3 mode). */
 function pendingDecisions(projectRoot: string): Array<{ id: string; content: string }> {
-  const dir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(dir)) return [];
-  const out: Array<{ id: string; content: string }> = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const id = entry.isDirectory() ? entry.name.match(/^BET-\d+/)?.[0] : undefined;
-    const file = id ? path.join(dir, entry.name, 'bet-decision.md') : '';
-    if (id && fs.existsSync(file)) out.push({ id, content: fs.readFileSync(file, 'utf-8') });
-  }
-  return out;
+  return loadBets(projectRoot)
+    .bets.filter((b) => !b.closed && b.file !== '')
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((b) => ({ id: b.id, content: b.body }));
 }
 
 /** Every `Delegated to:` target on the portfolio's pending bets, in bet order. */
@@ -89,14 +86,9 @@ export function findDelegations(projectRoot: string): Delegation[] {
   return out;
 }
 
-/** `- Decision: <value>` from a bet-decision.md, or undefined. */
-export function extractDecision(content: string): string | undefined {
-  return content.match(/^\s*[-*]\s*Decision:\s*(.+?)\s*$/im)?.[1];
-}
-
 function readDecisionFile(betPath: string): string | null {
-  const file = path.join(betPath, 'bet-decision.md');
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : null;
+  const file = betFileIn(betPath);
+  return file ? fs.readFileSync(file, 'utf-8') : null;
 }
 
 // ─── Does a product's qualifier name this portfolio? ────────────────────────
@@ -166,7 +158,7 @@ export function checkDelegationLinks(
       checks.push({
         name: `delegation: ${portfolioBet} → ${product} (pending handoff)`,
         pass: true,
-        note: `once the product applies outputs/handoffs/${product}-${portfolioBet}.md, run /oprim:delegate ${portfolioBet} --to ${product} --link BET-MMM`,
+        note: `once the product applies outputs/handoffs/${product}-${portfolioBet}.md, run the oprim-portfolio skill: delegate ${portfolioBet} --to ${product} --link BET-MMM`,
         required: true,
       });
       continue;
@@ -235,7 +227,7 @@ export function checkDelegationLinks(
           checks.push({
             name: `delegation: ${productRef} applied the ${from.id} handoff but the portfolio still says pending-handoff`,
             pass: false,
-            note: `run /oprim:delegate ${from.id} --to ${p.source} --link ${id}`,
+            note: `run the oprim-portfolio skill: delegate ${from.id} --to ${p.source} --link ${id}`,
             required: false,
           });
           continue;

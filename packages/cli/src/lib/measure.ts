@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
+import { resolveBetDir, betFileIn, parseBetFile, validateOutcomes, loadBets, OUTCOME_SOURCE_TYPES } from './bets';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -10,13 +11,16 @@ export interface AmplitudeDefinition {
   denominator_event?: string | null;
 }
 
-export interface BigQueryDefinition {
+/** The definition of a warehouse metric (`bigquery` or `databricks`, BET-093). */
+export interface WarehouseDefinition {
   table: string;
   metric_column: string;
   filter: string;
   aggregation: string;
   denominator_query?: string | null;
 }
+
+export type OutcomeSourceType = (typeof OUTCOME_SOURCE_TYPES)[number];
 
 export interface CriteriaMetric {
   id: string;
@@ -26,14 +30,42 @@ export interface CriteriaMetric {
   timeframe: string;
   launch_date: string | null;
   source: {
-    type: 'amplitude' | 'bigquery';
-    definition: AmplitudeDefinition | BigQueryDefinition;
+    type: OutcomeSourceType;
+    definition: AmplitudeDefinition | WarehouseDefinition;
   };
   segment?: string | null;
 }
 
-export interface CriteriaFile {
-  metrics: CriteriaMetric[];
+// ─── Loading a bet's outcomes: block (BET-086) ───────────────────────────────
+
+export type LoadedOutcomes =
+  | { ok: true; betId: string; betDir: string; metrics: CriteriaMetric[] }
+  | { ok: false; reason: 'not-found' | 'no-outcomes' | 'invalid'; message: string };
+
+/**
+ * The metrics in a bet's `outcomes:` frontmatter block. The bet is resolved open or closed via
+ * `resolveBetDir()`. `criteria.yaml` is never read — a leftover one is a doctor/validate failure
+ * pointing at `oprim init`.
+ */
+export function loadBetOutcomes(projectRoot: string, betIdInput: string): LoadedOutcomes {
+  const resolved = resolveBetDir(projectRoot, betIdInput);
+  const file = resolved ? betFileIn(resolved.dir) : null;
+  if (!resolved || !file) return { ok: false, reason: 'not-found', message: `Bet not found: ${betIdInput}` };
+
+  const { frontmatter, error } = parseBetFile(fs.readFileSync(file, 'utf-8'));
+  if (!frontmatter) return { ok: false, reason: 'invalid', message: `${resolved.id}: ${error}` };
+  const raw = frontmatter.outcomes;
+  if (raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)) {
+    const legacy = fs.existsSync(path.join(resolved.dir, 'criteria.yaml'))
+      ? " (it still has a criteria.yaml — run 'oprim init' to move it into bet.md)"
+      : '';
+    return { ok: false, reason: 'no-outcomes', message: `${resolved.id} has no outcomes to measure${legacy}` };
+  }
+  const problems = validateOutcomes(raw);
+  if (problems.length > 0) {
+    return { ok: false, reason: 'invalid', message: `${resolved.id}: invalid outcomes — ${problems.join('; ')}` };
+  }
+  return { ok: true, betId: resolved.id, betDir: resolved.dir, metrics: raw as CriteriaMetric[] };
 }
 
 export interface DateWindow {
@@ -98,11 +130,19 @@ export function generateAmplitudeDefinition(metric: CriteriaMetric): Record<stri
   return result;
 }
 
-// ─── BigQuery SQL generator ───────────────────────────────────────────────────
+// ─── Warehouse SQL generator (BigQuery, Databricks) ──────────────────────────
 
-export function generateBigQuerySQL(metric: CriteriaMetric): string {
-  const def = metric.source.definition as BigQueryDefinition;
+/**
+ * BigQuery and Databricks SQL differ only in identifier quoting here: BigQuery takes a whole
+ * `project.dataset.table` path in one pair of backticks; Databricks (`catalog.schema.table`) would
+ * read that as one identifier, so its table is written as given.
+ */
+export type SQLDialect = 'bigquery' | 'databricks';
+
+export function generateWarehouseSQL(metric: CriteriaMetric, dialect: SQLDialect): string {
+  const def = metric.source.definition as WarehouseDefinition;
   const window = computeDateWindow(metric.launch_date ?? null, metric.timeframe);
+  const table = dialect === 'bigquery' ? `\`${def.table}\`` : def.table;
 
   const windowComment = window
     ? `-- Window: ${window.start} to ${window.end}`
@@ -121,15 +161,23 @@ export function generateBigQuerySQL(metric: CriteriaMetric): string {
   const agg = buildSQLAggregation(def);
 
   if (def.denominator_query) {
-    const numerator = `SELECT ${agg}\nFROM \`${def.table}\`\nWHERE (${def.filter})\n${dateFilter}`;
+    const numerator = `SELECT ${agg}\nFROM ${table}\nWHERE (${def.filter})\n${dateFilter}`;
     const indented = numerator.split('\n').join('\n  ');
     return `${header}\nSELECT (\n  ${indented}\n) / (\n  ${def.denominator_query}\n)`;
   }
 
-  return `${header}\nSELECT ${agg}\nFROM \`${def.table}\`\nWHERE (${def.filter})\n${dateFilter}`;
+  return `${header}\nSELECT ${agg}\nFROM ${table}\nWHERE (${def.filter})\n${dateFilter}`;
 }
 
-function buildSQLAggregation(def: BigQueryDefinition): string {
+export function generateBigQuerySQL(metric: CriteriaMetric): string {
+  return generateWarehouseSQL(metric, 'bigquery');
+}
+
+export function generateDatabricksSQL(metric: CriteriaMetric): string {
+  return generateWarehouseSQL(metric, 'databricks');
+}
+
+function buildSQLAggregation(def: WarehouseDefinition): string {
   switch (def.aggregation) {
     case 'count_distinct':
       return `COUNT(DISTINCT ${def.metric_column})`;
@@ -173,126 +221,9 @@ export function writeRunResult(
   fs.writeFileSync(path.join(measurementsDir, `run-${runDate}.yaml`), yaml.dump(data, { indent: 2 }), 'utf-8');
 }
 
-// ─── Amplitude execution ──────────────────────────────────────────────────────
+// ─── Outcomes scanner (used by doctor) ───────────────────────────────────────
 
-export async function runAmplitudeMetric(
-  definitionPath: string,
-  apiKey: string
-): Promise<{ actual: number | null; notes: string | null }> {
-  const def = JSON.parse(fs.readFileSync(definitionPath, 'utf-8')) as {
-    chart_type: string;
-    events: Array<{ event_type: string }>;
-    aggregation: string;
-    window?: { start: string; end: string };
-  };
-
-  if (!def.window) {
-    return { actual: null, notes: 'No date window — set launch_date in criteria.yaml' };
-  }
-
-  const startDate = def.window.start.replace(/-/g, '');
-  const endDate = def.window.end.replace(/-/g, '');
-  const auth = 'Basic ' + Buffer.from(`${apiKey}:`).toString('base64');
-
-  let response: Response;
-  if (def.chart_type === 'funnel') {
-    response = await fetch('https://amplitude.com/api/2/funnels', {
-      method: 'POST',
-      headers: { Authorization: auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        e: def.events,
-        m: def.aggregation === 'unique_users' ? 'UNIQUE' : 'TOTALS',
-        start: startDate,
-        end: endDate,
-      }),
-    });
-  } else {
-    const params = new URLSearchParams({
-      e: JSON.stringify({ event_type: def.events[0]?.event_type }),
-      m: def.aggregation === 'unique_users' ? 'UNIQUE' : 'TOTALS',
-      start: startDate,
-      end: endDate,
-      i: '30',
-    });
-    response = await fetch(`https://amplitude.com/api/2/events/segmentation?${params}`, {
-      headers: { Authorization: auth },
-    });
-  }
-
-  if (!response.ok) {
-    const text = await response.text();
-    return { actual: null, notes: `Amplitude API ${response.status}: ${text.slice(0, 200)}` };
-  }
-
-  const data = (await response.json()) as Record<string, unknown>;
-  const actual = extractAmplitudeScalar(data, def.chart_type);
-  return { actual, notes: actual === null ? 'Could not extract scalar from Amplitude response' : null };
-}
-
-function extractAmplitudeScalar(data: Record<string, unknown>, chartType: string): number | null {
-  if (chartType === 'funnel') {
-    const steps = (data as { data?: { steps?: Array<{ overall_conversion_rate?: number }> } })?.data?.steps;
-    if (steps && steps.length > 0) {
-      const rate = steps[steps.length - 1]?.overall_conversion_rate;
-      return typeof rate === 'number' ? rate : null;
-    }
-    return null;
-  }
-  const series = (data as { data?: { series?: Array<Array<{ value?: number }>> } })?.data?.series;
-  if (series && series.length > 0 && series[0].length > 0) {
-    const val = series[0][0]?.value;
-    return typeof val === 'number' ? val : null;
-  }
-  return null;
-}
-
-// ─── BigQuery execution ───────────────────────────────────────────────────────
-
-export async function runBigQueryMetric(sqlPath: string): Promise<{ actual: number | null; notes: string | null }> {
-  type BQModule = typeof import('@google-cloud/bigquery');
-  let BQMod: BQModule;
-  try {
-    BQMod = await import('@google-cloud/bigquery');
-  } catch {
-    return { actual: null, notes: '@google-cloud/bigquery not installed' };
-  }
-
-  const sql = fs.readFileSync(sqlPath, 'utf-8');
-  const bq = new BQMod.BigQuery();
-
-  const [job] = await bq.createQueryJob({ query: sql });
-  const [rows] = await job.getQueryResults();
-
-  if (!rows || rows.length === 0) {
-    return { actual: null, notes: 'BigQuery query returned zero rows' };
-  }
-
-  const firstValue = Object.values(rows[0] as Record<string, unknown>)[0];
-  if (typeof firstValue === 'number') return { actual: firstValue, notes: null };
-  if (firstValue !== null && firstValue !== undefined) {
-    const parsed = parseFloat(String(firstValue));
-    if (!isNaN(parsed)) return { actual: parsed, notes: null };
-  }
-
-  return { actual: null, notes: 'Could not extract scalar from BigQuery result' };
-}
-
-// ─── Criteria scanner (used by doctor) ───────────────────────────────────────
-
-export function scanCriteriaForSourceType(projectRoot: string, sourceType: string): boolean {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  if (!fs.existsSync(betsDir)) return false;
-  for (const entry of fs.readdirSync(betsDir)) {
-    const criteriaPath = path.join(betsDir, entry, 'criteria.yaml');
-    if (!fs.existsSync(criteriaPath)) continue;
-    try {
-      const parsed = yaml.load(fs.readFileSync(criteriaPath, 'utf-8')) as {
-        metrics?: Array<{ source?: { type?: string } }>;
-      };
-      if (parsed?.metrics?.some((m) => m.source?.type === sourceType)) return true;
-    } catch {
-      // skip malformed criteria files
-    }
-  }
-  return false;
+/** True when any open bet's `outcomes:` block has a metric with this `source.type`. */
+export function scanOutcomesForSourceType(projectRoot: string, sourceType: string): boolean {
+  return loadBets(projectRoot).bets.some((b) => !b.closed && b.outcomes.some((m) => m.source?.type === sourceType));
 }

@@ -1,7 +1,7 @@
 ## Requirements
 
 ### Requirement: The system SHALL maintain a static registry of installable claude mods
-The system SHALL maintain a registry of "claude mods," each entry carrying an id, title, description, and either a classic `ClaudeModHookFile` (shell-command hook) or a plugin shape (manifest + `hooks.json`, optionally including a `$.ui`-based hooks module). Both `oprim init`'s mod-selection prompt and the `oprim claude-mods` command SHALL read from this single registry regardless of which shape an entry declares.
+The system SHALL maintain a registry of "claude mods," each entry carrying an id, title, description, and either a classic `ClaudeModHookFile` (shell-command hook) or a plugin shape (manifest + `hooks.json`, optionally including a `$.ui`-based hooks module). Both `oprim init`'s mod-selection prompt and the `oprim update` with `claude_mods:` command SHALL read from this single registry regardless of which shape an entry declares.
 
 #### Scenario: Registry seeded with the spec-delta-drift interceptor
 - **WHEN** the registry is read
@@ -9,52 +9,42 @@ The system SHALL maintain a registry of "claude mods," each entry carrying an id
 
 #### Scenario: Registry supports a plugin-shaped entry
 - **WHEN** a registry entry declares a plugin shape (manifest + `hooks.json`) instead of a classic `ClaudeModHookFile`
-- **THEN** the mod-selection prompt and `oprim claude-mods` list it the same as any classic-shaped entry, with no special-casing visible to the user
+- **THEN** the mod-selection prompt and `oprim update` with `claude_mods:` list it the same as any classic-shaped entry, with no special-casing visible to the user
 
 ### Requirement: oprim init SHALL prompt for mod selection when Claude Code is chosen as an agent
-When the user selects Claude Code during `oprim init`'s agent-selection prompt, the system SHALL present a second interactive multi-select prompt listing the mods in the registry, allowing the user to select zero to many.
+When the user selects Claude Code during `oprim init --advanced`'s agent-selection prompt, the system SHALL present a second interactive multi-select prompt listing the mods in the registry, allowing the user to select zero to many. Without `--advanced`, `oprim init` SHALL NOT prompt for mods: it keeps the mods listed in `claude_mods:` (none on a first run), and mods are added later by editing `claude_mods:` and running `oprim update`.
 
 #### Scenario: Claude Code selected, mods prompt appears
-- **WHEN** the user selects Claude Code during `oprim init`
+- **WHEN** the user selects Claude Code during `oprim init --advanced`
 - **THEN** a second multi-select prompt appears listing all registered mods, none pre-checked
 
 #### Scenario: Claude Code not selected, mods prompt is skipped
-- **WHEN** the user does not select Claude Code during `oprim init`
+- **WHEN** the user does not select Claude Code during `oprim init --advanced`
 - **THEN** no mods prompt appears and `claude_mods:` is not written to `oprim/config.yaml`
 
 #### Scenario: User selects zero mods
 - **WHEN** the user deselects all options on the mods prompt
 - **THEN** no hook files are installed and `oprim/config.yaml` stores `claude_mods: []`
 
-### Requirement: oprim claude-mods SHALL let an existing install select mods interactively
-The system SHALL provide an `oprim claude-mods` command that opens the same mod-selection multi-select prompt for a project with an existing Claude Code install, pre-checking mods already selected per `oprim/config.yaml`'s `claude_mods:` list.
+#### Scenario: Default init installs no mods and asks nothing
+- **GIVEN** `.claude/` exists and `oprim/config.yaml` has no `claude_mods:`
+- **WHEN** the user runs `oprim init`
+- **THEN** no mods or function-hooks prompt appears and no mod hook is installed
 
-#### Scenario: Running claude-mods on a project with no mods installed
-- **WHEN** the user runs `oprim claude-mods` on a project with `claude_mods: []` (or the key absent)
-- **THEN** the prompt lists all registered mods with none pre-checked
+### Requirement: oprim update SHALL let an existing install select mods interactively
+An existing Claude Code install SHALL change its mods by editing `claude_mods:` in `oprim/config.yaml` and running `oprim update`, which installs every listed mod, removes the hook entries of mods no longer listed, and leaves unrelated hooks alone. Unknown mod IDs SHALL be reported and skipped. There is no interactive mods command.
 
-#### Scenario: Running claude-mods on a project with mods already installed
-- **WHEN** the user runs `oprim claude-mods` on a project with `claude_mods: [spec-delta-drift-interceptor]`
-- **THEN** the prompt pre-checks the spec-delta-drift interceptor option
+#### Scenario: Add a mod to an existing install
+- **GIVEN** `claude_mods: [spec-delta-drift-interceptor]`
+- **WHEN** the user adds `cross-bet-conflict-live-check` to the list and runs `oprim update`
+- **THEN** both mods' hooks are installed and no other `.claude/settings.json` entry changes
 
-#### Scenario: Adding a mod via claude-mods
-- **WHEN** the user selects an additional mod not previously installed and confirms
-- **THEN** that mod's hook file(s) are merged into `.claude/settings.json` and its id is added to `claude_mods:` in `oprim/config.yaml`
-
-#### Scenario: Removing a mod via claude-mods
-- **WHEN** the user deselects a previously-installed mod and confirms
-- **THEN** that mod's hook entries are removed from `.claude/settings.json` without touching hooks owned by other mods or by other oprim features, and its id is removed from `claude_mods:`
-
-#### Scenario: Selecting zero mods via claude-mods
-- **WHEN** the user deselects every mod (including ones previously installed) and confirms
-- **THEN** all mod hook entries are removed from `.claude/settings.json` and `claude_mods: []` is written
-
-#### Scenario: Running claude-mods without a Claude Code install
-- **WHEN** the user runs `oprim claude-mods` on a project where `claude` is not in `oprim/config.yaml`'s `agents:` list
-- **THEN** the command exits with a non-zero code and a clear error stating Claude Code is not installed, instead of silently doing nothing
+#### Scenario: Remove a mod
+- **WHEN** the user removes a mod from `claude_mods:` and runs `oprim update`
+- **THEN** that mod's hook entries are removed and the remaining mods stay installed
 
 ### Requirement: The system SHALL detect whether CLAUDE_CODE_ENABLE_FUNCTION_HOOKS is active before installing a mod
-When the user selects at least one mod (via `oprim init`'s second prompt or `oprim claude-mods`) and confirms, the system SHALL check whether `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` is already active — either as a process environment variable or under an `env` key in `.claude/settings.json`. If it is already active, the system SHALL proceed to install the selected mod(s) without further prompting on this point.
+When the user selects at least one mod (via `oprim init`'s second prompt or `oprim update` with `claude_mods:`) and confirms, the system SHALL check whether `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` is already active — either as a process environment variable or under an `env` key in `.claude/settings.json`. If it is already active, the system SHALL proceed to install the selected mod(s) without further prompting on this point.
 
 #### Scenario: Function hooks already active
 - **GIVEN** `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` is already set (env var or `.claude/settings.json` `env` key)
@@ -83,7 +73,7 @@ Installing or removing a mod's hooks in `.claude/settings.json` SHALL only add o
 
 #### Scenario: Installing a mod alongside existing unrelated hooks
 - **GIVEN** `.claude/settings.json` already registers the `on-prompt-submit.sh`/`on-stop.sh` hooks
-- **WHEN** a mod is installed via `oprim init` or `oprim claude-mods`
+- **WHEN** a mod is installed via `oprim init` or `oprim update` with `claude_mods:`
 - **THEN** the existing hook entries remain unchanged and the mod's hook entries are added alongside them
 
 ### Requirement: Installing a plugin-shaped mod SHALL target the Claude Code plugin engine
@@ -91,11 +81,11 @@ When a selected registry entry declares a plugin shape, the system SHALL install
 
 #### Scenario: Installing a plugin-shaped mod
 - **GIVEN** a registry entry declares a plugin shape
-- **WHEN** the user selects it via `oprim init` or `oprim claude-mods` and confirms
+- **WHEN** the user selects it via `oprim init` or `oprim update` with `claude_mods:` and confirms
 - **THEN** its manifest, `hooks.json`, and any `$.ui` hooks module are written into the project's plugin directory, and `.claude/settings.json`'s `hooks` block is not modified for this mod
 
 #### Scenario: Removing a plugin-shaped mod
-- **WHEN** the user deselects a previously-installed plugin-shaped mod via `oprim claude-mods` and confirms
+- **WHEN** the user deselects a previously-installed plugin-shaped mod via `oprim update` with `claude_mods:` and confirms
 - **THEN** only that mod's plugin directory contents are removed, leaving other mods' plugin directories, other mods' classic hook entries, and oprim's own `on-prompt-submit.sh`/`on-stop.sh` hooks untouched
 
 #### Scenario: Classic-shaped mods are unaffected

@@ -2,6 +2,15 @@
 // sha256 of contents) produced by `oprim init` / `oprim update` in product mode. They were
 // recorded BEFORE portfolio mode was added and must stay unchanged: product mode is
 // byte-identical by test, not by care (see BET-075 design.md §2 and the kill criterion).
+// BET-085 re-recorded them once, deliberately: the v4 format change (bet.md frontmatter, no
+// sequence.yaml / generated views / OKF) is a 1-way door that changes product output on purpose.
+// BET-087 re-recorded the oprim-spec / oprim-archive skill and inline-block hashes: invariants
+// (`### Rule:` blocks) are a deliberate workflow-text change; nothing else in the tree moved.
+// BET-088 re-recorded them to add the project MCP config files (`.mcp.json`, `.cursor/mcp.json`,
+// `.gemini/settings.json`, `.codex/config.toml`); only those paths were added.
+// BET-089 re-recorded them for the three-skill install: oprim-why/oprim-how (SKILL.md + reference.md)
+// in every agent's skills dir (new: .agents/skills, .gemini/skills), no Claude/Cursor commands, a
+// pointer block in AGENTS.md/GEMINI.md, and hooks without the sequencing nudges.
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -54,29 +63,28 @@ export function snapshotTree(root: string): Record<string, string> {
   return out;
 }
 
-async function runInit(framework: string, okf: boolean, agents: string[] = ['claude']): Promise<void> {
+async function runInit(framework: string, agents: string[] = ['claude']): Promise<void> {
   vi.mocked(select).mockResolvedValue(framework);
-  // confirm() order: OKF opt-in, then PDR surfacing (claude), then nothing else (no mods selected)
-  vi.mocked(confirm).mockResolvedValueOnce(okf).mockResolvedValue(false);
-  const args = ['--name', 'fixture'];
+  // confirm() order: PDR surfacing (claude), then nothing else (no mods selected)
+  vi.mocked(confirm).mockResolvedValue(false);
+  // --advanced: these snapshots cover each framework choice, which only the prompt picks (BET-091)
+  const args = ['--advanced', '--name', 'fixture'];
   for (const a of agents) args.push('--agent', a);
   await initCommand().parseAsync(args, { from: 'user' });
 }
 
 describe('product-mode parity — oprim init', () => {
   for (const framework of ['openspec', 'native', 'none']) {
-    for (const okf of [false, true]) {
-      it(`init framework=${framework} okf=${okf}`, async () => {
-        await runInit(framework, okf);
-        expect(snapshotTree(tmpDir)).toMatchSnapshot();
-      });
-    }
+    it(`init framework=${framework}`, async () => {
+      await runInit(framework);
+      expect(snapshotTree(tmpDir)).toMatchSnapshot();
+    });
   }
 });
 
 describe('product-mode parity — oprim update', () => {
   it('update on an existing product workspace leaves config.yaml unchanged when schema is current', async () => {
-    await runInit('openspec', false);
+    await runInit('openspec');
     const configPath = path.join(tmpDir, 'oprim', 'config.yaml');
     const before = fs.readFileSync(configPath, 'utf-8');
 
@@ -89,7 +97,7 @@ describe('product-mode parity — oprim update', () => {
   });
 
   it('install parity: update with every agent selected', async () => {
-    await runInit('native', false, ALL_AGENTS);
+    await runInit('native', ALL_AGENTS);
     vi.mocked(select).mockResolvedValue('native');
     vi.mocked(confirm).mockReset().mockResolvedValue(false);
     await updateCommand().parseAsync([], { from: 'user' });

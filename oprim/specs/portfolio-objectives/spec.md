@@ -1,18 +1,12 @@
 ## Requirements
 
 ### Requirement: Objectives SHALL be first-class artifacts under oprim/objectives/
-An objective SHALL be a file `oprim/objectives/OBJ-NNN-<slug>.md` with a `# OBJ-NNN: <title>` heading and `## Status` (`Active` | `Achieved` | `Dropped` | `Superseded by OBJ-MMM`), `## Period` (e.g. `2027-Q1`), `## Key results` and `## Rationale` sections. With OKF frontmatter enabled it SHALL begin with a frontmatter block containing `type: objective`, `title`, `description`, `tags`, `timestamp`, `period` and `status`; with OKF disabled it SHALL have no frontmatter.
+An objective SHALL be a file `oprim/objectives/OBJ-NNN-<slug>.md` with a `# OBJ-NNN: <title>` heading and `## Status` (`Active` | `Achieved` | `Dropped` | `Superseded by OBJ-MMM`), `## Period` (e.g. `2027-Q1`), `## Key results` and `## Rationale` sections, and no frontmatter.
 
-#### Scenario: Objective file with OKF on
-- **GIVEN** a workspace with OKF frontmatter enabled
+#### Scenario: Objective file
 - **WHEN** an objective is created for "Grow repeat purchases" in 2027-Q1
 - **THEN** `oprim/objectives/OBJ-001-grow-repeat-purchases.md` exists
-- **AND** its frontmatter contains `type: objective`, `period: 2027-Q1` and `status: Active`
-
-#### Scenario: Objective file with OKF off
-- **GIVEN** a workspace with OKF frontmatter disabled
-- **WHEN** an objective is created
-- **THEN** the file starts with `# OBJ-001:` and has no frontmatter block
+- **AND** it starts with `# OBJ-001:`, has no frontmatter block, and its `## Period` is `2027-Q1` and `## Status` is `Active`
 
 ### Requirement: An oprim-objective workflow SHALL create objectives in portfolio workspaces
 A bundled `objective` workflow (schema+template, `modes: [portfolio]`) SHALL assign the next `OBJ-NNN` ID from `oprim/objectives/`, gather title, period, key results and rationale, honour `rules.objective`, and support superseding an existing objective by updating its `## Status`.
@@ -40,20 +34,20 @@ A bet MAY list objectives as `- Objectives: <ref>, <ref>` in `## Links`, where e
 - **WHEN** `oprim validate` runs
 - **THEN** it reports a required failure `objective: BET-NNN references OBJ-009, which does not exist`
 
-### Requirement: Doctor and validate SHALL warn on bets with no objective only where a portfolio exists
+### Requirement: Validate SHALL warn on bets with no objective only where a portfolio exists
 A pending bet with no resolvable `- Objectives:` entry SHALL produce a non-required warning when the workspace is in portfolio mode, or when it is a product workspace with at least one registered source whose identity declares `mode: portfolio`. Product workspaces with no portfolio source SHALL get no such warning. A bet citing only objectives whose status is `Achieved`, `Dropped` or `Superseded` SHALL produce a non-required warning naming them.
 
 #### Scenario: Product with no portfolio stays quiet
 - **GIVEN** a product workspace with no portfolio source and a bet with no Objectives line
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** no objective warning is shown
 
 #### Scenario: Portfolio bet without objective
 - **GIVEN** a portfolio workspace and a pending bet with no Objectives line
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** it shows a non-required warning `objective: BET-NNN is not linked to any objective`
 
 #### Scenario: Bet linked to a dropped objective
 - **GIVEN** a bet linked only to `OBJ-003` whose status is `Dropped`
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** it shows a non-required warning that BET-NNN serves no active objective

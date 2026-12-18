@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { mergeConfigSchema, readSpecFramework, deriveDefaultSpecFramework, mergeSpecFramework } from '../lib/config-merge';
+import {
+  mergeConfigSchema,
+  readSpecFramework,
+  deriveDefaultSpecFramework,
+  mergeSpecFramework,
+  removeTopLevelKey,
+  readWipLimit,
+  setWipLimit,
+} from '../lib/config-merge';
 
 describe('mergeConfigSchema', () => {
   it('adds context, rules, remote_context, and claude_mods to a config predating those keys', () => {
@@ -90,9 +98,9 @@ describe('deriveDefaultSpecFramework', () => {
     expect(deriveDefaultSpecFramework(content)).toBe('openspec');
   });
 
-  it('derives none when integrations.openspec.enabled is false or absent', () => {
-    expect(deriveDefaultSpecFramework('integrations:\n  openspec:\n    enabled: false\n')).toBe('none');
-    expect(deriveDefaultSpecFramework('version: 1\n')).toBe('none');
+  it('derives native (the default, PDR-005) when integrations.openspec.enabled is false or absent', () => {
+    expect(deriveDefaultSpecFramework('integrations:\n  openspec:\n    enabled: false\n')).toBe('native');
+    expect(deriveDefaultSpecFramework('version: 1\n')).toBe('native');
   });
 });
 
@@ -127,5 +135,48 @@ describe('mergeSpecFramework', () => {
 
     expect(changed).toBe(true);
     expect(content).toContain('integrations:\n  spec_framework: native\n');
+  });
+});
+
+// BET-085 — raw-text edits used by `oprim migrate` (okf: removal, wip_limits carried from sequence.yaml)
+
+describe('removeTopLevelKey', () => {
+  it('removes a block and its children, keeping the blank line before the next block', () => {
+    const before = 'version: 1\nokf:\n  enabled: true\n\nagents:\n  - claude\n';
+    expect(removeTopLevelKey(before, 'okf')).toEqual({ content: 'version: 1\n\nagents:\n  - claude\n', changed: true });
+  });
+
+  it('keeps the trailing newline when the key is last, and is a no-op when absent', () => {
+    expect(removeTopLevelKey('version: 1\nokf:\n  enabled: false\n', 'okf').content).toBe('version: 1\n');
+    expect(removeTopLevelKey('version: 1\n', 'okf')).toEqual({ content: 'version: 1\n', changed: false });
+  });
+
+  it('never matches a key that only shares the prefix', () => {
+    expect(removeTopLevelKey('okfx: 1\n', 'okf').changed).toBe(false);
+  });
+});
+
+describe('readWipLimit / setWipLimit', () => {
+  it('reads only sequencing.wip_limits fields', () => {
+    const c = 'sequencing:\n  wip_limits:\n    now: 3\n    portfolio_now: 9\nother:\n  now: 1\n';
+    expect(readWipLimit(c, 'now')).toBe(3);
+    expect(readWipLimit(c, 'portfolio_now')).toBe(9);
+    expect(readWipLimit('other:\n  wip_limits:\n    now: 1\n', 'now')).toBeUndefined();
+  });
+
+  it('creates the parents when missing, editing nothing else', () => {
+    expect(setWipLimit('version: 1\n# keep: me\n', 'now', 2).content).toBe(
+      'version: 1\n# keep: me\nsequencing:\n  wip_limits:\n    now: 2\n'
+    );
+    expect(setWipLimit('sequencing:\n  other: x\nz: 1\n', 'now', 2).content).toBe(
+      'sequencing:\n  wip_limits:\n    now: 2\n  other: x\nz: 1\n'
+    );
+  });
+
+  it('replaces an existing value or adds a sibling field, and is a no-op when equal', () => {
+    const c = 'sequencing:\n  wip_limits:\n    now: 3\nz: 1\n';
+    expect(setWipLimit(c, 'now', 4).content).toBe('sequencing:\n  wip_limits:\n    now: 4\nz: 1\n');
+    expect(setWipLimit(c, 'portfolio_now', 8).content).toBe('sequencing:\n  wip_limits:\n    portfolio_now: 8\n    now: 3\nz: 1\n');
+    expect(setWipLimit(c, 'now', 3)).toEqual({ content: c, changed: false });
   });
 });

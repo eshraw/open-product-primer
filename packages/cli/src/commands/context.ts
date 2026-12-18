@@ -93,7 +93,7 @@ function registerSubcommand(): Command {
         console.log(
           chalk.yellow('  Could not confirm this source yet: ') +
             result.error +
-            chalk.dim(' — try `oprim context list` or `oprim doctor` to retry later.')
+            chalk.dim(' — try `oprim context list` or `oprim validate` to retry later.')
         );
         return;
       }

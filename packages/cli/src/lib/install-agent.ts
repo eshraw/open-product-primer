@@ -2,14 +2,25 @@ import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { writeFile } from './scaffold';
-import { detectAvailableAgents, writeClaudeModsToConfig } from './detect';
+import { detectAvailableAgents, writeClaudeModsToConfig, readClaudeModsFromConfig } from './detect';
 import { readSpecFramework, deriveDefaultSpecFramework } from './config-merge';
-import { loadWorkflowSchema, workflowIdsFor } from './workflow-schema';
-import { readWorkspaceMode, type WorkspaceMode } from './workspace-mode';
-import { renderSkillBody, renderClaudeCommand, renderCursorCommand, renderAgentInstructions } from './workflow-renderer';
+import { readWorkspaceMode } from './workspace-mode';
+import {
+  AGENT_INSTRUCTION_FILE,
+  AGENT_SKILLS_DIR,
+  CORE_SKILLS,
+  LEGACY_CLAUDE_COMMANDS,
+  LEGACY_CURSOR_COMMANDS,
+  LEGACY_SKILL_NAMES,
+  SKILL_FILES,
+  bundledSkillFiles,
+  coreSkillsFor,
+  instructionPointer,
+  type SkillAgent,
+} from './skills';
 import { CLAUDE_MODS_REGISTRY, getClaudeMod, isPluginMod, type ClaudeModHookFile } from './claude-mods';
 
-export type Agent = 'claude' | 'cursor' | 'codex' | 'gemini' | 'poolside' | 'vibe' | 'qwen' | 'kimi' | 'dsh';
+export type Agent = SkillAgent;
 export const SUPPORTED_AGENTS: readonly Agent[] = [
   'claude',
   'cursor',
@@ -60,9 +71,14 @@ export async function promptFrameworkSelection(projectRoot: string): Promise<str
   });
 }
 
+// BET-091 — the framework a default (non --advanced) `oprim init` uses: the persisted value, else native.
+export function resolveInitSpecFramework(projectRoot: string): string {
+  return readPersistedFramework(projectRoot) ?? 'native';
+}
+
 // No-prompt resolution used where an interactive choice isn't appropriate (e.g. non-Claude
 // agent branches): the persisted value if one exists, else a default derived from the
-// project's existing openspec state.
+// project's existing openspec state — native unless OpenSpec is enabled (PDR-005).
 export function resolveSpecFramework(projectRoot: string): string {
   const persisted = readPersistedFramework(projectRoot);
   if (persisted) return persisted;
@@ -81,7 +97,7 @@ export async function promptAgentSelection(projectRoot: string): Promise<string[
   console.log('');
   const { checkbox } = await import('@inquirer/prompts');
   return checkbox({
-    message: 'Which AI tools should /oprim:* skills be installed for?',
+    message: 'Which AI tools should the oprim skills be installed for?',
     choices: [
       { name: 'Claude Code', value: 'claude', checked: detected.includes('claude') },
       { name: 'Cursor', value: 'cursor', checked: detected.includes('cursor') },
@@ -197,7 +213,12 @@ function removeModHookFromSettings(settings: Record<string, unknown>, hookFile: 
  * auto-load convention picks it up as a function-hooks plugin — settings.json is untouched for
  * these. Persists the resulting selection to oprim/config.yaml's claude_mods key.
  */
-export function applyClaudeModsSelection(projectRoot: string, selectedIds: string[], previousIds: string[]): void {
+export function applyClaudeModsSelection(
+  projectRoot: string,
+  selectedIds: string[],
+  previousIds: string[],
+  opts: { persist?: boolean } = {}
+): void {
   const claudeDir = path.join(projectRoot, '.claude');
   const hooksDir = path.join(claudeDir, 'hooks');
   const skillsDir = path.join(claudeDir, 'skills');
@@ -251,357 +272,162 @@ export function applyClaudeModsSelection(projectRoot: string, selectedIds: strin
     writeSettings(settingsPath, settings);
   }
 
-  writeClaudeModsToConfig(selectedIds, projectRoot);
+  if (opts.persist !== false) writeClaudeModsToConfig(selectedIds, projectRoot);
 }
 
-export async function promptPdrSurfacing(): Promise<boolean> {
-  const { confirm } = await import('@inquirer/prompts');
-  return confirm({ message: 'Enable proactive PDR surfacing in skills? (Y/n)', default: true });
+/** Mods whose files are on disk: a plugin mod's directory, or any of a classic mod's hook scripts. */
+export function installedClaudeMods(projectRoot: string): string[] {
+  const claudeDir = path.join(projectRoot, '.claude');
+  return CLAUDE_MODS_REGISTRY.filter((mod) =>
+    isPluginMod(mod)
+      ? fs.existsSync(path.join(claudeDir, 'skills', mod.id))
+      : mod.hookFiles.some((h) => fs.existsSync(path.join(claudeDir, 'hooks', h.filename)))
+  ).map((mod) => mod.id);
 }
 
-export async function promptOkfFrontmatter(): Promise<boolean> {
-  const { confirm } = await import('@inquirer/prompts');
-  return confirm({
-    message: 'Enable OKF (Open Knowledge Format) frontmatter on scaffolded artifacts? (y/N)',
-    default: false,
-  });
+/**
+ * BET-090 — `oprim update` makes the installed mods match `claude_mods:` in oprim/config.yaml
+ * (formerly `oprim claude-mods`): every listed mod is (re)written, every installed mod no longer
+ * listed is removed, unknown IDs are returned and skipped. The config file itself is never
+ * rewritten — it is the source.
+ */
+export function syncClaudeModsFromConfig(projectRoot: string): { applied: string[]; unknown: string[] } {
+  const listed = readClaudeModsFromConfig(projectRoot);
+  const known = listed.filter((id) => getClaudeMod(id) !== undefined);
+  const unknown = listed.filter((id) => getClaudeMod(id) === undefined);
+  const stale = installedClaudeMods(projectRoot).filter((id) => !known.includes(id));
+  applyClaudeModsSelection(projectRoot, known, stale, { persist: false });
+  return { applied: known, unknown };
 }
 
-// BET-075 — which workflows each agent surface installs is derived from the bundled schemas
-// (`order:` + agent targets + `modes:`) via workflowIdsFor(), not hard-coded per agent. See
-// packages/cli/src/workflows/. spec-authoring has no `order` and is installed separately below,
-// gated on spec_framework: native and its own `modes`.
-function specSkillEnabled(framework: string, mode: WorkspaceMode, projectRoot: string): boolean {
-  return framework === 'native' && loadWorkflowSchema('spec-authoring', projectRoot).modes.includes(mode);
+// ─── Skills (BET-089) ────────────────────────────────────────────────────────
+
+function removeSkillDir(dir: string, label: string): void {
+  let removed = false;
+  for (const file of SKILL_FILES) {
+    const p = path.join(dir, file);
+    if (fs.existsSync(p)) {
+      fs.unlinkSync(p);
+      removed = true;
+    }
+  }
+  if (!removed) return;
+  try { fs.rmdirSync(dir); } catch { /* holds a user's own files, or already gone */ }
+  console.log(chalk.dim(`  removed ${label}`));
 }
 
-export function installAgentSkills(
-  agent: Agent,
-  projectRoot: string,
-  framework = 'openspec',
-  pdrSurfacing = false
-): void {
-  const mode = readWorkspaceMode(projectRoot);
-  const specEnabled = specSkillEnabled(framework, mode, projectRoot);
+function removeLegacyFile(file: string, label: string): void {
+  if (!fs.existsSync(file)) return;
+  fs.unlinkSync(file);
+  console.log(chalk.dim(`  removed ${label}`));
+}
+
+// Everything oprim installed before BET-089 that the three skills replace — matched by fixed
+// name only, so a user's own skills and commands are never touched (INV-SKILLS-04).
+function removeLegacyInstall(agent: Agent, projectRoot: string): void {
+  const skillsRel = AGENT_SKILLS_DIR[agent];
+  for (const name of LEGACY_SKILL_NAMES) {
+    removeSkillDir(path.join(projectRoot, skillsRel, name), `retired skill ${skillsRel}/${name}/`);
+  }
   if (agent === 'claude') {
-    const claudeDir = path.join(projectRoot, '.claude');
-    const dirCreated = !fs.existsSync(claudeDir);
-
-    const skillsBase = path.join(claudeDir, 'skills');
-
-    // oprim:context skill — install when opted in, remove when opted out
-    const contextSkillPath = path.join(skillsBase, 'oprim:context', 'SKILL.md');
-    if (pdrSurfacing) {
-      writeFile(contextSkillPath, oprimContextSkill());
-      console.log(chalk.green('✓') + ' .claude/skills/oprim:context/SKILL.md');
-    } else if (fs.existsSync(contextSkillPath)) {
-      fs.unlinkSync(contextSkillPath);
-      try { fs.rmdirSync(path.dirname(contextSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .claude/skills/oprim:context/SKILL.md'));
+    const cmdsDir = path.join(projectRoot, '.claude', 'commands', 'oprim');
+    for (const file of LEGACY_CLAUDE_COMMANDS) {
+      removeLegacyFile(path.join(cmdsDir, file), `retired command .claude/commands/oprim/${file}`);
     }
-
-    // oprim skills — prepend Step 0 when opted in
-    for (const id of workflowIdsFor('claude-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.claude.skill || !schema.skillName) continue;
-      const body = renderSkillBody(id, projectRoot);
-      const skillContent = pdrSurfacing ? withContextStep(body) : body;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), skillContent);
-      console.log(chalk.green('✓') + ` .claude/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    // oprim-spec (native spec authoring) — install only when spec_framework is native, remove otherwise
-    const specSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      const specBody = renderSkillBody('spec-authoring', projectRoot);
-      const specSkillContent = pdrSurfacing ? withContextStep(specBody) : specBody;
-      writeFile(specSkillPath, specSkillContent);
-      console.log(chalk.green('✓') + ' .claude/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(specSkillPath)) {
-      fs.unlinkSync(specSkillPath);
-      try { fs.rmdirSync(path.dirname(specSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .claude/skills/oprim-spec/SKILL.md'));
-    }
-
-    // openspec skills — add/remove Step 0 in-place when they exist
+    try { fs.rmdirSync(cmdsDir); } catch { /* not empty or already gone */ }
+    // Step 0 PDR-surfacing blocks oprim once injected into OpenSpec's skills.
     for (const name of OPENSPEC_SKILL_NAMES) {
-      const skillFilePath = path.join(skillsBase, name, 'SKILL.md');
-      if (fs.existsSync(skillFilePath)) {
-        const current = fs.readFileSync(skillFilePath, 'utf-8');
-        const updated = pdrSurfacing ? addContextStepToFile(current) : removeContextStepFromFile(current);
-        if (updated !== current) {
-          fs.writeFileSync(skillFilePath, updated, 'utf-8');
-          console.log(
-            chalk.green('✓') +
-              ` .claude/skills/${name}/SKILL.md (PDR surfacing ${pdrSurfacing ? 'enabled' : 'disabled'})`
-          );
-        }
+      const file = path.join(projectRoot, '.claude', 'skills', name, 'SKILL.md');
+      if (!fs.existsSync(file)) continue;
+      const current = fs.readFileSync(file, 'utf-8');
+      const cleaned = removeContextStepFromFile(current);
+      if (cleaned !== current) {
+        fs.writeFileSync(file, cleaned, 'utf-8');
+        console.log(chalk.dim(`  removed oprim PDR step from .claude/skills/${name}/SKILL.md`));
       }
     }
-
-    const cmdsDir = path.join(claudeDir, 'commands', 'oprim');
-    for (const id of workflowIdsFor('claude-command', mode, projectRoot)) {
-      const filename = loadWorkflowSchema(id, projectRoot).claude.command as string;
-      const content = renderClaudeCommand(id, projectRoot, framework);
-      writeFile(path.join(cmdsDir, filename), content);
-      console.log(chalk.green('✓') + ` .claude/commands/oprim/${filename}`);
-    }
-
-    // BET-081 — reviewer personas as Claude subagents (.claude/agents/<name>.md). Only workflows
-    // with a `claude.agent` target and the workspace mode in `modes:` (bundled: portfolio only).
-    for (const id of workflowIdsFor('claude-agent', mode, projectRoot)) {
-      const name = loadWorkflowSchema(id, projectRoot).claude.agent as string;
-      writeFile(path.join(claudeDir, 'agents', `${name}.md`), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .claude/agents/${name}.md`);
-    }
-
-    // Tombstone cleanup: remove command wrappers deleted in v0.2.0 (bet/criteria/pdr/review
-    // became skills-only). Safe to remove this block once the user base has migrated past v0.2.0.
-    const tombstones = ['bet.md', 'criteria.md', 'pdr.md', 'review.md'];
-    for (const filename of tombstones) {
-      const filepath = path.join(cmdsDir, filename);
-      if (fs.existsSync(filepath)) {
-        fs.unlinkSync(filepath);
-        console.log(chalk.dim(`  removed legacy command .claude/commands/oprim/${filename}`));
-      }
-    }
-
-    // Tombstone: remove legacy on-skill-archive.sh (replaced by on-prompt-submit + on-stop in v0.x)
-    const legacyHookPath = path.join(claudeDir, 'hooks', 'on-skill-archive.sh');
-    if (fs.existsSync(legacyHookPath)) {
-      fs.unlinkSync(legacyHookPath);
-      console.log(chalk.dim('  removed legacy hook .claude/hooks/on-skill-archive.sh'));
-    }
-
-    // Hooks: UserPromptSubmit + Stop for co-archival coordination
-    const hooksDir = path.join(claudeDir, 'hooks');
-    writeFile(path.join(hooksDir, 'config.json'), hooksConfig(framework));
-    console.log(chalk.green('✓') + ' .claude/hooks/config.json');
-
-    const promptSubmitPath = path.join(hooksDir, 'on-prompt-submit.sh');
-    writeFile(promptSubmitPath, ON_PROMPT_SUBMIT_HOOK);
-    fs.chmodSync(promptSubmitPath, 0o755);
-    console.log(chalk.green('✓') + ' .claude/hooks/on-prompt-submit.sh');
-
-    const stopHookPath = path.join(hooksDir, 'on-stop.sh');
-    writeFile(stopHookPath, ON_STOP_HOOK);
-    fs.chmodSync(stopHookPath, 0o755);
-    console.log(chalk.green('✓') + ' .claude/hooks/on-stop.sh');
-
-    mergeClaudeSettingsHooks(claudeDir);
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .claude/ created — Claude Code will discover these files automatically.'));
-    }
-  } else if (agent === 'poolside') {
-    const poolsideDir = path.join(projectRoot, '.poolside');
-    const dirCreated = !fs.existsSync(poolsideDir);
-
-    const skillsBase = path.join(poolsideDir, 'skills');
-    for (const id of workflowIdsFor('poolside-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.poolside.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .poolside/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const poolsideSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(poolsideSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .poolside/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(poolsideSpecSkillPath)) {
-      fs.unlinkSync(poolsideSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(poolsideSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .poolside/skills/oprim-spec/SKILL.md'));
-    }
-
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, poolsideInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .poolside/ created — Poolside will discover these files automatically.'));
-    }
-  } else if (agent === 'vibe') {
-    const vibeDir = path.join(projectRoot, '.vibe');
-    const dirCreated = !fs.existsSync(vibeDir);
-
-    const skillsBase = path.join(vibeDir, 'skills');
-    for (const id of workflowIdsFor('vibe-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.vibe.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .vibe/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const vibeSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(vibeSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .vibe/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(vibeSpecSkillPath)) {
-      fs.unlinkSync(vibeSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(vibeSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .vibe/skills/oprim-spec/SKILL.md'));
-    }
-
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, vibeInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .vibe/ created — Mistral Vibe will discover these files automatically.'));
-    }
-  } else if (agent === 'qwen') {
-    const qwenDir = path.join(projectRoot, '.qwen');
-    const dirCreated = !fs.existsSync(qwenDir);
-
-    const skillsBase = path.join(qwenDir, 'skills');
-    for (const id of workflowIdsFor('qwen-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.qwen.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .qwen/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const qwenSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(qwenSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .qwen/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(qwenSpecSkillPath)) {
-      fs.unlinkSync(qwenSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(qwenSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .qwen/skills/oprim-spec/SKILL.md'));
-    }
-
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, qwenInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .qwen/ created — Qwen Code will discover these files automatically.'));
-    }
-  } else if (agent === 'dsh') {
-    const dshDir = path.join(projectRoot, '.dsh');
-    const dirCreated = !fs.existsSync(dshDir);
-
-    const skillsBase = path.join(dshDir, 'skills');
-    for (const id of workflowIdsFor('dsh-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.dsh.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .dsh/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const dshSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(dshSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .dsh/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(dshSpecSkillPath)) {
-      fs.unlinkSync(dshSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(dshSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .dsh/skills/oprim-spec/SKILL.md'));
-    }
-
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, dshInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .dsh/ created — DeepSeek Harness will discover these files automatically.'));
-    }
-  } else if (agent === 'kimi') {
-    // Kimi CLI is a split-path install: .kimi/ is the detection signal, but skills are
-    // discovered from a project-root .skills/ directory, not .kimi/skills/ — see
-    // kimi-cli-agent-support spec.
-    const kimiDir = path.join(projectRoot, '.kimi');
-    const kimiDirCreated = !fs.existsSync(kimiDir);
-    if (kimiDirCreated) {
-      fs.mkdirSync(kimiDir, { recursive: true });
-    }
-
-    const skillsBase = path.join(projectRoot, '.skills');
-    const skillsDirCreated = !fs.existsSync(skillsBase);
-    for (const id of workflowIdsFor('kimi-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.kimi.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const kimiSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(kimiSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(kimiSpecSkillPath)) {
-      fs.unlinkSync(kimiSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(kimiSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .skills/oprim-spec/SKILL.md'));
-    }
-
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, kimiInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-
-    if (kimiDirCreated) {
-      console.log(chalk.dim('  .kimi/ created — Kimi CLI will discover this directory automatically.'));
-    }
-    if (skillsDirCreated) {
-      console.log(chalk.dim('  .skills/ created — Kimi CLI will discover these files automatically.'));
-    }
-  } else if (agent === 'codex') {
-    const agentsFile = path.join(projectRoot, 'AGENTS.md');
-    writeAgentInstructionFile(agentsFile, codexInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' AGENTS.md (oprim section written)');
-  } else if (agent === 'gemini') {
-    const geminiFile = path.join(projectRoot, 'GEMINI.md');
-    writeAgentInstructionFile(geminiFile, geminiInstructions(mode, projectRoot));
-    console.log(chalk.green('✓') + ' GEMINI.md (oprim section written)');
-  } else if (agent === 'cursor') {
-    const cursorDir = path.join(projectRoot, '.cursor');
-    const dirCreated = !fs.existsSync(cursorDir);
-
-    const skillsBase = path.join(cursorDir, 'skills');
-    for (const id of workflowIdsFor('cursor-skill', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.cursor.skill || !schema.skillName) continue;
-      writeFile(path.join(skillsBase, schema.skillName, 'SKILL.md'), renderSkillBody(id, projectRoot));
-      console.log(chalk.green('✓') + ` .cursor/skills/${schema.skillName}/SKILL.md`);
-    }
-
-    const cursorSpecSkillPath = path.join(skillsBase, 'oprim-spec', 'SKILL.md');
-    if (specEnabled) {
-      writeFile(cursorSpecSkillPath, renderSkillBody('spec-authoring', projectRoot));
-      console.log(chalk.green('✓') + ' .cursor/skills/oprim-spec/SKILL.md');
-    } else if (fs.existsSync(cursorSpecSkillPath)) {
-      fs.unlinkSync(cursorSpecSkillPath);
-      try { fs.rmdirSync(path.dirname(cursorSpecSkillPath)); } catch { /* not empty or already gone */ }
-      console.log(chalk.dim('  removed .cursor/skills/oprim-spec/SKILL.md'));
-    }
-
-    const cmdsDir = path.join(cursorDir, 'commands');
-    for (const id of workflowIdsFor('cursor-command', mode, projectRoot)) {
-      const schema = loadWorkflowSchema(id, projectRoot);
-      if (!schema.cursor.command) continue;
-      const content = renderCursorCommand(id, projectRoot, framework);
-      writeFile(path.join(cmdsDir, schema.cursor.command), content);
-      console.log(chalk.green('✓') + ` .cursor/commands/${schema.cursor.command}`);
-    }
-
-    if (dirCreated) {
-      console.log(chalk.dim('  .cursor/ created — Cursor will discover these files automatically.'));
+  }
+  if (agent === 'cursor') {
+    for (const file of LEGACY_CURSOR_COMMANDS) {
+      removeLegacyFile(path.join(projectRoot, '.cursor', 'commands', file), `retired command .cursor/commands/${file}`);
     }
   }
 }
 
-// ─── PDR context surfacing ────────────────────────────────────────────────────
+export function installAgentSkills(agent: Agent, projectRoot: string, framework = 'openspec'): void {
+  const mode = readWorkspaceMode(projectRoot);
+  const skillsRel = AGENT_SKILLS_DIR[agent];
+  const skillsBase = path.join(projectRoot, skillsRel);
+  const dirCreated = !fs.existsSync(skillsBase);
+
+  removeLegacyInstall(agent, projectRoot);
+  // Kimi is detected by .kimi/ but reads skills from .skills/ — keep the detection signal.
+  if (agent === 'kimi') fs.mkdirSync(path.join(projectRoot, '.kimi'), { recursive: true });
+
+  // The three skills: identical bytes for every agent (INV-SKILLS-02).
+  const wanted = coreSkillsFor(mode, framework);
+  for (const skill of CORE_SKILLS) {
+    const dir = path.join(skillsBase, skill);
+    if (!wanted.includes(skill)) {
+      removeSkillDir(dir, `${skillsRel}/${skill}/`);
+      continue;
+    }
+    for (const [file, content] of Object.entries(bundledSkillFiles(skill))) {
+      writeFile(path.join(dir, file), content);
+    }
+    console.log(chalk.green('✓') + ` ${skillsRel}/${skill}/`);
+  }
+
+  // BET-092: the PM copilot (daily loop, comms, personas) is oprim-pm. Core never
+  // writes or removes its skills or agents (INV-PM-01).
+
+  const instructionFile = AGENT_INSTRUCTION_FILE[agent];
+  if (instructionFile) {
+    writeAgentInstructionFile(path.join(projectRoot, instructionFile), instructionPointer(wanted));
+    console.log(chalk.green('✓') + ` ${instructionFile} (oprim section written)`);
+  }
+
+  if (agent === 'claude') {
+    installClaudeHooks(path.join(projectRoot, '.claude'), framework);
+  }
+
+  if (dirCreated) {
+    console.log(chalk.dim(`  ${skillsRel}/ created — the agent discovers these skills automatically.`));
+  }
+}
+
+function installClaudeHooks(claudeDir: string, framework: string): void {
+  // Tombstone: remove legacy on-skill-archive.sh (replaced by on-prompt-submit + on-stop in v0.x)
+  const legacyHookPath = path.join(claudeDir, 'hooks', 'on-skill-archive.sh');
+  if (fs.existsSync(legacyHookPath)) {
+    fs.unlinkSync(legacyHookPath);
+    console.log(chalk.dim('  removed legacy hook .claude/hooks/on-skill-archive.sh'));
+  }
+
+  // Hooks: UserPromptSubmit + Stop for co-archival coordination
+  const hooksDir = path.join(claudeDir, 'hooks');
+  writeFile(path.join(hooksDir, 'config.json'), hooksConfig(framework));
+  console.log(chalk.green('✓') + ' .claude/hooks/config.json');
+
+  const promptSubmitPath = path.join(hooksDir, 'on-prompt-submit.sh');
+  writeFile(promptSubmitPath, ON_PROMPT_SUBMIT_HOOK);
+  fs.chmodSync(promptSubmitPath, 0o755);
+  console.log(chalk.green('✓') + ' .claude/hooks/on-prompt-submit.sh');
+
+  const stopHookPath = path.join(hooksDir, 'on-stop.sh');
+  writeFile(stopHookPath, ON_STOP_HOOK);
+  fs.chmodSync(stopHookPath, 0o755);
+  console.log(chalk.green('✓') + ' .claude/hooks/on-stop.sh');
+
+  mergeClaudeSettingsHooks(claudeDir);
+}
+
+// ─── Legacy PDR-surfacing cleanup ─────────────────────────────────────────────
 
 const CTX_STEP_START = '<!-- oprim:context:start -->';
 const CTX_STEP_END = '<!-- oprim:context:end -->';
 
-export const OPRIM_CONTEXT_SKILL_STEP = `## Step 0: Check relevant product decisions
-Invoke the \`oprim:context\` skill using the Skill tool. If matching PDRs are surfaced, review them before proceeding. If no PDRs match or \`oprim/decisions/\` is empty, the skill exits silently — continue to Step 1 immediately.`;
-
-// Openspec skill names whose files are managed by the openspec CLI and modified in-place by oprim
+// OpenSpec skills oprim used to inject a Step 0 block into (removed on update since BET-089).
 const OPENSPEC_SKILL_NAMES = [
   'openspec-propose',
   'openspec-apply-change',
@@ -609,44 +435,8 @@ const OPENSPEC_SKILL_NAMES = [
   'openspec-archive-change',
 ] as const;
 
-// Insert Step 0 into an oprim skill string (written fresh each time — no markers needed)
-function withContextStep(content: string): string {
-  const lines = content.split('\n');
-  let closingDash = -1;
-  let dashCount = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim() === '---') {
-      dashCount++;
-      if (dashCount === 2) { closingDash = i; break; }
-    }
-  }
-  if (closingDash === -1) return OPRIM_CONTEXT_SKILL_STEP + '\n\n' + content;
-  const front = lines.slice(0, closingDash + 1).join('\n');
-  const body = lines.slice(closingDash + 1).join('\n').trimStart();
-  return `${front}\n\n${OPRIM_CONTEXT_SKILL_STEP}\n\n${body}`;
-}
-
-// Idempotently add Step 0 to an openspec skill file (read-modify-write)
-function addContextStepToFile(content: string): string {
-  if (content.includes(CTX_STEP_START)) return content; // already present
-  const lines = content.split('\n');
-  let closingDash = -1;
-  let dashCount = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim() === '---') {
-      dashCount++;
-      if (dashCount === 2) { closingDash = i; break; }
-    }
-  }
-  const block = `${CTX_STEP_START}\n${OPRIM_CONTEXT_SKILL_STEP}\n${CTX_STEP_END}`;
-  if (closingDash === -1) return block + '\n\n' + content;
-  const front = lines.slice(0, closingDash + 1).join('\n');
-  const body = lines.slice(closingDash + 1).join('\n').trimStart();
-  return `${front}\n\n${block}\n\n${body}`;
-}
-
-// Remove Step 0 block from an openspec skill file (read-modify-write)
-function removeContextStepFromFile(content: string): string {
+// Remove the Step 0 block from an openspec skill file (read-modify-write)
+export function removeContextStepFromFile(content: string): string {
   const s = content.indexOf(CTX_STEP_START);
   if (s === -1) return content;
   const e = content.indexOf(CTX_STEP_END, s);
@@ -656,120 +446,7 @@ function removeContextStepFromFile(content: string): string {
   return before + after;
 }
 
-// The oprim:context skill (PDR-surfacing lookup) is install-time plumbing tied to the
-// pdrSurfacing toggle, not a forkable workflow artifact — it stays a small literal here
-// rather than moving into the declarative workflow-schema system.
-function oprimContextSkill(): string {
-  return `---
-name: oprim:context
-description: Surface relevant product decisions from oprim/decisions/ by keyword-matching against the current conversation — invoke at the start of any oprim or openspec workflow when PDR surfacing is enabled
----
 
-Scan \`oprim/decisions/\` and surface PDRs that match keywords from the current conversation.
-
-## Steps
-
-### 1. Check for decisions
-Scan \`oprim/decisions/\` for files matching \`PDR-*.md\`. If the directory is empty or contains no PDR files, exit silently — produce no output and return immediately.
-
-### 2. Extract keywords
-From the current conversation context, extract 3–10 topic keywords: bet IDs referenced (e.g. \`BET-007\`), capability names, filenames mentioned, subject-area nouns. Focus on the most specific and distinctive terms.
-
-### 3. Match PDRs
-For each PDR file: read the filename and the first 25 lines (to capture title, status, and context). A PDR is relevant if any keyword appears in the filename, title (\`# PDR-NNN: ...\`), or body text (case-insensitive).
-
-### 4. Report or exit silently
-If one or more PDRs match:
-
-**Relevant product decisions:**
-- PDR-NNN: <title> — <Status> (\`oprim/decisions/PDR-NNN-<slug>.md\`)
-
-List each match on its own line, then return — the invoking skill continues to its next step.
-
-If no PDRs match: exit silently — produce no output.
-`;
-}
-
-// ─── Bundled skill/command exports (bundled defaults, no project overrides — used by tests
-// and oprim doctor's skill-drift check; installAgentSkills() itself resolves overrides
-// per-project via workflow-schema.ts/workflow-renderer.ts) ────────────────────────────────
-
-export const CLAUDE_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('claude-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const CLAUDE_COMMANDS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('claude-command', 'product').map((id) => [
-    loadWorkflowSchema(id).claude.command as string,
-    renderClaudeCommand(id),
-  ])
-);
-
-/** BET-081 — bundled Claude subagent bodies for a mode, keyed by agent name (portfolio personas). */
-export function claudeAgents(mode: WorkspaceMode): Record<string, string> {
-  return Object.fromEntries(
-    workflowIdsFor('claude-agent', mode).map((id) => [
-      loadWorkflowSchema(id).claude.agent as string,
-      renderSkillBody(id, undefined, { mode, askFirst: {} }),
-    ])
-  );
-}
-
-export const POOLSIDE_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('poolside-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const VIBE_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('vibe-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const QWEN_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('qwen-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const KIMI_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('kimi-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const DSH_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('dsh-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const CURSOR_SKILLS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('cursor-skill', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.skillName as string, renderSkillBody(id)];
-  })
-);
-
-export const CURSOR_COMMANDS: Record<string, string> = Object.fromEntries(
-  workflowIdsFor('cursor-command', 'product').map((id) => {
-    const schema = loadWorkflowSchema(id);
-    return [schema.cursor.command as string, renderCursorCommand(id)];
-  })
-);
-
-export function specAuthoringSkill(): string {
-  return renderSkillBody('spec-authoring');
-}
 
 // ─── Hook scripts: co-archival coordination ──────────────────────────────────
 
@@ -788,38 +465,24 @@ function hooksConfig(framework: string): string {
 }
 
 const ON_PROMPT_SUBMIT_HOOK = `#!/usr/bin/env bash
-# UserPromptSubmit hook: detects lifecycle slash commands and sets pending flags.
+# UserPromptSubmit hook: detects an OpenSpec archive and sets a pending flag.
 
 archive_flag=".claude/hooks/.archive-pending"
-nudge_flag=".claude/hooks/.sequence-nudge"
 
 input=$(cat)
 
-# Archive co-archival detection
 if printf '%s' "$input" | grep -qE '"prompt"[[:space:]]*:[[:space:]]*"[^"]*(opsx:archive|openspec-archive-change)'; then
   prompt=$(printf '%s' "$input" | grep -oE '"prompt"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"prompt"[[:space:]]*:[[:space:]]*"//;s/"$//')
   arg=$(printf '%s' "$prompt" | sed 's|^[[:space:]]*/[^[:space:]]* *||' | awk '{print $1}' | sed 's|^@||' | sed 's|.*/changes/||' | sed 's|/$||' | xargs 2>/dev/null || true)
   printf '%s' "$arg" > "$archive_flag"
 fi
-
-# Bet creation detection
-if printf '%s' "$input" | grep -qE '"prompt"[[:space:]]*:[[:space:]]*"[^"]*oprim:bet'; then
-  printf 'bet-created' > "$nudge_flag"
-fi
-
-# Bet promotion detection
-if printf '%s' "$input" | grep -qE '"prompt"[[:space:]]*:[[:space:]]*"[^"]*oprim:promote'; then
-  printf 'bet-promoted' > "$nudge_flag"
-fi
 `;
 
 const ON_STOP_HOOK = `#!/usr/bin/env bash
-# Stop hook: archive co-archival coordination and sequencing nudges.
+# Stop hook: archive co-archival coordination.
 
 archive_flag=".claude/hooks/.archive-pending"
-nudge_flag=".claude/hooks/.sequence-nudge"
 
-# --- Archive co-archival block ---
 if [ -f "$archive_flag" ]; then
   change=$(tr -d '[:space:]' < "$archive_flag")
 
@@ -836,38 +499,10 @@ if [ -f "$archive_flag" ]; then
       if [ -f "$proposal" ]; then
         bet_id=$(grep -oE 'BET-[0-9]+' "$proposal" | head -1)
         if [ -n "$bet_id" ]; then
-          printf '{"decision":"block","reason":"The openspec change '''%s''' was just archived. Its proposal.md references %s. Please invoke \`/oprim:archive %s\` to co-archive the linked bet."}\\n' "$change" "$bet_id" "$bet_id"
+          printf '{"decision":"block","reason":"The openspec change '''%s''' was just archived. Its proposal.md references %s. Use the oprim-why skill to close %s as done."}\\n' "$change" "$bet_id" "$bet_id"
           exit 0
         fi
       fi
-    fi
-  fi
-fi
-
-# --- Sequencing nudge from lifecycle event ---
-if [ -f "$nudge_flag" ]; then
-  context=$(cat "$nudge_flag")
-  rm -f "$nudge_flag"
-
-  case "$context" in
-    bet-created)
-      printf '\\n💡 A new bet was added to your backlog. Run \`/oprim:sequence\` to check if it should be pulled into Now or Next.\\n'
-      ;;
-    bet-promoted)
-      printf '\\n💡 A bet was promoted to an OpenSpec change. Run \`/oprim:sequence\` to verify the board reflects this.\\n'
-      ;;
-  esac
-fi
-
-# --- Open Now slot check ---
-if [ -f "oprim/sequence.yaml" ]; then
-  wip_limit=$(awk '/^wip_limits:/{in_wip=1} in_wip && /^  now:/{print $2; exit} /^[^ ]/{in_wip=0}' oprim/sequence.yaml 2>/dev/null)
-  now_count=$(awk '/^now:/{in_now=1; next} in_now && /^[^ ]/{in_now=0} in_now && /^  - id:/{count++} END{print count+0}' oprim/sequence.yaml 2>/dev/null)
-  next_count=$(awk '/^next:/{in_next=1; next} in_next && /^[^ ]/{in_next=0} in_next && /^  - id:/{count++} END{print count+0}' oprim/sequence.yaml 2>/dev/null)
-
-  if [ -n "$wip_limit" ] && [ -n "$now_count" ] && [ -n "$next_count" ]; then
-    if [ "$now_count" -lt "$wip_limit" ] 2>/dev/null && [ "$next_count" -gt 0 ] 2>/dev/null; then
-      printf '\\n💡 Now lane has capacity (%s/%s). Run \`/oprim:sequence\` to pull something from Next.\\n' "$now_count" "$wip_limit"
     fi
   fi
 fi
@@ -933,7 +568,7 @@ function mergeClaudeSettingsHooks(claudeDir: string): void {
   console.log(chalk.green('✓') + ' .claude/settings.json (UserPromptSubmit + Stop hooks registered)');
 }
 
-// ─── Instruction-file helpers (Codex / Gemini CLI) ────────────────────────────
+// ─── Instruction-file helpers (AGENTS.md / GEMINI.md) ─────────────────────────
 
 const OPRIM_START = '<!-- oprim:start -->';
 const OPRIM_END = '<!-- oprim:end -->';
@@ -955,32 +590,4 @@ export function writeAgentInstructionFile(filePath: string, section: string): vo
     const separator = existing.endsWith('\n') ? '\n' : '\n\n';
     fs.writeFileSync(filePath, existing + separator + delimited + '\n', 'utf-8');
   }
-}
-
-export function codexInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function geminiInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function poolsideInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function vibeInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function qwenInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function kimiInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
-}
-
-export function dshInstructions(mode: WorkspaceMode = 'product', projectRoot?: string): string {
-  return renderAgentInstructions(mode, projectRoot);
 }

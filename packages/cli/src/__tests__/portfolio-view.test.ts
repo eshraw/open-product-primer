@@ -7,9 +7,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildPortfolioView } from '../lib/portfolio/view';
 import { renderPortfolioTerminal, renderPortfolioMarkdown } from '../lib/portfolio/render';
 import { checkPortfolioWip } from '../lib/portfolio/wip';
-import { extractReviewDate, extractLinks, resolveBetDecisionPath } from '../lib/bet-meta';
+import { extractReviewDate, extractLinks, resolveBetFile } from '../lib/bet-meta';
 import type { Check } from '../lib/integrity';
-import { ovwCommand } from '../commands/ovw';
+import { statusCommand } from '../commands/status';
 
 let tmpRoot: string;
 let portfolio: string;
@@ -46,18 +46,26 @@ interface BetFixture {
 
 interface WorkspaceFixture {
   name: string;
+  /**
+   * The board, written sequence.yaml-style for readability. A v4 workspace (the default) gets it
+   * translated into each bet's frontmatter (lane, rank, blocked_by) and wip_limits into config.yaml;
+   * `layout: 'v3'` writes it verbatim as a not-yet-migrated product (read-only for a portfolio).
+   */
   sequence: string;
+  layout?: 'v3';
   bets?: Record<string, BetFixture>; // dir name → fixture
   archived?: string[];
   objectives?: Record<string, string>; // file → status
 }
 
-function decision(id: string, f: BetFixture): string {
+const LANES = ['now', 'next', 'later', 'backlog'] as const;
+
+function decision(id: string, f: BetFixture, title = '', v3 = false): string {
   return [
-    `# Decision: ${id}`,
+    `# Decision: ${id}${title ? ` ${title}` : ''}`,
     '',
     '## Status',
-    '- Decision: Build now',
+    ...(v3 ? ['- Decision: Build now'] : []),
     `- Review date: ${f.review ?? 'YYYY-MM-DD'}`,
     '',
     '## Links',
@@ -70,26 +78,82 @@ function decision(id: string, f: BetFixture): string {
   ].join('\n');
 }
 
+const OUTCOMES_FM = [
+  'outcomes:',
+  '  - id: refunds_rate',
+  '    name: Refund rate',
+  '    baseline: 0.1',
+  '    target: 0.05',
+  '    timeframe: 30 days post-launch',
+  '    source: { type: amplitude, definition: { event: refund, aggregation: unique_users } }',
+].join('\n');
+
+/** Writes one v4 bet (open unless `closed`) and returns its directory. */
+function writeV4Bet(
+  root: string,
+  dirName: string,
+  state: { lane?: string; rank?: number; blocked_by?: string[]; title?: string; closed?: boolean },
+  f: BetFixture = {}
+): string {
+  const dir = path.join(root, 'oprim', 'bets', ...(state.closed ? ['_closed'] : []), dirName);
+  fs.mkdirSync(dir, { recursive: true });
+  const fm = state.closed
+    ? ['status: done', 'blocked_by: []']
+    : ['status: decided', `lane: ${state.lane ?? 'backlog'}`, `rank: ${state.rank ?? 10}`, `blocked_by: [${(state.blocked_by ?? []).join(', ')}]`];
+  if (f.criteria) fm.push(OUTCOMES_FM);
+  fs.writeFileSync(path.join(dir, 'bet.md'), `---\n${fm.join('\n')}\n---\n${decision(dirName.slice(0, 7), f, state.title)}`);
+  return dir;
+}
+
+/** The `sequencing:` block for config.yaml carrying a fixture's wip_limits ('' when it has none). */
+function sequencingConfig(sequence: string): string {
+  const parsed = (yaml.load(sequence) ?? {}) as Record<string, any>;
+  return parsed.wip_limits ? yaml.dump({ sequencing: { wip_limits: parsed.wip_limits } }) : '';
+}
+
 function writeWorkspace(dir: string, f: WorkspaceFixture): void {
   fs.mkdirSync(path.join(dir, '.oprim-context'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.oprim-context', 'context.yaml'), `name: ${f.name}\nversion: "1"\n`);
-  fs.mkdirSync(path.join(dir, 'oprim'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'oprim', 'sequence.yaml'), f.sequence);
-  for (const [bet, bf] of Object.entries(f.bets ?? {})) {
-    const betDir = path.join(dir, 'oprim', 'bets', 'pending', bet);
-    fs.mkdirSync(betDir, { recursive: true });
-    fs.writeFileSync(path.join(betDir, 'bet-decision.md'), decision(bet.slice(0, 7), bf));
-    if (bf.criteria) fs.writeFileSync(path.join(betDir, 'criteria.yaml'), 'criteria: []\n');
-  }
-  for (const bet of f.archived ?? []) {
-    const betDir = path.join(dir, 'oprim', 'bets', 'archived', bet);
-    fs.mkdirSync(betDir, { recursive: true });
-    fs.writeFileSync(path.join(betDir, 'bet-decision.md'), '# archived\n');
-  }
+  fs.mkdirSync(path.join(dir, 'oprim', 'bets'), { recursive: true });
   for (const [file, status] of Object.entries(f.objectives ?? {})) {
     fs.mkdirSync(path.join(dir, 'oprim', 'objectives'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'oprim', 'objectives', file), `# ${file.slice(0, 7)}: Objective\n\n## Status\n${status}\n`);
   }
+
+  if (f.layout === 'v3') {
+    fs.writeFileSync(path.join(dir, 'oprim', 'sequence.yaml'), f.sequence);
+    for (const [bet, bf] of Object.entries(f.bets ?? {})) {
+      const betDir = path.join(dir, 'oprim', 'bets', 'pending', bet);
+      fs.mkdirSync(betDir, { recursive: true });
+      fs.writeFileSync(path.join(betDir, 'bet-decision.md'), decision(bet.slice(0, 7), bf, '', true));
+      // A v3 product's legacy criteria.yaml is read (read-only) as the bet's outcomes.
+      if (bf.criteria) fs.writeFileSync(path.join(betDir, 'criteria.yaml'), OUTCOMES_FM.replace(/^outcomes:/, 'metrics:') + '\n');
+    }
+    for (const bet of f.archived ?? []) {
+      const betDir = path.join(dir, 'oprim', 'bets', 'archived', bet);
+      fs.mkdirSync(betDir, { recursive: true });
+      fs.writeFileSync(path.join(betDir, 'bet-decision.md'), '# archived\n');
+    }
+    return;
+  }
+
+  fs.writeFileSync(path.join(dir, 'oprim', 'config.yaml'), `version: 1\n${sequencingConfig(f.sequence)}`);
+  const parsed = (yaml.load(f.sequence) ?? {}) as Record<string, any>;
+  const bets = { ...(f.bets ?? {}) };
+  const dirFor = (id: string): string => Object.keys(bets).find((d) => d === id || d.startsWith(`${id}-`)) ?? id;
+  const boarded = new Set<string>();
+  for (const lane of LANES) {
+    ((parsed[lane] ?? []) as Array<{ id: string; title?: string; blocked_by?: string[] }>).forEach((e, i) => {
+      const dirName = dirFor(e.id);
+      boarded.add(dirName);
+      writeV4Bet(dir, dirName, { lane, rank: (i + 1) * 10, blocked_by: e.blocked_by, title: e.title }, bets[dirName]);
+    });
+  }
+  let rank = 1000;
+  for (const [dirName, bf] of Object.entries(bets)) {
+    if (!boarded.has(dirName)) writeV4Bet(dir, dirName, { lane: 'backlog', rank: (rank += 10) }, bf);
+  }
+  for (const bet of f.archived ?? []) writeV4Bet(dir, bet, { closed: true });
 }
 
 function localProduct(f: WorkspaceFixture): string {
@@ -112,7 +176,6 @@ function gitProduct(f: WorkspaceFixture): string {
 interface PortfolioFixture extends Omit<WorkspaceFixture, 'name'> {
   products: Array<{ source: string; owner?: string; squad?: string; status?: string }>;
   sources: Array<{ name: string; path?: string; git?: string }>;
-  okf?: boolean;
   mode?: 'portfolio' | null;
 }
 
@@ -120,14 +183,13 @@ function writePortfolio(f: PortfolioFixture): void {
   writeWorkspace(portfolio, { ...f, name: 'acme' });
   const cfg = yaml.dump(
     {
-      okf: { enabled: f.okf ?? false },
       remote_context: { enabled: true, sources: f.sources },
       products: f.products,
     },
     { lineWidth: -1 }
   );
   const mode = f.mode === null ? '' : 'mode: portfolio\n';
-  fs.writeFileSync(path.join(portfolio, 'oprim', 'config.yaml'), `version: 1\n${mode}${cfg}`);
+  fs.writeFileSync(path.join(portfolio, 'oprim', 'config.yaml'), `version: 1\n${mode}${cfg}${sequencingConfig(f.sequence)}`);
 }
 
 /** Two products, the spec's scenarios: checkout Now 2/2, search Now 1/3, an out-of-order dependency. */
@@ -219,12 +281,13 @@ describe('bet-meta', () => {
     expect(links.get('pdrs')).toEqual(['None']);
   });
 
-  it('never matches BET-01 against BET-012', () => {
-    const dir = path.join(tmpRoot, 'bets');
-    fs.mkdirSync(path.join(dir, 'BET-012-x'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'BET-012-x', 'bet-decision.md'), '#');
-    expect(resolveBetDecisionPath(dir, 'BET-01')).toBeNull();
-    expect(resolveBetDecisionPath(dir, 'BET-012')).toContain('BET-012-x');
+  it('never matches BET-01 against BET-012, and finds closed bets', () => {
+    const root = path.join(tmpRoot, 'ws');
+    writeV4Bet(root, 'BET-012-x', {});
+    writeV4Bet(root, 'BET-020-y', { closed: true });
+    expect(resolveBetFile(root, 'BET-01')).toBeNull();
+    expect(resolveBetFile(root, 'BET-012')).toBe(path.join(root, 'oprim', 'bets', 'BET-012-x', 'bet.md'));
+    expect(resolveBetFile(root, 'BET-020')).toBe(path.join(root, 'oprim', 'bets', '_closed', 'BET-020-y', 'bet.md'));
   });
 });
 
@@ -257,20 +320,39 @@ describe('buildPortfolioView', () => {
     expect(renderPortfolioTerminal(view)).toContain('  checkout:BET-031 (now) blocked by search:BET-014 (later)');
   });
 
-  it('accepts a blocker in now/next or archived', () => {
+  it('accepts a blocker in now/next or closed', () => {
     standardFixture();
-    // Move search:BET-014 to next and add an archived blocker.
-    const searchSeq = path.join(tmpRoot, 'search', 'oprim', 'sequence.yaml');
-    fs.writeFileSync(
-      searchSeq,
-      'now:\n  - id: BET-020\n    title: Facets\nnext:\n  - id: BET-014\n    title: Index rebuild\n'
-    );
-    fs.mkdirSync(path.join(portfolio, 'oprim', 'bets', 'archived', 'BET-005-done'), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmpRoot, 'checkout', 'oprim', 'sequence.yaml'),
-      'now:\n  - id: BET-031\n    title: W\n    blocked_by: [search:BET-014, acme:BET-005]\n'
-    );
+    // Move search:BET-014 to next and add a closed portfolio blocker.
+    fs.rmSync(path.join(tmpRoot, 'search', 'oprim', 'bets'), { recursive: true });
+    writeV4Bet(path.join(tmpRoot, 'search'), 'BET-020-facets', { lane: 'now', title: 'Facets' });
+    writeV4Bet(path.join(tmpRoot, 'search'), 'BET-014-index', { lane: 'next', title: 'Index rebuild' });
+    writeV4Bet(portfolio, 'BET-005-done', { closed: true });
+    writeV4Bet(path.join(tmpRoot, 'checkout'), 'BET-031-wallet', { lane: 'now', title: 'W', blocked_by: ['search:BET-014', 'acme:BET-005'] });
     expect(buildPortfolioView(portfolio, TODAY).dependencies).toEqual([]);
+  });
+
+  it('reads a product that has not migrated (v3 layout) read-only', () => {
+    standardFixture();
+    const before = fs.readdirSync(path.join(tmpRoot, 'search', 'oprim'));
+    fs.rmSync(path.join(tmpRoot, 'search'), { recursive: true });
+    localProduct({
+      name: 'search',
+      layout: 'v3',
+      sequence: 'wip_limits:\n  now: 3\nnow:\n  - id: BET-020\n    title: Facets\nlater:\n  - id: BET-014\n    title: Index rebuild\n',
+      bets: { 'BET-020-facets': { objectives: 'acme:OBJ-001' }, 'BET-014-index': {} },
+      archived: ['BET-009-old'],
+    });
+    const snapshot = JSON.stringify(fs.readdirSync(path.join(tmpRoot, 'search', 'oprim'), { recursive: true }));
+    const view = buildPortfolioView(portfolio, TODAY);
+    expect(view.products.find((p) => p.name === 'search')).toMatchObject({
+      load: { now: 1, limit: 3 },
+      now: [{ id: 'BET-020', title: 'Facets' }],
+    });
+    // checkout:BET-031 is still blocked by search:BET-014 in later.
+    expect(view.dependencies[0]).toMatchObject({ blocker: 'search:BET-014', blockerState: 'later' });
+    // nothing was written to the v3 product
+    expect(JSON.stringify(fs.readdirSync(path.join(tmpRoot, 'search', 'oprim'), { recursive: true }))).toBe(snapshot);
+    expect(before).toContain('bets');
   });
 
   it('reports objective coverage, counting delegated bets', () => {
@@ -286,18 +368,15 @@ describe('buildPortfolioView', () => {
   it('covers an objective through "Delegated to" when the delegate is in flight', () => {
     standardFixture();
     // BET-011 (Later, OBJ-002) delegates to checkout:BET-033, which is in Next.
-    fs.writeFileSync(
-      path.join(portfolio, 'oprim', 'bets', 'pending', 'BET-011-marketplace', 'bet-decision.md'),
-      decision('BET-011', { objectives: 'OBJ-002', delegatedTo: 'checkout:BET-033' })
-    );
+    writeV4Bet(portfolio, 'BET-011-marketplace', { lane: 'later', title: 'Marketplace' }, { objectives: 'OBJ-002', delegatedTo: 'checkout:BET-033' });
     expect(buildPortfolioView(portfolio, TODAY).coverage.objectivesWithoutFlight).toEqual([]);
   });
 
-  it('reports overdue reviews and promoted bets missing criteria', () => {
+  it('reports overdue reviews and promoted bets missing outcomes', () => {
     standardFixture();
     const view = buildPortfolioView(portfolio, TODAY);
     expect(view.hygiene.overdueReviews).toEqual([{ ref: 'checkout:BET-031', date: '2027-01-05' }]);
-    expect(view.hygiene.missingCriteria).toEqual(['checkout:BET-031']);
+    expect(view.hygiene.missingOutcomes).toEqual(['checkout:BET-031']);
     expect(renderPortfolioTerminal(view)).toContain('  checkout:BET-031 review overdue (2027-01-05)');
   });
 
@@ -349,21 +428,9 @@ describe('buildPortfolioView', () => {
 // ─── markdown ────────────────────────────────────────────────────────────────
 
 describe('renderPortfolioMarkdown', () => {
-  it('starts with parseable OKF frontmatter listing every section when OKF is on', () => {
+  it('is plain markdown tables with no frontmatter', () => {
     standardFixture();
-    const md = renderPortfolioMarkdown(buildPortfolioView(portfolio, TODAY), true);
-    expect(md.startsWith('---\n')).toBe(true);
-    const fm = yaml.load(md.split('---\n')[1]) as Record<string, any>;
-    expect(fm.type).toBe('portfolio-view');
-    expect(fm.timestamp).toBe(TODAY);
-    expect(fm.products.map((p: any) => p.name)).toEqual(['portfolio', 'checkout', 'search']);
-    expect(Array.isArray(fm.dependencies) && Array.isArray(fm.coverage) && Array.isArray(fm.hygiene)).toBe(true);
-    expect(fm.coverage).toContainEqual({ kind: 'objective-without-flight', ref: 'OBJ-002' });
-  });
-
-  it('is plain markdown tables when OKF is off', () => {
-    standardFixture();
-    const md = renderPortfolioMarkdown(buildPortfolioView(portfolio, TODAY), false);
+    const md = renderPortfolioMarkdown(buildPortfolioView(portfolio, TODAY));
     expect(md.startsWith('# Portfolio view')).toBe(true);
     expect(md).toContain('| checkout | now 2/2 | active | now | BET-031 | Wallet checkout |');
     expect(md).toContain('| checkout:BET-031 | now | search:BET-014 | later | out-of-order |');
@@ -415,7 +482,7 @@ describe('checkPortfolioWip', () => {
 
 // ─── command ─────────────────────────────────────────────────────────────────
 
-describe('oprim ovw --portfolio', () => {
+describe('oprim status --portfolio (formerly ovw --portfolio)', () => {
   let out: string[];
   let err: string[];
 
@@ -425,15 +492,19 @@ describe('oprim ovw --portfolio', () => {
     err = [];
     vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => void out.push(a.map(String).join(' ')));
     vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void err.push(a.map(String).join(' ')));
-    vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
-    await ovwCommand().parseAsync(args, { from: 'user' });
+    process.exitCode = undefined;
+    await statusCommand().parseAsync(args, { from: 'user' });
   }
+
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
 
   it('exits non-zero outside portfolio mode', async () => {
     standardFixture({ mode: null });
     await run(['--portfolio']);
     expect(err).toEqual(['--portfolio requires mode: portfolio in oprim/config.yaml']);
-    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(process.exitCode).toBe(1);
   });
 
   it('prints JSON with the view keys', async () => {
@@ -444,16 +515,18 @@ describe('oprim ovw --portfolio', () => {
   });
 
   it('writes oprim/portfolio-view.md', async () => {
-    standardFixture({ okf: true });
+    standardFixture();
     await run(['--portfolio', '--write']);
     const md = fs.readFileSync(path.join(portfolio, 'oprim', 'portfolio-view.md'), 'utf-8');
-    expect(md.startsWith('---\ntype: portfolio-view\n')).toBe(true);
+    expect(md.startsWith('# Portfolio view')).toBe(true);
     expect(out).toEqual(['Written: oprim/portfolio-view.md']);
   });
 
-  it('rejects --json without --portfolio', async () => {
+  it('rejects --write without --portfolio', async () => {
     standardFixture();
-    await run(['--json']);
+    await run(['--write']);
     expect(err[0]).toContain('only supported with --portfolio');
+    expect(process.exitCode).toBe(1);
+    expect(fs.existsSync(path.join(portfolio, 'oprim', 'portfolio-view.md'))).toBe(false);
   });
 });

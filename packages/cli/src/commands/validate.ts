@@ -1,60 +1,39 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { type Check, checkSequenceIntegrity, checkSkillVersionDrift } from '../lib/integrity';
-import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts } from '../lib/validate-checks';
-import { foldDelta, resolveBetDirectory } from '../lib/spec-delta';
-import { runWorkspaceModeChecks } from '../lib/portfolio/checks';
-import { checkCrossProductRefs, RefResolver } from '../lib/portfolio/refs';
-import { checkObjectiveLinks } from '../lib/portfolio/objectives';
-import { checkPortfolioWip } from '../lib/portfolio/wip';
-import { checkDelegationLinks } from '../lib/portfolio/delegation';
-import { readWorkspaceMode } from '../lib/workspace-mode';
-
-function runChecks(projectRoot: string): Check[] {
-  const checks: Check[] = [];
-  runWorkspaceModeChecks(projectRoot, checks);
-  checkSequenceIntegrity(projectRoot, checks);
-  const resolver = new RefResolver(projectRoot);
-  checkCrossProductRefs(projectRoot, checks, resolver);
-  checkObjectiveLinks(projectRoot, checks, resolver);
-  if (readWorkspaceMode(projectRoot) === 'portfolio') {
-    checkPortfolioWip(projectRoot, checks, resolver);
-    checkDelegationLinks(projectRoot, checks, resolver);
-  }
-  checkSkillVersionDrift(projectRoot, checks);
-  checkBetDefinitionOfDone(projectRoot, checks);
-  checkSpecDeltaDrift(projectRoot, checks);
-  checkCrossBetConflicts(projectRoot, checks);
-  return checks;
-}
+import { type Check } from '../lib/integrity';
+import { foldDelta } from '../lib/spec-delta';
+import { resolveBetDir } from '../lib/bets';
+import { runValidateChecks, validateShouldFail } from '../lib/validate-run';
 
 function printReport(checks: Check[]): void {
   console.log(chalk.bold('oprim validate') + '\n');
 
   for (const check of checks) {
-    const icon = check.pass ? chalk.green('✓') : check.required ? chalk.red('✗') : chalk.yellow('○');
+    const icon = check.pass ? chalk.green('✓') : check.info ? chalk.blue('ℹ') : check.required ? chalk.red('✗') : chalk.yellow('○');
     const label = check.pass ? chalk.white(check.name) : chalk.gray(check.name);
     const note = check.note ? chalk.dim(`  (${check.note})`) : '';
     console.log(`  ${icon} ${label}${note}`);
   }
 
-  const passed = checks.filter((c) => c.pass).length;
-  console.log(`\n${passed}/${checks.length} checks passed.`);
+  // Info checks (BET-088) are reported but never counted as pass or fail.
+  const counted = checks.filter((c) => !c.info);
+  const passed = counted.filter((c) => c.pass).length;
+  console.log(`\n${passed}/${counted.length} checks passed.`);
 }
 
 function runDiff(projectRoot: string, betIdInput: string): void {
-  const betsDir = path.join(projectRoot, 'oprim', 'bets', 'pending');
-  const resolvedDir = resolveBetDirectory(betsDir, betIdInput);
+  const resolved = resolveBetDir(projectRoot, betIdInput, { openOnly: true });
 
-  if (!resolvedDir) {
-    console.error(chalk.red(`Bet ${betIdInput} was not found in oprim/bets/pending/.`));
+  if (!resolved) {
+    console.error(chalk.red(`Bet ${betIdInput} was not found among the open bets in oprim/bets/.`));
     process.exitCode = 1;
     return;
   }
 
-  const specsDir = path.join(betsDir, resolvedDir, 'specs');
+  const resolvedDir = resolved.dirName;
+  const specsDir = path.join(resolved.dir, 'specs');
   if (!fs.existsSync(specsDir)) {
     console.log(`${resolvedDir} has no spec deltas to preview.`);
     return;
@@ -90,9 +69,10 @@ function runDiff(projectRoot: string, betIdInput: string): void {
 
 export function validateCommand(): Command {
   return new Command('validate')
-    .description('CI-gateable validation of oprim board and spec-delta integrity')
+    .description('Check workspace health, board and spec-delta integrity; --ci to gate a merge')
     .option('--json', 'print machine-readable JSON instead of the human-readable report')
-    .option('--strict', 'exit non-zero if any check fails, not only required ones')
+    .option('--ci', 'CI gate: exit non-zero if any check fails, not only required ones')
+    .addOption(new Option('--strict', 'same as --ci').hideHelp())
     .option('--diff <bet-id>', "preview a bet's spec-delta merge result without writing files")
     .action((opts) => {
       const projectRoot = process.cwd();
@@ -102,7 +82,7 @@ export function validateCommand(): Command {
         return;
       }
 
-      const checks = runChecks(projectRoot);
+      const checks = runValidateChecks(projectRoot);
 
       if (opts.json) {
         console.log(JSON.stringify({ checks }));
@@ -110,11 +90,7 @@ export function validateCommand(): Command {
         printReport(checks);
       }
 
-      const requiredFailed = checks.some((c) => c.required && !c.pass);
-      const anyFailed = checks.some((c) => !c.pass);
-      const shouldFail = opts.strict ? anyFailed : requiredFailed;
-
-      if (shouldFail) {
+      if (validateShouldFail(checks, Boolean(opts.ci || opts.strict))) {
         process.exitCode = 1;
       }
     });

@@ -20,7 +20,7 @@ When `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` is enabled and a bet's `specs/<capabili
 - **THEN** the interceptor does not flag it, matching `checkSpecDeltaDrift()`'s existing ADDED exemption
 
 ### Requirement: The interceptor SHALL be inert when its mod is not selected
-The interceptor's hook SHALL only run when the `spec-delta-drift-interceptor` mod id is present in `oprim/config.yaml`'s `claude_mods:` list. A project that never selects it via `oprim init` or `oprim claude-mods` SHALL see no behavior change from today.
+The interceptor's hook SHALL only run when the `spec-delta-drift-interceptor` mod id is present in `oprim/config.yaml`'s `claude_mods:` list. A project that never selects it via `oprim init` or `oprim update` with `claude_mods:` SHALL see no behavior change from today.
 
 #### Scenario: Mod not selected, no interception
 - **WHEN** `spec-delta-drift-interceptor` is absent from `claude_mods:` and a spec-delta file is written

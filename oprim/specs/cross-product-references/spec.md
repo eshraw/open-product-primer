@@ -6,7 +6,7 @@ Each `products:` entry SHALL have a `source` field naming a `remote_context.sour
 #### Scenario: Valid product entry
 - **GIVEN** `remote_context.sources` contains `{name: checkout, path: ../checkout}`
 - **AND** `products:` contains `{source: checkout, owner: Dana, squad: payments, status: active}`
-- **WHEN** `oprim doctor` runs in portfolio mode
+- **WHEN** `oprim validate` runs in portfolio mode
 - **THEN** no product-registry failure is reported for `checkout`
 
 #### Scenario: Product names an unregistered source
@@ -20,7 +20,7 @@ Each `products:` entry SHALL have a `source` field naming a `remote_context.sour
 - **THEN** it reports a required failure telling the user to move `git` into `remote_context.sources` (PDR-001: one linking mechanism)
 
 ### Requirement: oprim SHALL recognise qualified references of the form <source>:<ID>
-A qualified reference SHALL match `^([a-z0-9][a-z0-9-]*):((BET|PDR|OBJ|NOTE)-\d+)$`. The qualifier SHALL be a `remote_context.sources` name. An unqualified ID SHALL always refer to the current workspace.
+A qualified reference SHALL match `^([a-z0-9][a-z0-9-]*):((BET|PDR|OBJ)-\d+)$`. The qualifier SHALL be a `remote_context.sources` name. An unqualified ID SHALL always refer to the current workspace. A `<source>:NOTE-NNN` reference SHALL be reported as unsupported (non-required), pointing at `oprim init` in the source.
 
 #### Scenario: Parse a qualified bet reference
 - **WHEN** the resolver parses `checkout:BET-012`
@@ -30,18 +30,27 @@ A qualified reference SHALL match `^([a-z0-9][a-z0-9-]*):((BET|PDR|OBJ|NOTE)-\d+
 - **WHEN** the resolver parses `BET-012`
 - **THEN** it returns a local reference and does not consult any remote source
 
-### Requirement: Qualified references SHALL resolve through remote context in both product and portfolio mode
-The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the ID up in the source's workspace: `BET` in `oprim/bets/pending/` then `oprim/bets/archived/` (directory `BET-NNN` or `BET-NNN-<slug>`), `PDR` in `oprim/decisions/PDR-NNN-*.md`, `OBJ` in `oprim/objectives/OBJ-NNN-*.md`, `NOTE` in `oprim/notes/NOTE-NNN-*.md`. It SHALL report the artifact's state (`pending` | `archived` for bets, the `## Status` value for PDRs/objectives) read at resolution time and SHALL NOT write it anywhere. Each source SHALL be resolved at most once per command invocation.
+#### Scenario: Legacy NOTE reference
+- **WHEN** an open bet's `## Links` contains `checkout:NOTE-004`
+- **THEN** validate reports a non-required warning that NOTE references are no longer supported
 
-#### Scenario: Reference to an archived bet
-- **GIVEN** `checkout`'s workspace has `oprim/bets/archived/BET-012-add-wallet/`
+### Requirement: Qualified references SHALL resolve through remote context in both product and portfolio mode
+The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the ID up in the source's workspace: `BET` in `oprim/bets/` then `oprim/bets/_closed/` (directory `BET-NNN` or `BET-NNN-<slug>`), `PDR` in `oprim/decisions/PDR-NNN-*.md`, `OBJ` in `oprim/objectives/OBJ-NNN-*.md`. It SHALL report the artifact's state (the bet's frontmatter `status`, the `## Status` value for PDRs/objectives) read at resolution time and SHALL NOT write it anywhere. Each source SHALL be resolved at most once per command invocation.
+
+#### Scenario: Reference to a closed bet
+- **GIVEN** `checkout`'s workspace has `oprim/bets/_closed/BET-012-add-wallet/`
 - **WHEN** the resolver resolves `checkout:BET-012`
-- **THEN** it returns `found` with state `archived`
+- **THEN** it returns `found` with the bet's frontmatter `status` (e.g. `done`) as its state
+
+#### Scenario: Reference to an exploring bet
+- **GIVEN** `checkout`'s workspace has an open BET-013 with `status: exploring`
+- **WHEN** the resolver resolves `checkout:BET-013`
+- **THEN** it returns `found` with state `exploring`
 
 #### Scenario: Product cites a portfolio PDR
 - **GIVEN** a product workspace (no `mode` key) with source `acme-portfolio` registered
 - **AND** the portfolio has `oprim/decisions/PDR-003-data-retention.md`
-- **WHEN** a product bet's `requires_pdrs` contains `acme-portfolio:PDR-003` and `oprim doctor` runs
+- **WHEN** a product bet's `## Links` contains `acme-portfolio:PDR-003` and `oprim validate` runs
 - **THEN** the reference resolves and no failure is reported
 
 #### Scenario: Many references to one git source
@@ -50,7 +59,7 @@ The resolver SHALL use `resolveFull()` from `lib/remote-context.ts` and look the
 - **THEN** `checkout` is cloned or fetched at most once
 
 ### Requirement: Cross-product reference checks SHALL distinguish unreachable sources from missing artifacts
-For every qualified reference in `sequence.yaml` (`blocked_by`, `unlocks`, `requires_pdrs`) and in bet `## Links` lines, `oprim doctor` and `oprim validate` SHALL report: an unknown qualifier as a required failure; an unreachable source with no cache as a non-required failure; an unreachable source served from a stale cache as a passing check annotated `stale`; a reachable source missing the artifact as a required failure.
+For every qualified reference in an open bet's `blocked_by` frontmatter and in its `## Links` lines, `oprim validate` SHALL report: an unknown qualifier as a required failure; an unreachable source with no cache as a non-required failure; an unreachable source served from a stale cache as a passing check annotated `stale`; a reachable source missing the artifact as a required failure.
 
 #### Scenario: Artifact missing in a reachable product
 - **GIVEN** `checkout` resolves and has no `BET-099`
@@ -59,7 +68,7 @@ For every qualified reference in `sequence.yaml` (`blocked_by`, `unlocks`, `requ
 
 #### Scenario: Offline with a last-known-good cache
 - **GIVEN** `checkout` is a git source whose fetch fails but a previous full clone exists
-- **WHEN** `oprim doctor` runs
+- **WHEN** `oprim validate` runs
 - **THEN** references into `checkout` are checked against the cached clone and annotated `(stale)`
 
 #### Scenario: Unknown qualifier

@@ -47,13 +47,13 @@ When `/oprim:review BET-NNN` is invoked and a `run-YYYY-MM-DD.yaml` exists for t
 - **WHEN** a run result is ingested into a review
 - **THEN** the review artifact includes a note indicating the run date of the data source (e.g., "Actuals from run: 2024-04-01")
 
-### Requirement: oprim doctor SHALL validate measurement environment readiness
-`oprim doctor` SHALL check for `AMPLITUDE_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS` and report pass/fail based on whether any `criteria.yaml` in `primer/bets/` references those source types.
+### Requirement: oprim validate SHALL validate measurement environment readiness
+`oprim validate` SHALL check for `AMPLITUDE_API_KEY` and `GOOGLE_APPLICATION_CREDENTIALS` and report pass/fail based on whether any `criteria.yaml` in `primer/bets/` references those source types.
 
-#### Scenario: Doctor reports missing key for used source type
+#### Scenario: Validate reports missing key for used source type
 - **WHEN** at least one bet has a metric with `source.type: amplitude` and `AMPLITUDE_API_KEY` is not set
-- **THEN** `oprim doctor` reports a failure for the Amplitude measurement environment check
+- **THEN** `oprim validate` reports a failure for the Amplitude measurement environment check
 
-#### Scenario: Doctor passes when source type is not used
+#### Scenario: Validate passes when source type is not used
 - **WHEN** no bet has a metric with `source.type: amplitude` and `AMPLITUDE_API_KEY` is not set
-- **THEN** `oprim doctor` does not report a failure for the Amplitude check
+- **THEN** `oprim validate` does not report a failure for the Amplitude check

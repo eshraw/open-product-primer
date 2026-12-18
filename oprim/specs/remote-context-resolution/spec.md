@@ -59,7 +59,7 @@ The system SHALL, when a `path` source's configured directory does not exist or 
 - **THEN** the system reports the source as unresolved with a clear "path not found" error, rather than falling back to any prior state
 
 ### Requirement: The system SHALL support a lightweight identity-only fetch, distinct from full resolution
-For any source (`git` or `path`), the system SHALL support resolving just the `.oprim-context/context.yaml` identity file — including its `name` and `description` — without fetching or reading the source's full oprim workspace. For a `git` source this SHALL be a targeted fetch of the single identity file, not a shallow clone of the whole repository. This mode is used by listing and doctor checks so they remain cheap even when full resolution would be slow or unnecessary.
+For any source (`git` or `path`), the system SHALL support resolving just the `.oprim-context/context.yaml` identity file — including its `name` and `description` — without fetching or reading the source's full oprim workspace. For a `git` source this SHALL be a targeted fetch of the single identity file, not a shallow clone of the whole repository. This mode is used by listing and validate checks so they remain cheap even when full resolution would be slow or unnecessary.
 
 #### Scenario: Identity-only fetch for a git source
 - **WHEN** the system performs an identity-only fetch for a `git` source

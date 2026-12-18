@@ -1,0 +1,24 @@
+## MODIFIED Requirements
+
+### Requirement: A bet SHALL support an optional discovery.md artifact
+Each bet directory MAY contain a `discovery.md` file co-located with `bet.md`. When present, it SHALL follow the structured template covering problem framing, user research signals, competitive context, and open questions.
+
+#### Scenario: Discovery file present in a bet directory
+- **WHEN** `oprim/bets/BET-NNN/discovery.md` exists
+- **THEN** the file is treated as the discovery record for that bet and is accessible alongside the decision record
+
+#### Scenario: Discovery file absent from a bet directory
+- **WHEN** `oprim/bets/BET-NNN/discovery.md` does not exist
+- **THEN** no error or failure occurs — discovery is optional
+
+### Requirement: oprim doctor SHALL warn when a bet is missing discovery.md
+For each directory under `oprim/bets/` that contains a `bet.md`, `oprim doctor` SHALL report a non-blocking warning if `discovery.md` is absent.
+
+#### Scenario: Doctor warns on missing discovery file
+- **WHEN** `oprim/bets/BET-NNN/bet.md` exists and `oprim/bets/BET-NNN/discovery.md` does not
+- **THEN** `oprim doctor` reports a warning (yellow `○`) for that bet: "discovery.md missing — consider adding discovery context"
+- **AND** the overall health check still passes if no required checks fail
+
+#### Scenario: Doctor passes when discovery file is present
+- **WHEN** `oprim/bets/BET-NNN/discovery.md` exists
+- **THEN** `oprim doctor` reports a pass for that bet's discovery check

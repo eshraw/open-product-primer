@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 178 68" width="356" height="136" role="img" aria-label="oprim wordmark, single ink: o, a mirrored pilcrow in place of the p, r, i, m">
+  <g fill="currentColor">
+    <path d="M60 16 A16 16 0 0 1 60 48 Z"/>
+    <rect x="56" y="16" width="6" height="48"/>
+    <rect x="46" y="16" width="16" height="5"/>
+    <rect x="86" y="16" width="6" height="32"/>
+    <rect x="116" y="16" width="6" height="32"/>
+    <rect x="116" y="4" width="6" height="6"/>
+    <rect x="132" y="16" width="6" height="32"/>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="6">
+    <circle cx="18" cy="32" r="13"/>
+    <path d="M89 32 A15 15 0 0 1 106 19"/>
+    <path d="M135 48 V28 A9 9 0 0 1 153 28 V48 M153 28 A9 9 0 0 1 171 28 V48"/>
+  </g>
+  <rect x="46" y="16" width="6" height="48" fill="currentColor"/>
+</svg>

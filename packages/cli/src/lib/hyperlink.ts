@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { resolveBetDirectory } from './spec-delta';
+import { resolveBetDir, betFileIn } from './bets';
 
 /** Wraps `text` in an OSC 8 terminal hyperlink escape sequence targeting `uri`. */
 export function osc8(text: string, uri: string): string {
@@ -11,12 +11,11 @@ function fileUri(absPath: string): string {
 }
 
 /**
- * Resolves `betIdInput` to its `bet-decision.md` path under `betsDir` and returns an OSC 8
- * hyperlink wrapping `text`. Falls back to plain `text` if the bet can't be resolved.
+ * Resolves `betIdInput` to its `bet.md` (open or closed) and returns an OSC 8 hyperlink wrapping
+ * `text`. Falls back to plain `text` if the bet can't be resolved.
  */
-export function hyperlinkBetEntry(betsDir: string, betIdInput: string, text: string): string {
-  const dirName = resolveBetDirectory(betsDir, betIdInput);
-  if (!dirName) return text;
-  const decisionPath = path.join(betsDir, dirName, 'bet-decision.md');
-  return osc8(text, fileUri(decisionPath));
+export function hyperlinkBetEntry(projectRoot: string, betIdInput: string, text: string): string {
+  const resolved = resolveBetDir(projectRoot, betIdInput);
+  const file = resolved ? betFileIn(resolved.dir) : null;
+  return file ? osc8(text, fileUri(file)) : text;
 }

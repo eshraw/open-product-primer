@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { migrateCommand, migrateLegacySpecs } from '../commands/migrate';
+import { migrateLegacySpecs } from '../lib/migrate-specs';
+import { upgrade } from './helpers/upgrade';
 import { checkLegacySpecFormat } from '../lib/validate-checks';
 import { type Check } from '../lib/integrity';
 
@@ -35,15 +36,15 @@ afterEach(() => {
   process.exitCode = undefined;
 });
 
-describe('oprim migrate --specs', () => {
+describe('oprim init — legacy spec upgrade (formerly migrate --specs)', () => {
   it('migrates a legacy ADDED-only file to one Requirements section, bodies unchanged', async () => {
     const blocks = [req('A'), req('B'), req('C'), req('D')];
     const p = writeSpec('bet-archiving', `## ADDED Requirements\n\n${blocks.join('\n\n')}\n`);
 
-    await migrateCommand().parseAsync(['--specs'], { from: 'user' });
+    await upgrade();
 
     expect(fs.readFileSync(p, 'utf-8')).toBe(`## Requirements\n\n${blocks.join('\n\n')}\n`);
-    expect(logLines.join('\n')).toContain('migrated bet-archiving (4 requirements)');
+    expect(logLines.join('\n')).toContain('spec bet-archiving rewritten to the canonical format (4 requirements)');
   });
 
   it('merges ADDED + MODIFIED in file order, keeping the MODIFIED version of a duplicate', () => {
@@ -66,15 +67,15 @@ describe('oprim migrate --specs', () => {
     expect(fs.readFileSync(p, 'utf-8')).toBe(content);
   });
 
-  it('is idempotent and reports 0 legacy specs on a re-run', async () => {
+  it('is idempotent: a re-run rewrites nothing and prints nothing', async () => {
     writeSpec('bet-archiving', `## ADDED Requirements\n\n${req('A')}\n`);
-    await migrateCommand().parseAsync(['--specs'], { from: 'user' });
+    await upgrade();
     const after = fs.readFileSync(path.join(tmpDir, 'oprim', 'specs', 'bet-archiving', 'spec.md'), 'utf-8');
     logLines = [];
 
-    await migrateCommand().parseAsync(['--specs'], { from: 'user' });
+    await upgrade();
 
-    expect(logLines.join('\n')).toContain('0 legacy specs');
+    expect(logLines).toEqual([]);
     expect(fs.readFileSync(path.join(tmpDir, 'oprim', 'specs', 'bet-archiving', 'spec.md'), 'utf-8')).toBe(after);
   });
 
@@ -86,10 +87,11 @@ describe('oprim migrate --specs', () => {
     expect(fs.readFileSync(p, 'utf-8')).toBe(content);
   });
 
-  it('plain migrate is unchanged when oprim/ exists', async () => {
+  it('the upgrade is a silent no-op on an up-to-date v4 workspace', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim'));
-    await migrateCommand().parseAsync([], { from: 'user' });
-    expect(logLines.join('\n')).toContain('oprim/ already exists — nothing to migrate.');
+    await upgrade();
+    expect(logLines).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
   });
 });
 
@@ -101,7 +103,7 @@ describe('checkLegacySpecFormat', () => {
     checkLegacySpecFormat(tmpDir, checks);
     expect(checks).toEqual([
       {
-        name: "spec: bet-archiving uses legacy delta headings — run 'oprim migrate --specs'",
+        name: "spec: bet-archiving uses legacy delta headings — run 'oprim init'",
         pass: false,
         required: false,
       },

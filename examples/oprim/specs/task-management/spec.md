@@ -1,3 +1,8 @@
+# task-management Specification
+
+## Purpose
+Add, complete and delete tasks in a single local list (PDR-002).
+
 ## Requirements
 
 ### Requirement: task-management SHALL let a user add a task

@@ -1,0 +1,4 @@
+id: triage
+order: 13
+skillName: oprim-triage
+description: Route each open pm/inbox.md item to a product idea (exploring bet), portfolio idea, personal task or discard — one question per item

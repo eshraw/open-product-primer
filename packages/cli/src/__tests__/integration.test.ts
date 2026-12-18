@@ -39,15 +39,19 @@ describe('oprim init --agent claude', () => {
 
     // oprim/ structure created
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'config.yaml'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'sequence.yaml'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'scripts', 'generate-decisions-view.js'))).toBe(true);
+    // BET-085 — no board file and no generated views: the board is computed from bet.md frontmatter
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'bets', '_closed'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'bets', 'pending'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'sequence.yaml'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'scripts'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'templates', 'bet.md'))).toBe(true);
 
     // agents persisted to config
     expect(readAgentsFromConfig(tmpDir)).toEqual(['claude']);
 
-    // Claude skills installed
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands', 'oprim', 'promote.md'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'))).toBe(true);
+    // BET-089 — the oprim skills, no commands
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands'))).toBe(false);
 
     // Cursor NOT installed
     expect(fs.existsSync(path.join(tmpDir, '.cursor'))).toBe(false);
@@ -59,11 +63,11 @@ describe('oprim init --agent claude', () => {
 describe('oprim init --agent claude — claude-mods selection', () => {
   it('installs a selected mod and offers to enable function hooks', async () => {
     vi.mocked(checkbox).mockResolvedValueOnce(['spec-delta-drift-interceptor']);
-    // confirm() call order: OKF opt-in, PDR surfacing, then the function-hooks enable prompt
-    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    // the only confirm() is the function-hooks enable prompt (BET-089 dropped PDR surfacing)
+    vi.mocked(confirm).mockResolvedValueOnce(true);
 
     const cmd = initCommand();
-    await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
+    await cmd.parseAsync(['--advanced', '--agent', 'claude'], { from: 'user' });
 
     expect(readClaudeModsFromConfig(tmpDir)).toEqual(['spec-delta-drift-interceptor']);
     expect(
@@ -122,171 +126,93 @@ describe('oprim update with agents: [claude] in config', () => {
     await cmd.parseAsync([], { from: 'user' });
 
     // Claude skills installed
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'commands', 'oprim', 'promote.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'))).toBe(true);
 
-    // Cursor commands NOT installed (even though .cursor/ exists)
-    expect(fs.existsSync(path.join(tmpDir, '.cursor', 'commands', 'oprim-pdr.md'))).toBe(false);
+    // Cursor skills NOT installed (even though .cursor/ exists)
+    expect(fs.existsSync(path.join(tmpDir, '.cursor', 'skills'))).toBe(false);
   });
 
-  it('refreshes generate-decisions-view.js', async () => {
+  it('does not write view scripts, and points a v3 workspace at oprim init', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim'));
-    fs.writeFileSync(
-      path.join(tmpDir, 'oprim', 'config.yaml'),
-      'version: 1\nagents:\n  - claude\n'
-    );
-    fs.mkdirSync(path.join(tmpDir, 'oprim', 'scripts'), { recursive: true });
-    fs.writeFileSync(path.join(tmpDir, 'oprim', 'scripts', 'generate-decisions-view.js'), '// stale');
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'version: 1\nagents:\n  - claude\n');
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'sequence.yaml'), 'now: []\n');
+    const logSpy = vi.spyOn(console, 'log');
 
-    const cmd = updateCommand();
-    await cmd.parseAsync([], { from: 'user' });
+    await updateCommand().parseAsync([], { from: 'user' });
 
-    const content = fs.readFileSync(path.join(tmpDir, 'oprim', 'scripts', 'generate-decisions-view.js'), 'utf-8');
-    expect(content).not.toBe('// stale');
-    expect(content).toContain('oprim/decisions-view.md');
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'scripts'))).toBe(false);
+    expect(logSpy.mock.calls.map((c) => String(c[0])).some((l) => l.includes("Run 'oprim init'"))).toBe(true);
+    // never migrates implicitly
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'sequence.yaml'))).toBe(true);
   });
 });
 
-// 5.1 / 5.2 — OKF frontmatter opt-in / opt-out ─────────────────────────────────
+// BET-085 — OKF is gone: no prompt, no okf: key, no index.md; bet template carries state frontmatter
 
-describe('oprim init — OKF frontmatter opted in', () => {
-  it('writes okf.enabled: true, frontmattered templates, and index.md', async () => {
-    // 1st confirm() call = OKF opt-in prompt, 2nd = PDR-surfacing prompt
-    vi.mocked(confirm).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-
+describe('oprim init — templates', () => {
+  it('asks no OKF question and writes the v4 bet template', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
+    expect(vi.mocked(confirm).mock.calls.some((call) => String(call[0]?.message).includes('OKF'))).toBe(false);
     const configContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'utf-8');
-    expect(configContent).toContain('okf:\n  enabled: true');
+    expect(configContent).not.toContain('okf');
 
-    const pdrContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'pdr.md'), 'utf-8');
-    expect(pdrContent.startsWith('---\ntype: pdr')).toBe(true);
+    const bet = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'bet.md'), 'utf-8');
+    expect(bet.startsWith('---\nstatus: decided\nlane: backlog\nrank: 10\nblocked_by: []\n---\n')).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'templates', 'bet-decision.md'))).toBe(false);
 
-    const betContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'bet-decision.md'), 'utf-8');
-    expect(betContent.startsWith('---\ntype: bet-decision')).toBe(true);
+    const pdr = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'pdr.md'), 'utf-8');
+    expect(pdr.startsWith('---')).toBe(false);
 
-    const kpiContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'kpi-review.md'), 'utf-8');
-    expect(kpiContent.startsWith('---\ntype: kpi-review')).toBe(true);
-
-    const criteriaContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'criteria.yaml'), 'utf-8');
-    expect(criteriaContent.startsWith('---')).toBe(false);
-
-    // Notes get the OKF tier too — frontmatter with a description field
-    const noteContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'note.md'), 'utf-8');
-    expect(noteContent.startsWith('---\ntype: note')).toBe(true);
-    expect(noteContent).toContain('description:');
-
-    const indexPath = path.join(tmpDir, 'oprim', 'index.md');
-    expect(fs.existsSync(indexPath)).toBe(true);
-    expect(fs.readFileSync(indexPath, 'utf-8')).toContain('type: index');
-  });
-});
-
-describe('oprim init — OKF frontmatter declined', () => {
-  it('writes okf.enabled: false, plain templates, and no index.md', async () => {
-    const cmd = initCommand();
-    await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
-
-    const configContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'utf-8');
-    expect(configContent).toContain('okf:\n  enabled: false');
-
-    for (const file of ['pdr.md', 'bet-decision.md', 'kpi-review.md']) {
-      const content = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', file), 'utf-8');
-      expect(content.startsWith('---')).toBe(false);
+    // BET-086 — notes, criteria contracts and reviews live in bet.md: no templates for them.
+    for (const file of ['note.md', 'criteria.yaml', 'kpi-review.md']) {
+      expect(fs.existsSync(path.join(tmpDir, 'oprim', 'templates', file))).toBe(false);
     }
-
-    // Notes still get minimal frontmatter even when OKF is declined — no description field
-    const noteContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'note.md'), 'utf-8');
-    expect(noteContent.startsWith('---\ntype: note')).toBe(true);
-    expect(noteContent).not.toContain('description:');
 
     expect(fs.existsSync(path.join(tmpDir, 'oprim', 'index.md'))).toBe(false);
   });
 });
 
-describe('oprim init — notes directory', () => {
-  it('creates oprim/notes/ with a .gitkeep regardless of OKF opt-in', async () => {
+describe('oprim init — no notes/ or reviews/ (BET-086)', () => {
+  it('does not scaffold oprim/notes/, oprim/reviews/ or oprim/inbox.md', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
-    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'notes', '.gitkeep'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'notes'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'reviews'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'inbox.md'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, 'oprim', 'bets', '_closed'))).toBe(true);
   });
 });
 
 // bet-020 — PDR surfacing opt-in defaults to true ─────────────────────────────
 
-describe('oprim init — PDR surfacing accepted (default)', () => {
-  it('installs the oprim:context skill and prepends a Step 0 context invocation to other skills', async () => {
-    // 1st confirm() call = OKF opt-in prompt, 2nd = PDR-surfacing prompt
-    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-
+describe('oprim init — no PDR-surfacing prompt (BET-089)', () => {
+  it('asks no PDR-surfacing question and installs no oprim:context skill', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context', 'SKILL.md'))).toBe(true);
-
-    const pdrSkill = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'), 'utf-8');
-    expect(pdrSkill).toContain('oprim:context');
+    expect(vi.mocked(confirm).mock.calls.some((call) => String(call[0]?.message).includes('PDR'))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context'))).toBe(false);
+    // PDR surfacing is a step inside the skills instead
+    const why = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-why', 'SKILL.md'), 'utf-8');
+    expect(why).toContain('oprim/decisions/PDR-*.md');
   });
 });
 
-describe('oprim init — PDR surfacing opted out', () => {
-  it('does not install the oprim:context skill and installs other skills unchanged', async () => {
-    // 1st confirm() call = OKF opt-in prompt, 2nd = PDR-surfacing prompt
-    vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+// update never rewrites templates ────────────────────────────────────────────
 
-    const cmd = initCommand();
-    await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
-
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim:context', 'SKILL.md'))).toBe(false);
-
-    const pdrSkill = fs.readFileSync(path.join(tmpDir, '.claude', 'skills', 'oprim-pdr', 'SKILL.md'), 'utf-8');
-    expect(pdrSkill).not.toContain('oprim:context');
-  });
-});
-
-describe('oprim update — PDR surfacing re-prompts with default true', () => {
-  it('passes default: true to the PDR-surfacing confirm prompt', async () => {
-    fs.mkdirSync(path.join(tmpDir, 'oprim'), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmpDir, 'oprim', 'config.yaml'),
-      'version: 1\nagents:\n  - claude\n'
-    );
-    fs.mkdirSync(path.join(tmpDir, '.claude'), { recursive: true });
-
-    const cmd = updateCommand();
-    await cmd.parseAsync([], { from: 'user' });
-
-    const pdrPromptCall = vi
-      .mocked(confirm)
-      .mock.calls.map((call) => call[0] as { message: string; default: boolean })
-      .find((call) => call.message.includes('PDR surfacing'));
-    expect(pdrPromptCall?.default).toBe(true);
-  });
-});
-
-// 5.3 — update respects persisted flag, no re-prompt, no template rewrite ──────
-
-describe('oprim update — persisted OKF flag', () => {
-  it('reads okf.enabled without re-prompting and does not rewrite templates', async () => {
+describe('oprim update — templates', () => {
+  it('does not rewrite templates and asks no OKF question', async () => {
     fs.mkdirSync(path.join(tmpDir, 'oprim', 'templates'), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmpDir, 'oprim', 'config.yaml'),
-      'version: 1\nagents:\n  - claude\nokf:\n  enabled: true\n'
-    );
-    const untouchedPdr = '---\ntype: pdr\ntitle: "hand-edited"\n---\n\n# PDR-XXX: <Decision title>\n';
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'version: 1\nagents:\n  - claude\n');
+    const untouchedPdr = '# PDR-XXX: hand-edited\n';
     fs.writeFileSync(path.join(tmpDir, 'oprim', 'templates', 'pdr.md'), untouchedPdr);
 
-    const logSpy = vi.spyOn(console, 'log');
-    const cmd = updateCommand();
-    await cmd.parseAsync([], { from: 'user' });
+    await updateCommand().parseAsync([], { from: 'user' });
 
-    // Template file untouched
     expect(fs.readFileSync(path.join(tmpDir, 'oprim', 'templates', 'pdr.md'), 'utf-8')).toBe(untouchedPdr);
-
-    // Persisted flag was read and surfaced, not re-prompted
-    const notices = logSpy.mock.calls.map((c) => String(c[0]));
-    expect(notices.some((n) => n.includes('OKF frontmatter') && n.includes('enabled'))).toBe(true);
     expect(vi.mocked(confirm).mock.calls.some((call) => String(call[0]?.message).includes('OKF'))).toBe(false);
   });
 });
@@ -358,16 +284,14 @@ describe('oprim update — config schema merge', () => {
 // bet-023 — native spec framework selection and persistence ───────────────────
 
 describe('oprim init — native framework selection', () => {
-  it('persists integrations.spec_framework: native to oprim/config.yaml and installs the oprim-spec skill', async () => {
-    vi.mocked(select).mockResolvedValueOnce('native' as never);
-
+  it('persists integrations.spec_framework: native (the default, BET-091) and installs the oprim-how skill', async () => {
     const cmd = initCommand();
     await cmd.parseAsync(['--agent', 'claude'], { from: 'user' });
 
     const configContent = fs.readFileSync(path.join(tmpDir, 'oprim', 'config.yaml'), 'utf-8');
     expect(configContent).toContain('spec_framework: native');
 
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-spec', 'SKILL.md'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, '.claude', 'skills', 'oprim-how', 'SKILL.md'))).toBe(true);
   });
 });
 

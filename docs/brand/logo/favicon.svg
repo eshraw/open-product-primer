@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <style>
+    .bg{fill:#f4f6f6}.ink{fill:#10181b}.bowl{fill:#5b4bc4}.stem{fill:#0a7470}
+    @media (prefers-color-scheme: dark){.bg{fill:#0f1416}.ink{fill:#e6eeef}.bowl{fill:#a99cf5}.stem{fill:#4cc9bd}}
+  </style>
+  <rect class="bg" width="32" height="32" rx="7"/>
+  <g transform="translate(6.5 2) scale(0.5)">
+    <path class="bowl" d="M18 4 A14 14 0 0 1 18 32 Z"/>
+    <rect class="ink" x="14" y="4" width="5" height="48"/>
+    <rect class="ink" x="4" y="4" width="15" height="4"/>
+    <rect class="stem" x="4" y="4" width="5" height="48"/>
+  </g>
+</svg>

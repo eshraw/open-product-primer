@@ -42,7 +42,7 @@ The system SHALL, as part of registering a new source (git or local path), perfo
 
 #### Scenario: Registration succeeds but identity-only fetch fails
 - **WHEN** a user registers a new source (git or local path) and the immediate identity-only fetch fails (unreachable remote, missing path, or no identity file present at the target)
-- **THEN** the system still adds the entry to `remote_context.sources`, and the command output clearly warns that the description/identity could not be confirmed yet, suggesting `oprim context list` or `oprim doctor` to retry
+- **THEN** the system still adds the entry to `remote_context.sources`, and the command output clearly warns that the description/identity could not be confirmed yet, suggesting `oprim context list` or `oprim validate` to retry
 
 #### Scenario: Target has no canonical description
 - **WHEN** a user registers a new source and the immediate identity-only fetch succeeds but the target's identity file has no `description` field

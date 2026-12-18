@@ -2,14 +2,13 @@ import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
-import { detectOpenSpec, detectGraphify, readAgentsFromConfig, writeAgentsToConfig, readClaudeModsFromConfig } from '../lib/detect';
+import { detectOpenSpec, detectGraphify, detectAvailableAgents, readAgentsFromConfig, writeAgentsToConfig, readClaudeModsFromConfig } from '../lib/detect';
 import { ensureDir, writeFileIfAbsent, writeFile } from '../lib/scaffold';
 import {
   installAgentSkills,
+  resolveInitSpecFramework,
   promptAgentSelection,
   promptFrameworkSelection,
-  promptPdrSurfacing,
-  promptOkfFrontmatter,
   promptClaudeModsSelection,
   promptEnableFunctionHooks,
   isFunctionHooksActive,
@@ -21,26 +20,19 @@ import {
 } from '../lib/install-agent';
 import {
   configTemplate,
-  sequenceTemplate,
   pdrTemplate,
-  betDecisionTemplate,
-  criteriaTemplate,
-  kpiReviewTemplate,
+  betTemplate,
   discoveryTemplate,
-  sequenceViewScriptTemplate,
-  decisionsViewScriptTemplate,
-  okfFrontmatter,
-  indexTemplate,
-  noteTemplate,
-  noteMinimalFrontmatter,
 } from '../lib/templates';
 import { readWorkspaceMode, isWorkspaceMode, WORKSPACE_MODES, type WorkspaceMode } from '../lib/workspace-mode';
 import { portfolioConfigTemplate } from '../lib/portfolio/templates';
 import { scaffoldPortfolio } from '../lib/portfolio/scaffold';
+import { setupMcpConfig } from './mcp-setup';
+import { runUpgrade } from './upgrade';
 
 export function initCommand(): Command {
   return new Command('init')
-    .description('Initialize oprim in the current repository')
+    .description('Set up oprim in this repository, or upgrade an existing workspace')
     .option('--name <name>', 'project name (defaults to directory name)')
     .option(
       '--agent <name>',
@@ -49,9 +41,14 @@ export function initCommand(): Command {
       [] as string[]
     )
     .option('--mode <mode>', 'workspace mode: product (default) or portfolio')
+    .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
+    .option('--advanced', 'ask about the spec framework, agents and Claude mods instead of using the defaults')
     .action(async (opts) => {
       const projectRoot = process.cwd();
       const projectName = opts.name ?? path.basename(projectRoot);
+      // BET-091 — INV-CLI-04: without --advanced, init never prompts. Every choice comes from
+      // flags, the existing config, detection or a default.
+      const advanced = opts.advanced === true;
 
       // BET-075 — an explicit --mode must agree with an existing config; without --mode, a
       // re-run keeps whatever mode the workspace already has (absent config/key → product).
@@ -60,6 +57,15 @@ export function initCommand(): Command {
         console.error(`Supported modes: ${WORKSPACE_MODES.join(', ')}`);
         process.exit(1);
       }
+
+      // BET-090 — an existing workspace is upgraded first (formerly `oprim migrate`). A step with
+      // problems writes nothing and stops init before anything is scaffolded (INV-CLI-03).
+      if (!runUpgrade(projectRoot)) {
+        console.error(chalk.red('\nThe workspace upgrade stopped — fix the problems above, then run oprim init again.'));
+        process.exitCode = 1;
+        return;
+      }
+
       const existingConfig = fs.existsSync(path.join(projectRoot, 'oprim', 'config.yaml'));
       const existingMode = readWorkspaceMode(projectRoot);
       if (opts.mode !== undefined && existingConfig && opts.mode !== existingMode) {
@@ -80,72 +86,47 @@ export function initCommand(): Command {
       if (openspec.detected) console.log(chalk.green('✓') + ' OpenSpec detected');
       if (graphify.detected) console.log(chalk.green('✓') + ' Graphify detected');
 
-      console.log('');
-      const okfEnabled = await promptOkfFrontmatter();
+      if (advanced) console.log('');
       // PDR-001 §5 — a portfolio never holds specs, so it never asks for a framework.
-      const specFramework = portfolio ? 'none' : await promptFrameworkSelection(projectRoot);
+      const specFramework = portfolio
+        ? 'none'
+        : advanced
+          ? await promptFrameworkSelection(projectRoot)
+          : resolveInitSpecFramework(projectRoot);
 
       const primerDir = path.join(projectRoot, 'oprim');
       ensureDir(path.join(primerDir, 'decisions'));
-      ensureDir(path.join(primerDir, 'bets', 'pending'));
-      ensureDir(path.join(primerDir, 'reviews'));
-      ensureDir(path.join(primerDir, 'notes'));
+      ensureDir(path.join(primerDir, 'bets', '_closed'));
       ensureDir(path.join(primerDir, 'templates'));
-      ensureDir(path.join(primerDir, 'scripts'));
 
       const configWritten = writeFileIfAbsent(
         path.join(primerDir, 'config.yaml'),
         portfolio
-          ? portfolioConfigTemplate(projectName, openspec.detected, graphify.detected, okfEnabled)
-          : configTemplate(projectName, openspec.detected, graphify.detected, okfEnabled, specFramework)
+          ? portfolioConfigTemplate(projectName, openspec.detected, graphify.detected)
+          : configTemplate(projectName, openspec.detected, graphify.detected, specFramework)
       );
-      const sequenceWritten = writeFileIfAbsent(path.join(primerDir, 'sequence.yaml'), sequenceTemplate);
 
-      const pdrContent = okfEnabled ? okfFrontmatter('pdr', '<Decision title>') + pdrTemplate : pdrTemplate;
-      const betContent = okfEnabled
-        ? okfFrontmatter('bet-decision', '<Bet title>') + betDecisionTemplate
-        : betDecisionTemplate;
-      const kpiContent = okfEnabled
-        ? okfFrontmatter('kpi-review', 'KPI Review: BET-XXX') + kpiReviewTemplate
-        : kpiReviewTemplate;
-      // Notes always carry frontmatter — minimal tier by default, OKF tier (adds `description`)
-      // when opted in — unlike the other three templates, which have no frontmatter when disabled.
-      const noteContent = okfEnabled
-        ? okfFrontmatter('note', '<Note title>') + noteTemplate
-        : noteMinimalFrontmatter('<Note title>') + noteTemplate;
-
-      writeFile(path.join(primerDir, 'templates', 'pdr.md'), pdrContent);
-      writeFile(path.join(primerDir, 'templates', 'bet-decision.md'), betContent);
-      writeFile(path.join(primerDir, 'templates', 'criteria.yaml'), criteriaTemplate);
-      writeFile(path.join(primerDir, 'templates', 'kpi-review.md'), kpiContent);
+      // BET-085 — no sequence.yaml, no generated views: each bet's state is its bet.md frontmatter.
+      // BET-086 — no notes/, reviews/ or criteria.yaml: those are exploring bets, ## Outcome
+      // entries and the outcomes: frontmatter block. oprim/inbox.md is optional and never written.
+      writeFile(path.join(primerDir, 'templates', 'pdr.md'), pdrTemplate);
+      writeFile(path.join(primerDir, 'templates', 'bet.md'), betTemplate);
       writeFile(path.join(primerDir, 'templates', 'discovery.md'), discoveryTemplate);
-      writeFile(path.join(primerDir, 'templates', 'note.md'), noteContent);
-      writeFile(path.join(primerDir, 'scripts', 'generate-sequence-view.js'), sequenceViewScriptTemplate);
-      writeFile(path.join(primerDir, 'scripts', 'generate-decisions-view.js'), decisionsViewScriptTemplate);
-
-      if (okfEnabled) {
-        writeFile(path.join(primerDir, 'index.md'), indexTemplate(projectName));
-      }
 
       writeFileIfAbsent(path.join(primerDir, 'decisions', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'bets', 'pending', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'reviews', '.gitkeep'), '');
-      writeFileIfAbsent(path.join(primerDir, 'notes', '.gitkeep'), '');
+      writeFileIfAbsent(path.join(primerDir, 'bets', '_closed', '.gitkeep'), '');
 
       console.log('\n' + chalk.green('✓') + ' oprim/ workspace created');
       const configStatus = configWritten ? 'written' : 'preserved (already exists)';
-      const sequenceStatus = sequenceWritten ? 'written' : 'preserved (already exists)';
       console.log('  ' + chalk.gray('oprim/config.yaml') + ' — ' + configStatus);
-      console.log('  ' + chalk.gray('oprim/sequence.yaml') + ' — ' + sequenceStatus);
       console.log('  ' + chalk.gray('oprim/templates/') + ' — refreshed');
-      console.log('  ' + chalk.gray('oprim/scripts/') + ' — refreshed');
-      console.log('  ' + chalk.gray('OKF frontmatter') + ' — ' + (okfEnabled ? 'enabled' : 'disabled'));
 
       if (portfolio) {
-        const written = scaffoldPortfolio(projectRoot, { okf: okfEnabled });
+        const written = scaffoldPortfolio(projectRoot);
         console.log(chalk.green('✓') + ' portfolio workspace scaffolded (mode: portfolio, spec_framework: none)');
         console.log('  ' + chalk.gray('oprim/handbook/, oprim/objectives/') + ' — citable by products via remote context');
-        console.log('  ' + chalk.gray('STATE.md, inbox.md, wiki/, outputs/') + ' — personal, never exported');
+        console.log('  ' + chalk.gray('outputs/handoffs/') + ' — delegation handoffs, never exported');
+        console.log('  ' + chalk.dim('PM daily loop and comms: npm install -g oprim-pm && oprim-pm init'));
         if (written.length === 0) console.log('  ' + chalk.dim('all portfolio files already existed — preserved'));
       }
 
@@ -167,9 +148,14 @@ export function initCommand(): Command {
         if (existingAgents !== null && existingAgents.length > 0) {
           selectedAgents = existingAgents;
           console.log('\n' + chalk.dim(`Re-installing for configured agents: ${selectedAgents.join(', ')}`));
-        } else {
+        } else if (advanced) {
           console.log('');
           selectedAgents = await promptAgentSelection(projectRoot);
+        } else {
+          selectedAgents = detectAvailableAgents(projectRoot);
+          if (selectedAgents.length > 0) {
+            console.log('\n' + chalk.dim(`Auto-detected AI tool environments: ${selectedAgents.join(', ')}`));
+          }
         }
       }
 
@@ -178,23 +164,23 @@ export function initCommand(): Command {
       if (selectedAgents.length === 0) {
         console.log(
           '\n' +
-            chalk.yellow('No agents selected.') +
-            ' Run ' +
-            chalk.cyan('oprim update') +
-            ' after configuring an AI tool to install /oprim:* skills.'
+            chalk.yellow('No AI agent detected.') +
+            ' Re-run with ' +
+            chalk.cyan('oprim init --agent <name>') +
+            ` (${SUPPORTED_AGENTS.join(', ')}) to install the oprim skills.`
         );
+        return;
       } else {
-        let pdrSurfacing = false;
-        if (selectedAgents.includes('claude')) {
-          pdrSurfacing = await promptPdrSurfacing();
-        }
         console.log('\n' + chalk.bold('Installing agent skills...'));
         for (const agent of selectedAgents) {
-          installAgentSkills(agent as Agent, projectRoot, specFramework, pdrSurfacing);
+          installAgentSkills(agent as Agent, projectRoot, specFramework);
         }
         console.log('\n' + chalk.green('✓') + ` Agent skills installed: ${selectedAgents.join(', ')}`);
+        setupMcpConfig(projectRoot, selectedAgents, opts.mcp !== false);
 
-        if (selectedAgents.includes('claude')) {
+        // Without --advanced, the configured claude_mods: stay as they are (none on a first run);
+        // mods are added later by editing claude_mods: and running oprim update.
+        if (advanced && selectedAgents.includes('claude')) {
           const previousMods = readClaudeModsFromConfig(projectRoot);
           console.log('');
           const selectedMods = await promptClaudeModsSelection(previousMods);
@@ -211,14 +197,12 @@ export function initCommand(): Command {
         }
       }
 
-      console.log('\nRun ' + chalk.cyan('oprim doctor') + ' to verify your setup.');
       console.log(
         '\n' +
           chalk.bold('Next:') +
-          ' capture your first product decision. A bet is a time-bound commitment — what you\'re building, why now, and what would make you stop.' +
-          '\nOpen your AI agent and run ' +
-          chalk.cyan('/oprim:bet') +
-          ' to create one.'
+          ' ask your AI agent to create your first bet with the ' +
+          chalk.cyan('oprim-why') +
+          ' skill — a bet is what you\'re building, why now, and what would make you stop.'
       );
     });
 }

@@ -1,14 +1,14 @@
 ## Requirements
 
 ### Requirement: Portfolio installs SHALL provide c-level, eng-lead and data-eng reviewer agents for Claude
-When `claude` is a selected agent and the workspace is in portfolio mode, `oprim init` and `oprim update` SHALL write `.claude/agents/c-level.md`, `.claude/agents/eng-lead.md` and `.claude/agents/data-eng.md`. They SHALL NOT be written in product mode or for other agents. Persona bodies SHALL be bundled schema+template pairs (`persona-<name>`) and forkable via `oprim/workflows/`.
+When `claude` is a selected agent, `oprim-pm init` and `oprim-pm update` SHALL write `.claude/agents/c-level.md`, `.claude/agents/eng-lead.md` and `.claude/agents/data-eng.md`, in product and portfolio mode alike. They SHALL NOT be written for other agents, and the core `oprim init`/`update` SHALL never write them. Persona bodies SHALL be bundled schema + template pairs (`persona-<name>`) in the pm package.
 
-#### Scenario: Portfolio with Claude
-- **WHEN** `oprim update` runs in a portfolio workspace with `claude` selected
+#### Scenario: Copilot with Claude
+- **WHEN** `oprim-pm update` runs with `claude` selected
 - **THEN** the three agent files exist under `.claude/agents/`
 
-#### Scenario: Product mode
-- **WHEN** `oprim update` runs in a product workspace
+#### Scenario: Core only
+- **WHEN** `oprim update` runs in a portfolio workspace
 - **THEN** no file under `.claude/agents/` is created by oprim
 
 ### Requirement: Each reviewer persona SHALL append a perspective section to the file it reviews

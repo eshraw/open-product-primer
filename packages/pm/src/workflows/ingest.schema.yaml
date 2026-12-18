@@ -1,0 +1,4 @@
+id: ingest
+order: 14
+skillName: oprim-ingest
+description: Update pm/wiki/ from a meeting note and propose destinations for the decisions in it

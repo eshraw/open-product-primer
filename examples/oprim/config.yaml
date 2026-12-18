@@ -15,8 +15,6 @@ integrations:
     enabled: false
     graph_dir: graphify-out
   spec_framework: native
-okf:
-  enabled: false
 measurement:
   amplitude:
     enabled: false
@@ -31,3 +29,4 @@ rules: {}
 remote_context:
   enabled: false
   sources: []
+claude_mods: []

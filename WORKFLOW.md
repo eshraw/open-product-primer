@@ -1,107 +1,94 @@
 # The oprim workflow
 
-This is the full lifecycle of a decision as it moves through `oprim`, from a raw idea to a measured outcome. The README covers the short version — this document walks through each stage, what artifact it produces, and what happens if you skip it.
+The life of a decision, from an idea to a measured outcome. The [README](README.md) has the short version; [docs/reference.md](docs/reference.md) has the file formats and commands.
+
+You drive every step by asking your agent. It follows the `oprim-why` skill (why, order, outcomes) or the `oprim-how` skill (what and how), and edits files under `oprim/`. With the `oprim` MCP server available, it uses its tools (`create_bet`, `update_bet`, `close_bet`, …), which write the same files.
 
 ```mermaid
 flowchart LR
-    Note["oprim-note<br/>(optional)"] --> Bet["oprim-bet<br/>(Build now / Defer / Kill)"]
-    Bet --> Promote["/oprim:promote"]
-    Promote --> Build["(implementation)"]
-    Build --> Archive["/oprim:archive"]
-    Archive --> Measure["oprim measure /<br/>oprim-review"]
-
-    Bet -.->|adds to backlog| Board["sequence.yaml<br/>validated anytime via /oprim:sequence"]
-    Archive -.->|removes entry| Board
-    PDR["oprim-pdr<br/>(as needed, any time)"] -.->|optional reference| Bet
+    Explore["1. explore<br/>(optional)"] --> Bet["2. decide a bet"]
+    Bet --> Seq["3. sequence"]
+    Seq --> Out["4. set outcomes"]
+    Out --> Spec["5. spec"]
+    Spec --> Build["6. build"]
+    Build --> Close["7. close"]
+    Close --> Review["8. measure and review"]
+    PDR["PDR<br/>(any time)"] -.-> Bet
 ```
 
-Every stage below is optional except **bet** — it's the smallest unit oprim tracks. Two pieces sit outside the pipeline entirely rather than at a fixed step: the sequencing board (every bet lands in its `backlog` the moment it's created; `/oprim:sequence` validates and rebalances on demand, not at one fixed point) and PDRs (`oprim-pdr`, written whenever a policy question comes up, independent of any single bet). Both are covered in their own section below rather than a numbered step.
+Only the bet is required. Everything else is there when it helps.
 
-## 1. Capture the idea — `oprim-note` (optional)
+## 1. Explore (optional)
 
-Not every idea deserves a bet yet. `oprim-note` writes a lightweight, low-friction artifact to `oprim/notes/NOTE-XXX-<slug>.md` — just enough to not lose the thought. Notes don't touch the sequencing board and don't need a decision yet.
+Not every idea is ready to be a decision. Ask the agent to explore a problem: it lists related PDRs and bets (flagging a closed bet that covered the same ground), then compares your candidate framings side by side. Exploring writes nothing.
 
-Promote a note into a bet later with `/oprim:promote NOTE-XXX` once it's worth prioritizing. This pre-fills the bet's `## Why now` from the note body but deliberately leaves `Alternatives considered`, `Expected outcomes`, and `Kill criteria` blank — those require a real decision, not a note.
+To keep an idea without deciding it, ask for an **exploring bet**: a `BET-NNN` with a title and a why-now, `status: exploring`, no lane and no rank. It stays off the board and outside the WIP limit until you decide it.
 
-## 2. Commit to the decision — `oprim-bet`
+For a thought not yet worth a bet, add a line to `oprim/inbox.md`.
 
-A bet is a commitment to explore a problem, hypothesis, or direction. Running `oprim-bet` (or promoting a note) does the following:
+## 2. Decide a bet
 
-1. Prompts for a title, validating it's specific enough to scan at a glance ("Improve bet naming for scannability", not "Naming")
-2. Assigns the next `BET-NNN` ID by scanning both `oprim/bets/pending/` and `oprim/bets/archived/`
-3. Derives a URL-safe slug from the title
-4. Asks the "when to build" question directly — a decision of `Build now` / `Defer` / `Kill` — alongside door type (1-way/2-way) and a Value/Usability/Feasibility/Viability risk rating
-5. Writes `oprim/bets/pending/BET-NNN-<slug>/bet-decision.md` — problem, why now, alternatives considered, expected outcomes, kill criteria, and that decision
-6. Registers the bet in `oprim/sequence.yaml`'s `backlog` lane — every new bet starts here regardless of its decision
+A bet is a commitment: this problem, now, for this outcome, and this is what would make us stop. Ask for one (or to decide an exploring bet) and `oprim-why`:
 
-A bet can link to relevant PDRs instead of restating policy, and can list one or more `## Capabilities` it will touch — used later by `/oprim:promote` to know which spec files to create.
+1. asks whether it is exploring or decided, and checks the title is specific enough to scan ("Improve bet naming for scannability", not "Naming");
+2. picks the next `BET-NNN` across open and closed bets, and a slug from the title;
+3. asks for the door type (1-way or 2-way), the risks (value, usability, feasibility, viability), why now, alternatives, expected outcomes and a kill criterion, one question at a time, leaving a placeholder for anything you don't give;
+4. writes `oprim/bets/BET-NNN-<slug>/bet.md` with `status: decided`, `lane: backlog` and a rank at the end of the backlog.
 
-## Used as needed, not tied to a pipeline stage
+A decided bet without a real kill criterion fails `oprim validate`. A bet cites the PDRs it depends on in its `PDRs:` line instead of restating policy.
 
-Two pieces of oprim sit outside the linear flow above. Neither belongs to a specific step — both get reached for whenever they're relevant, independent of where a given bet is in its lifecycle.
+## 3. Sequence
 
-**Durable policy — `oprim-pdr`.** A Product Decision Record borrows its shape directly from the [Architecture Decision Record](https://adr.github.io/) pattern (Michael Nygard's "Documenting Architecture Decisions," 2011) — the same "context, decision, consequences" structure that's durable, immutable once accepted, and lives independent of any one piece of work, just aimed at product/policy calls instead of technical ones. Where an ADR answers "why did we choose Postgres over Mongo," a PDR answers "why don't we ship features behind a paywall on mobile" — policy, not initiative-scoped. Those go in `oprim/decisions/PDR-XXX-<slug>.md` via `oprim-pdr`, written whenever a policy question comes up — before a bet exists, alongside one, or well after. A bet can *reference* a PDR it depends on (`requires_pdrs` in `sequence.yaml`, or a link in `bet-decision.md`), but, matching ADR convention, a PDR is superseded rather than edited in place and doesn't belong to any single bet or get created as part of the bet flow.
+The board is computed from every open bet's frontmatter: grouped by `lane` (`now`, `next`, `later`, `backlog`), ordered by `rank`. `oprim status` prints it. Ask the agent to sequence the board whenever it needs attention: after a new bet, after closing one, or when Now looks wrong. It suggests moves in order:
 
-**Sequencing the board — `/oprim:sequence`.** `oprim/sequence.yaml` is a Now/Next/Later/Backlog board. A bet's `Build now` decision (step 2 above) records *intent*; it doesn't move the bet out of `backlog` — that's a separate sequencing call. Run `/oprim:sequence` whenever the board needs a health check, not on any fixed schedule relative to bet creation or promotion:
+1. Now is over `sequencing.wip_limits.now`: defer the extras.
+2. A Now bet is blocked by an open bet: defer it until the blocker closes. A closed blocker counts as resolved.
+3. Now has room and a Next bet has no open blockers: pull it in.
+4. A bet's `PDRs:` line names a PDR that doesn't exist.
 
-- Enforces WIP limits per lane
-- Checks `blocked_by`/`unlocks` references actually resolve to real bets
-- Flags a `now`/`next` bet whose required PDRs (`requires_pdrs`) don't exist yet
-- Surfaces sequencing risk via `oprim ovw` — e.g., a 1-way-door bet in flight with no 2-way-door "unrisker" ahead of it, or doors sequenced in the wrong order
+Each move is shown as before and after, and edits only that bet's `lane` and `rank` once you confirm.
 
-Moving a bet from `backlog` into `now` or `next` is itself a sequencing decision `/oprim:sequence` helps validate — you'll typically run it again after archiving a bet too, to pull the next thing forward.
+## 4. Set outcomes (before building)
 
-## 3. Define success — `oprim-criteria` (recommended before promoting)
+Write down what "worked" means while it's still a prediction. Ask to set the bet's outcomes: per metric, a baseline, target, timeframe, launch date and source (Amplitude, BigQuery, Databricks or manual). They go in the bet's `outcomes:` frontmatter. `validate` flags a bet that was specced or promoted with no outcomes.
 
-Before committing engineering time, write down what "worked" means: `oprim-criteria` creates or appends to `oprim/bets/pending/BET-XXX/criteria.yaml` — baseline, target, timeframe, and a data source (Amplitude event or BigQuery query). This is what `oprim measure` and `oprim-review` read from later, and what `/oprim:promote` links forward into the spec change.
+## 5. Spec
 
-Skipping this doesn't block promotion, but it means there's no automated way to check whether the bet paid off.
+This is the hand-off from why to how. Ask `oprim-how` to spec a decided bet. What it does depends on `integrations.spec_framework`:
 
-## 4. Hand off to implementation — `/oprim:promote BET-XXX`
+- **`native`**: reads current truth and its invariants for each capability the bet touches, then writes a delta at `oprim/bets/BET-NNN-<slug>/specs/<capability>/spec.md`: ADDED, MODIFIED and REMOVED requirements with scenarios, and invariants by ID. The first pass also writes `design.md` (the approach, and the invariants it touches) and `tasks.md`, which starts with "never violate an invariant; propose a delta instead". Nothing becomes current truth yet.
+- **`openspec`**: promotes the bet with `/opsx:propose` into a full OpenSpec change, and links the change and the bet to each other.
+- **`none`**: no specs; the bet records that.
 
-This is the seam between **why/order** (oprim) and **what/how** (specs). The promotion path depends on which spec framework the project selected at `oprim init` time:
+An exploring bet can't be specced: decide it first.
 
-**OpenSpec** (`integrations.spec_framework: openspec`):
-- Validates the bet's decision is `Build now`
-- Invokes `/opsx:propose` to scaffold a full OpenSpec change — `proposal.md`, `design.md`, `tasks.md`, and `specs/<capability>/spec.md` for every capability the bet lists — never a partial directory
-- Links the OpenSpec change path back into the bet's `## Links`, and the bet ID into the proposal's `## Context`
-- Copies forward the `criteria.yaml` link if one exists
+## 6. Build
 
-**Native specs** (`integrations.spec_framework: native`):
-- Same validation, but invokes `oprim-spec` instead — writes `oprim/bets/pending/BET-XXX/specs/<capability>/spec.md` as an ADDED/MODIFIED/REMOVED delta against current truth, in Gherkin
-- The first pass for a bet also scaffolds `design.md` and `tasks.md` next to the delta; later passes only touch the spec delta
-- Nothing is written to `oprim/specs/<capability>/spec.md` (current truth) yet — that happens on archive
-- No OpenSpec install required
+Outside oprim by design. Build against the spec: the bet's `tasks.md`, or the OpenSpec change. oprim tracks the decision and the contract, not the code.
 
-Either way, a note promotes into a bet the same way regardless of spec framework (`/oprim:promote NOTE-XXX` — see step 1).
+## 7. Close
 
-## 5. Build it
+Ask to close the bet as **done** or **killed**. `oprim-why` (or the MCP `close_bet` tool):
 
-This is outside oprim's authority boundary by design — implementation happens against whichever spec artifact promotion produced (`openspec/changes/<name>/tasks.md` or the bet's `tasks.md` in native mode). oprim doesn't track code, only the decision and the spec contract.
+1. warns about open bets blocked by it, other open bets whose deltas touch the same requirements, and unchecked `tasks.md` items, and asks before going on;
+2. for **done**, folds each spec delta into `oprim/specs/<capability>/spec.md`: ADDED appends, MODIFIED replaces the matching requirement, REMOVED deletes it. A killed bet's delta stays unfolded;
+3. sets `status: done` or `killed`, drops `lane` and `rank`, and moves the bet to `oprim/bets/_closed/`.
 
-## 6. Close the loop — `/oprim:archive BET-XXX`
+`oprim validate --diff BET-NNN` previews the fold. With OpenSpec on Claude Code, archiving the change (`/opsx:archive`) prompts you to close the linked bet.
 
-Archiving is what makes the board and specs honest again:
+## 8. Measure and review
 
-1. Resolves the bet directory, checks nothing else in `sequence.yaml` still lists it in `blocked_by`/`unlocks`
-2. In native mode: folds each `specs/<capability>/spec.md` delta into `oprim/specs/<capability>/spec.md` (current truth) — ADDED requirements are appended, MODIFIED requirements replace their matching header, REMOVED requirements are deleted
-3. Flags **cross-bet conflicts** — if another still-active bet has a delta touching the same requirement header, archiving proceeds but the conflict is surfaced rather than silently overwritten
-4. Warns if `tasks.md` still has unchecked items (native mode) — archiving anyway is allowed, but it's a visible signal, not a silent gap
-5. Moves the bet directory from `oprim/bets/pending/` to `oprim/bets/archived/` and removes its `sequence.yaml` entry
+Once there is post-launch data:
 
-After this, `oprim doctor`/`oprim validate` no longer see the bet as in-flight, and its spec content is current truth rather than a proposal.
+- `oprim measure BET-NNN` reads the bet's `outcomes:`, writes a definition per metric to its `measurements/` folder, runs them and records a dated run. Without credentials or a warehouse SDK the metric stays `pending`, with a hint.
+- Ask for a KPI review. It goes under the bet's `## Outcome` as `### YYYY-MM-DD KPI review`: baseline, target and actual per metric, hit or missed, and notes on decision quality. Did the assumptions hold?
 
-## 7. Check the bet — `oprim measure` and `oprim-review`
+Closed bets keep their outcomes, so a review can come weeks after closing, and one file reads why → result → verdict. Results feed the next bets, PDRs and the board.
 
-Once there's enough post-launch data:
+## Any time: PDRs
 
-- `oprim measure BET-XXX` reads `criteria.yaml`, generates Amplitude event definitions and BigQuery SQL under `oprim/bets/pending/BET-XXX/measurements/` (bets keep their measurements directory even pre-archive), executes them, and records a dated result. `--dry-run` generates the definitions without calling either API.
-- `oprim-review` turns the criteria + measured actuals into `oprim/reviews/YYYY-MM-DD-BET-XXX-kpi.md` — a comparison against baseline/target plus a decision-quality reflection (did this bet's assumptions hold?).
+A Product Decision Record holds durable policy, shaped like an [Architecture Decision Record](https://adr.github.io/): context, decision, alternatives, consequences. Where an ADR answers "why Postgres over Mongo", a PDR answers "why no paywalled features on mobile". Ask for one whenever a policy question comes up, before, during or after any bet. It lives at `oprim/decisions/PDR-NNN-<slug>.md`, belongs to no single bet, and is superseded rather than edited.
 
-KPI review outcomes are meant to feed back into future bet decisions, PDRs, and sequencing — closing the loop from "why we built this" to "did it work."
+## Keeping it honest
 
-## Validating the whole workspace
-
-`oprim validate` (CI-runnable, non-zero exit on failure) rolls up the checks that span multiple stages of this lifecycle: sequencing integrity, a promoted bet missing `criteria.yaml`, a bet's spec delta whose requirement header no longer matches current truth, and cross-bet spec conflicts. Run it as a merge gate rather than relying on `oprim doctor` (which never exits non-zero) to catch these before review.
-
-See [`CLAUDE.md`](CLAUDE.md) for where each of these lives in the CLI source.
+`oprim validate` checks what spans the lifecycle: bet frontmatter and the board, decided bets without a kill criterion, promoted bets without outcomes, spec deltas that drifted from current truth, two open bets touching the same requirement or invariant, and installed skills that drifted from the bundled version (`oprim update` refreshes them). Run `oprim validate --ci` as a merge gate.

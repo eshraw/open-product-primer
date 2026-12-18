@@ -2,7 +2,6 @@ export function configTemplate(
   projectName: string,
   openspecEnabled: boolean,
   graphifyEnabled: boolean,
-  okfEnabled: boolean,
   specFramework: string = openspecEnabled ? 'openspec' : 'none'
 ): string {
   return `version: 1
@@ -18,8 +17,6 @@ integrations:
     enabled: ${graphifyEnabled}
     graph_dir: graphify-out
   spec_framework: ${specFramework}
-okf:
-  enabled: ${okfEnabled}
 measurement:
   amplitude:
     enabled: false
@@ -36,53 +33,6 @@ remote_context:
   sources: []
 `;
 }
-
-// OKF (Open Knowledge Format) — https://github.com/GoogleCloudPlatform/okf
-export function okfFrontmatter(type: string, titleHint: string): string {
-  return `---
-type: ${type}
-title: "${titleHint}"
-description: "<one-line summary>"
-tags: []
-timestamp: YYYY-MM-DDTHH:MM:SSZ
----
-
-`;
-}
-
-// Minimal frontmatter tier for notes — always on, independent of OKF opt-in.
-// Deliberately smaller than okfFrontmatter(): no `description` field.
-export function noteMinimalFrontmatter(titleHint: string): string {
-  return `---
-type: note
-title: "${titleHint}"
-tags: []
-timestamp: YYYY-MM-DDTHH:MM:SSZ
----
-
-`;
-}
-
-export function indexTemplate(projectName: string): string {
-  return `${okfFrontmatter('index', `${projectName} — oprim workspace`)}# ${projectName} — oprim workspace
-
-OKF (Open Knowledge Format) bundle entrypoint for this oprim workspace.
-
-## Contents
-- [Bets](./bets/) — product bet decisions
-- [Decisions](./decisions/) — Product Decision Records (PDRs)
-- [Reviews](./reviews/) — KPI reviews
-`;
-}
-
-export const sequenceTemplate = `wip_limits:
-  now: 2
-
-now: []
-next: []
-later: []
-backlog: []
-`;
 
 export const pdrTemplate = `# PDR-XXX: <Decision title>
 
@@ -114,11 +64,20 @@ Proposed | Accepted | Deprecated | Superseded by PDR-YYY
 - Supersedes: <PDR-ID or none>
 `;
 
-export const betDecisionTemplate = `# Decision: BET-XXX <Bet title>
+// BET-085 / BET-086 — the frontmatter is the bet's whole state: status (exploring | decided | done |
+// killed), lane (now | next | later | backlog) and rank (lower first, sparse: 10, 20, 30 …) for a
+// decided bet, blocked_by, and optionally the measurement contract as outcomes:. A decided bet
+// needs a filled-in kill criterion; KPI reviews are appended under ## Outcome.
+export const betTemplate = `---
+status: decided
+lane: backlog
+rank: 10
+blocked_by: []
+---
+# Decision: BET-XXX <Bet title>
 <!-- Naming tip: verb + object [for context] — e.g. "Improve bet naming for scannability" not "Naming" -->
 
 ## Status
-- Decision: Build now | Defer | Kill
 - Date: YYYY-MM-DD
 - Owner: <name>
 - Review date: YYYY-MM-DD
@@ -138,30 +97,8 @@ export const betDecisionTemplate = `# Decision: BET-XXX <Bet title>
 ## Links
 - PDRs: <PDR-IDs>
 - OpenSpec change: <path once promoted>
-`;
 
-export const noteTemplate = `# Note: <Note title>
-
-<Capture the observation, idea, or connection while it's fresh.>
-
-## Bets
-- <BET-IDs this note relates to, or "None">
-`;
-
-export const criteriaTemplate = `metrics:
-  - id: metric_id
-    name: "Metric name"
-    baseline: 0.00
-    target: 0.00
-    timeframe: "30 days post-launch"
-    launch_date: "YYYY-MM-DD"
-    source:
-      type: amplitude
-      definition:
-        event: event_name
-        aggregation: unique_users
-        denominator_event: null
-    segment: null
+## Outcome
 `;
 
 export const discoveryTemplate = `# Discovery: BET-XXX <Bet title>
@@ -185,211 +122,4 @@ export const discoveryTemplate = `# Discovery: BET-XXX <Bet title>
 - [ ] <Question 1 — what needs to be answered before committing?>
 - [ ] <Question 2>
 - [ ] <Question 3>
-`;
-
-export const sequenceViewScriptTemplate = `#!/usr/bin/env node
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-
-const SEQUENCE_PATH = path.join(process.cwd(), 'oprim/sequence.yaml');
-const OUTPUT_PATH = path.join(process.cwd(), 'oprim/sequence-view.md');
-const MAX_LABEL_LEN = 40;
-
-function parseSequenceYaml(text) {
-  const BUCKETS = ['now', 'next', 'later', 'backlog'];
-  const result = Object.fromEntries(BUCKETS.map(b => [b, []]));
-  let section = null, item = null, listField = null;
-
-  for (const raw of text.split('\\n')) {
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const indent = raw.length - raw.trimStart().length;
-
-    if (indent === 0) {
-      const m = trimmed.match(/^(\\w+):/);
-      if (m) { section = BUCKETS.includes(m[1]) ? m[1] : null; item = null; listField = null; }
-      continue;
-    }
-
-    if (!section) continue;
-
-    if (indent === 2 && trimmed.startsWith('- ')) {
-      item = {}; result[section].push(item); listField = null;
-      const rest = trimmed.slice(2);
-      const m = rest.match(/^(\\w+):\\s*(.*)/);
-      if (m) item[m[1]] = m[2].replace(/^['"]|['"]$/g, '').trim();
-      continue;
-    }
-
-    if (indent === 4 && item) {
-      const m = trimmed.match(/^(\\w+):\\s*(.*)/);
-      if (!m) continue;
-      const [, key, val] = m;
-      const v = val.trim();
-      if (v === '[]') { item[key] = []; listField = null; }
-      else if (v === '') { item[key] = []; listField = key; }
-      else { item[key] = v.replace(/^['"]|['"]$/g, ''); listField = null; }
-      continue;
-    }
-
-    if (indent === 6 && item && listField && trimmed.startsWith('- ')) {
-      item[listField].push(trimmed.slice(2).trim());
-    }
-  }
-  return result;
-}
-
-function nodeId(betId) { return betId.replace(/-/g, ''); }
-
-function truncate(title) {
-  return title.length > MAX_LABEL_LEN ? title.slice(0, MAX_LABEL_LEN - 3) + '...' : title;
-}
-
-function generateMermaidBlock(seq) {
-  const lines = ['\`\`\`mermaid', 'graph TD'];
-  const ACTIVE = [['now', 'Now'], ['next', 'Next'], ['later', 'Later']];
-
-  for (const [key, label] of ACTIVE) {
-    const bets = seq[key] || [];
-    if (!bets.length) continue;
-    lines.push('    subgraph ' + label);
-    for (const bet of bets) {
-      lines.push('        ' + nodeId(bet.id) + '["' + bet.id + ': ' + truncate(bet.title) + '"]');
-    }
-    lines.push('    end');
-  }
-
-  for (const [key] of ACTIVE) {
-    for (const bet of (seq[key] || [])) {
-      for (const blocker of (bet.blocked_by || [])) {
-        lines.push('    ' + nodeId(bet.id) + ' --> ' + nodeId(blocker));
-      }
-    }
-  }
-
-  lines.push('\`\`\`');
-  return lines.join('\\n');
-}
-
-function generateBacklogSection(seq) {
-  const backlog = seq.backlog || [];
-  if (!backlog.length) return '';
-  return '\\n\\n### Backlog\\n' + backlog.map(b => '- **' + b.id + '**: ' + b.title).join('\\n');
-}
-
-function main() {
-  const seq = parseSequenceYaml(fs.readFileSync(SEQUENCE_PATH, 'utf8'));
-  const header = [
-    '<!-- Auto-generated from oprim/sequence.yaml. Do not edit directly. -->',
-    '<!-- Regenerate by running: node oprim/scripts/generate-sequence-view.js -->',
-    '',
-    '# Sequencing Board',
-    '',
-    '',
-  ].join('\\n');
-  fs.writeFileSync(OUTPUT_PATH, header + generateMermaidBlock(seq) + generateBacklogSection(seq) + '\\n');
-  console.log('Written: oprim/sequence-view.md');
-}
-
-main();
-`;
-
-export const decisionsViewScriptTemplate = `#!/usr/bin/env node
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-
-const DECISIONS_DIR = path.join(process.cwd(), 'oprim/decisions');
-const OUTPUT_PATH = path.join(process.cwd(), 'oprim/decisions-view.md');
-
-function parsePdrFile(text) {
-  const idMatch = text.match(/^#\\s*(PDR-\\d+)[:\\s]*(.*)$/m);
-  const id = idMatch ? idMatch[1] : null;
-  const title = idMatch ? idMatch[2].trim() : '';
-
-  const statusMatch = text.match(/^##\\s*Status\\s*\\n(.+)$/m) || text.match(/^Status:\\s*(.+)$/m);
-  const statusLine = statusMatch ? statusMatch[1].trim() : '';
-  const supersededMatch = statusLine.match(/Superseded by (PDR-\\d+)/);
-
-  return {
-    id,
-    title,
-    status: statusLine,
-    supersededBy: supersededMatch ? supersededMatch[1] : null,
-  };
-}
-
-function readPdrs() {
-  if (!fs.existsSync(DECISIONS_DIR)) return [];
-  const files = fs.readdirSync(DECISIONS_DIR).filter(f => /^PDR-\\d+.*\\.md$/.test(f));
-  return files
-    .map(f => ({ file: f, ...parsePdrFile(fs.readFileSync(path.join(DECISIONS_DIR, f), 'utf8')) }))
-    .filter(pdr => pdr.id);
-}
-
-function generateBody(pdrs) {
-  if (pdrs.length === 0) {
-    return 'No decisions yet. Run \`/oprim:pdr\` to record your first product decision.\\n';
-  }
-
-  const byId = Object.fromEntries(pdrs.map(p => [p.id, p]));
-  const supersededOf = {};
-  for (const pdr of pdrs) {
-    if (pdr.supersededBy && byId[pdr.supersededBy]) {
-      (supersededOf[pdr.supersededBy] = supersededOf[pdr.supersededBy] || []).push(pdr);
-    }
-  }
-
-  const current = pdrs.filter(p => !p.supersededBy);
-  if (current.length === 0) {
-    return 'No current decisions — all recorded PDRs have been superseded.\\n';
-  }
-
-  const lines = ['## Current decisions', ''];
-  for (const pdr of current) {
-    lines.push('- **' + pdr.id + '**: ' + pdr.title);
-    for (const old of (supersededOf[pdr.id] || [])) {
-      lines.push('  - supersedes [' + old.id + '](decisions/' + old.file + '): ' + old.title);
-    }
-  }
-
-  return lines.join('\\n') + '\\n';
-}
-
-function main() {
-  const pdrs = readPdrs();
-  const header = [
-    '<!-- Auto-generated from oprim/decisions/. Do not edit directly. -->',
-    '<!-- Regenerate by running: node oprim/scripts/generate-decisions-view.js -->',
-    '',
-    '# Current Decisions',
-    '',
-    '',
-  ].join('\\n');
-  fs.writeFileSync(OUTPUT_PATH, header + generateBody(pdrs));
-  console.log('Written: oprim/decisions-view.md');
-}
-
-main();
-`;
-
-export const kpiReviewTemplate = `# KPI Review: BET-XXX
-
-**Review date:** YYYY-MM-DD
-**Reviewed by:** <name>
-
-| Metric | Baseline | Target | Actual | Status |
-|--------|----------|--------|--------|--------|
-| <metric name> | - | - | - | pending |
-
-## Decision quality
-<Did outcomes validate the decision? What would you do differently?>
-
-## Actions
-- [ ] Update bet-decision outcome section
-- [ ] Update affected PDRs
-- [ ] Re-sequence impacted bets
 `;

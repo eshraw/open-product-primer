@@ -1,24 +1,33 @@
 # oprim example: todo-app-demo
 
-A pre-scaffolded `oprim/` workspace for a small mock product (a todo app), ready to explore with no setup. Nothing here is a simulation — every artifact is a real oprim artifact, and the guided tutorial drives the real `oprim-bet` / `oprim-spec` / `oprim-archive` skills against real files in this directory.
+A small `oprim/` workspace for a mock todo app, so you can see what oprim keeps before you set it up on your own project. Every file is a real oprim file: `oprim status` and `oprim validate` read it as they would yours.
 
 ## What's here
 
-- `oprim/decisions/` — two Product Decision Records (`PDR-001`, `PDR-002`) recording early product policy for the todo app
-- `oprim/bets/archived/BET-001-.../` — a completed bet that shipped the core task loop (add / complete / delete), including its `bet-decision.md`, `design.md`, `tasks.md`, and spec delta
-- `oprim/specs/task-management/spec.md` — current-truth spec for that shipped functionality, folded from `BET-001`
-- `oprim/bets/pending/BET-002-.../` — a backlog bet not yet started (task lists / grouping)
-- Agent-facing skills/commands already installed for every AI tool oprim supports — no `oprim init`/`oprim update` needed after cloning:
-  - `.claude/` — Claude Code skills, commands, and hooks
-  - `.cursor/` — Cursor skills and commands
-  - `.poolside/` — Poolside skills
-  - `AGENTS.md` — Codex and Poolside inline instructions
-  - `GEMINI.md` — Gemini CLI inline instructions
+| File | What it shows |
+|------|---------------|
+| `oprim/decisions/PDR-001-…`, `PDR-002-…` | Two product decisions (PDRs): no nested projects, local storage only |
+| `oprim/bets/_closed/BET-001-…/` | A finished bet (`status: done`): why, outcome metric, spec delta, `design.md`, `tasks.md`, and a KPI review under `## Outcome` |
+| `oprim/specs/task-management/spec.md` | Current truth, folded from BET-001's delta when it closed |
+| `oprim/bets/BET-002-…/` | A decided bet in the `now` lane, with an `outcomes:` block and a kill criterion |
+| `oprim/bets/BET-003-…/` | An exploring bet: an idea with only a "why now", off the board until it is decided |
+
+A bet's state lives in its `bet.md` frontmatter (`status`, `lane`, `rank`, `blocked_by`, `outcomes`). There is no other index.
 
 ## Try it
 
-Open this directory in Claude Code, Cursor, or Poolside and run the **`oprim-tutorial`** skill. It walks you through adding a new feature — "add due dates to tasks" — through one full oprim cycle: create a bet, spec it, and archive it, narrated against the existing content above.
+From this directory:
 
-Codex and Gemini CLI users: `AGENTS.md`/`GEMINI.md` cover bet creation and archiving inline, but the guided tutorial and native spec-delta authoring (`oprim-spec`) are currently skill-only — follow the tutorial steps manually against `oprim-bet`'s and `oprim-archive`'s inline instructions, or switch to one of the three skill-based tools above for the full guided flow.
+```bash
+npx oprim init        # install the agent skills (no questions asked)
+npx oprim status      # the board: BET-002 in now, BET-003 exploring
+npx oprim validate    # the health check
+```
 
-Prefer to explore manually first? Run `oprim doctor` from this directory to confirm the workspace is healthy, then look at `oprim/bets/archived/BET-001-.../` to see what a completed bet looks like end to end.
+`init` writes the `oprim-why` and `oprim-how` skills for the agents listed in `oprim/config.yaml` (pass `--agent cursor`, for example, to choose). They are generated, not committed: `.gitignore` here keeps them out of git.
+
+Then open this directory in your agent and ask it, for example:
+
+- "Decide BET-003: due dates, with a kill criterion" (`oprim-why`)
+- "Write the spec delta for BET-002" (`oprim-how`)
+- "Close BET-002 as done" (`oprim-why`: folds the delta into `oprim/specs/`, moves the bet to `_closed/`)

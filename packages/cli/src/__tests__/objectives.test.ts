@@ -3,13 +3,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { writeBet as writeBetFixture } from './helpers/bets';
 import { initCommand } from '../commands/init';
 import { validateCommand } from '../commands/validate';
 import { checkbox, confirm, select } from '@inquirer/prompts';
 import { listObjectives, checkObjectiveLinks, hasPortfolioContext, isInactiveObjectiveStatus } from '../lib/portfolio/objectives';
 import { objectiveTemplate } from '../lib/portfolio/templates';
 import { checkCrossProductRefs, collectRefs, RefResolver } from '../lib/portfolio/refs';
-import { renderSkillBody } from '../lib/workflow-renderer';
+import { bundledSkillFiles } from '../lib/skills';
 import type { Check } from '../lib/integrity';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -57,12 +58,11 @@ function writeObjective(root: string, file: string, status: string, opts: { okf?
 }
 
 function writeBet(dir: string, links: string[]): void {
-  const betDir = p('oprim', 'bets', 'pending', dir);
-  fs.mkdirSync(betDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(betDir, 'bet-decision.md'),
-    `# Decision: ${dir}\n\n## Status\n- Decision: Build now\n\n## Links\n${links.join('\n')}\n- OpenSpec change: <to be filled when promoted>\n`
-  );
+  writeBetFixture(project, {
+    id: dir.slice(0, 7),
+    slug: dir.slice(8),
+    body: `\n## Links\n${links.join('\n')}\n- OpenSpec change: <to be filled when promoted>\n`,
+  });
 }
 
 function writeConfig(body: string): void {
@@ -96,21 +96,15 @@ const objectiveChecks = (checks: Check[]): Check[] => checks.filter((c) => c.nam
 // ─── artifact ────────────────────────────────────────────────────────────────
 
 describe('objective artifact', () => {
-  it('template: OKF off has no frontmatter; OKF on carries type, period and status', () => {
-    expect(objectiveTemplate(false).startsWith('# OBJ-XXX:')).toBe(true);
-    const okf = objectiveTemplate(true);
-    expect(okf.startsWith('---\n')).toBe(true);
-    const fm = okf.split('\n---\n')[0];
-    for (const key of ['type: objective', 'title:', 'description:', 'tags:', 'timestamp:', 'period:', 'status: Active']) {
-      expect(fm).toContain(key);
-    }
-    for (const h of ['## Status', '## Period', '## Key results', '## Rationale']) expect(okf).toContain(h);
+  it('template has no frontmatter (OKF removed in BET-085) and carries every section', () => {
+    const t = objectiveTemplate();
+    expect(t.startsWith('# OBJ-XXX:')).toBe(true);
+    for (const h of ['## Status', '## Period', '## Key results', '## Rationale']) expect(t).toContain(h);
   });
 
   it('init --mode portfolio scaffolds oprim/templates/objective.md; product init does not', async () => {
-    vi.mocked(confirm).mockResolvedValueOnce(true).mockResolvedValue(false);
     await initCommand().parseAsync(['--name', 'acme', '--mode', 'portfolio'], { from: 'user' });
-    expect(fs.readFileSync(p('oprim', 'templates', 'objective.md'), 'utf-8')).toBe(objectiveTemplate(true));
+    expect(fs.readFileSync(p('oprim', 'templates', 'objective.md'), 'utf-8')).toBe(objectiveTemplate());
 
     fs.rmSync(project, { recursive: true, force: true });
     fs.mkdirSync(project, { recursive: true });
@@ -118,7 +112,7 @@ describe('objective artifact', () => {
     expect(fs.existsSync(p('oprim', 'templates', 'objective.md'))).toBe(false);
   });
 
-  it('listObjectives parses OKF and non-OKF files, sorted by ID, ignoring non-objective files', () => {
+  it('listObjectives parses legacy-frontmatter and plain files, sorted by ID, ignoring non-objective files', () => {
     writeObjective(project, 'OBJ-010-later.md', 'Active', { period: '2027-Q2' });
     writeObjective(project, 'OBJ-002-grow.md', 'Superseded by OBJ-010', { okf: true });
     fs.writeFileSync(p('oprim', 'objectives', '.gitkeep'), '');
@@ -156,38 +150,37 @@ describe('oprim-objective workflow', () => {
     await initCommand().parseAsync(args, { from: 'user' });
   }
 
-  it('is installed for every agent surface in portfolio mode', async () => {
+  it('is part of oprim-portfolio, installed for every agent surface in portfolio mode', async () => {
     await init('portfolio');
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.existsSync(p('.cursor', 'commands', 'oprim-objective.md'))).toBe(true);
-    expect(fs.existsSync(p('.poolside', 'skills', 'oprim-objective', 'SKILL.md'))).toBe(true);
-    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).toContain('### Objective authoring (oprim-objective)');
+    for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+      expect(fs.existsSync(p(dir, 'skills', 'oprim-portfolio', 'reference.md'))).toBe(true);
+    }
+    expect(fs.existsSync(p('.cursor', 'commands'))).toBe(false);
+    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).toContain('`oprim-portfolio`');
   });
 
   it('is not installed for any agent in product mode', async () => {
     await init('product');
-    expect(fs.existsSync(p('.claude', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.existsSync(p('.cursor', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.existsSync(p('.cursor', 'commands', 'oprim-objective.md'))).toBe(false);
-    expect(fs.existsSync(p('.poolside', 'skills', 'oprim-objective'))).toBe(false);
-    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).not.toContain('oprim-objective');
+    for (const dir of ['.claude', '.cursor', '.agents', '.poolside']) {
+      expect(fs.existsSync(p(dir, 'skills', 'oprim-portfolio'))).toBe(false);
+    }
+    expect(fs.readFileSync(p('AGENTS.md'), 'utf-8')).not.toContain('oprim-portfolio');
   });
 
-  it('assigns max+1 IDs, honours rules.objective, and supersedes by rewriting Status', () => {
-    const body = renderSkillBody('objective');
-    expect(body).toContain('`OBJ-(\\d+)-`');
-    expect(body).toMatch(/Assign max\+1, zero-padded to 3 digits/);
-    expect(body).toContain('rules.objective');
-    expect(body).toContain('Superseded by OBJ-NNN');
-    expect(body).toContain('oprim/templates/objective.md');
+  it('assigns max+1 IDs, honours rules, and supersedes by rewriting Status', () => {
+    const { 'SKILL.md': skill, 'reference.md': ref } = bundledSkillFiles('oprim-portfolio');
+    expect(ref).toContain('`OBJ-(\\d+)-`');
+    expect(ref).toMatch(/\+ 1, zero-padded to 3 digits/);
+    expect(skill).toContain('rules.objective');
+    expect(ref).toContain('Superseded by OBJ-NNN');
+    expect(ref).not.toContain('OKF');
   });
 
-  it('the bet workflow adds an Objectives line only where a portfolio exists', () => {
-    const body = renderSkillBody('bet');
-    expect(body).toContain('- Objectives: <OBJ refs or "None"');
-    expect(body).toMatch(/mode: portfolio`, or `oprim context list` labels at least one registered source `portfolio`/);
-    expect(body).toMatch(/Otherwise skip it and leave the `- Objectives:` line out/);
+  it('creating a bet adds an Objectives line only where a portfolio exists', () => {
+    const ref = bundledSkillFiles('oprim-why')['reference.md'];
+    expect(ref).toContain('- Objectives: OBJ-NNN');
+    expect(ref).toMatch(/only if `mode: portfolio`, or `oprim context list` labels a source `portfolio`/);
+    expect(ref).toContain('Otherwise leave the line out');
   });
 });
 

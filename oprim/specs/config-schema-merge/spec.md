@@ -9,7 +9,7 @@ The system SHALL support a `context:` free-text field and a `rules:` object with
 
 #### Scenario: Generated bet content honors rules.bet
 - **WHEN** `oprim/config.yaml` has a non-empty `rules.bet` value and a user creates a new bet
-- **THEN** the bet-authoring skill includes that rule's guidance in the generated `bet-decision.md` content
+- **THEN** the bet-authoring skill includes that rule's guidance in the generated `bet.md` content
 
 #### Scenario: Empty rules produce unchanged behavior
 - **WHEN** `rules:` is empty or absent
@@ -24,15 +24,15 @@ The system SHALL support a `remote_context:` key in `oprim/config.yaml` with an 
 
 #### Scenario: Adding a git source makes it resolvable
 - **WHEN** a user adds a `{name, git}` entry to `remote_context.sources` with a valid `name` and `git` URL
-- **THEN** that entry becomes resolvable via `oprim context` and validated by `oprim doctor`
+- **THEN** that entry becomes resolvable via `oprim context` and validated by `oprim validate`
 
 #### Scenario: Adding a local-path source makes it resolvable
 - **WHEN** a user adds a `{name, path}` entry to `remote_context.sources` with a valid `name` and existing `path`
-- **THEN** that entry becomes resolvable via `oprim context` and validated by `oprim doctor`
+- **THEN** that entry becomes resolvable via `oprim context` and validated by `oprim validate`
 
 #### Scenario: Empty sources produce unchanged behavior
 - **WHEN** `remote_context.sources` is empty or `remote_context.enabled` is `false`
-- **THEN** `oprim context` and `oprim doctor`'s remote-context checks report no configured sources and no other command behavior changes
+- **THEN** `oprim context` and `oprim validate`'s remote-context checks report no configured sources and no other command behavior changes
 
 ### Requirement: oprim update SHALL additively merge new config schema keys without altering existing values
 `oprim update` SHALL detect schema key paths present in the current template but absent from the project's existing `oprim/config.yaml`, insert each missing key path with its default value, and SHALL NOT modify, reorder, or remove any key path already present in the existing file.
