@@ -40,9 +40,8 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm install
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing (OIDC via id-token: write): no token, provenance is automatic.
+      - run: npm publish --access public
 
   publish-pm:
     needs: release-please
@@ -62,6 +61,5 @@ jobs:
         working-directory: packages/cli
       - run: npm install
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing (OIDC via id-token: write): no token, provenance is automatic.
+      - run: npm publish --access public
