@@ -13,25 +13,27 @@ npm install -g oprim@latest
 ```bash
 cd your-project
 oprim init
-oprim doctor
-oprim update
+oprim status
+oprim validate
 ```
 
 Command: `oprim`. Until 4.0 this package was `@open-product-primer/cli`.
 
-## Commands
-
-| Command | Description |
+## Commands| Command | Description |
 |---------|-------------|
-| `oprim init` | Scaffold `primer/` workspace (idempotent); writes project MCP config for detected agents (`--no-mcp` to skip) |
-| `oprim update` | Refresh `/oprim:*` assistant commands and skills, and the `oprim` MCP server entry (`--no-mcp` to skip) |
-| `oprim doctor` | Verify scaffold, integrations, and measurement env |
-| `oprim measure` | Run KPI measurement pipeline for a bet |
-| `oprim mcp` | Run the oprim MCP server over stdio (`create_bet`, `update_bet`, `close_bet`, `status`, `validate`, `measure`) |
+| `oprim init` | Set up the `oprim/` workspace with no prompts (`--advanced` to choose framework, agents and mods), or upgrade an existing one; writes project MCP config for detected agents (`--no-mcp` to skip) |
+| `oprim update` | Refresh agent skills, hooks, Claude mods and the `oprim` MCP server entry (`--no-mcp` to skip) |
+| `oprim status [ID]` | Show the board, or one bet or PDR by ID (`--portfolio` for the portfolio view) |
+| `oprim validate` | Check workspace health, board and spec-delta integrity (`--ci` to gate a merge, `--json`, `--diff <BET-ID>`) |
+| `oprim measure <bet-id>` | Generate and run KPI measurements for a bet |
 | `oprim context` | Print resolved remote context content (`--source <name>` to scope to one) |
-| `oprim context init` | Declare the current project a citable remote context (`--description`); prefer the guided `/oprim:context-init` skill in Claude Code |
+| `oprim context init` | Declare the current project a citable remote context (`--description`) |
 | `oprim context register` | Register a remote context source (`--git <url>` or `--local <path>`, `--name`, optional `--description`) |
 | `oprim context list` | List every registered source's name, kind, and description without fully resolving any of them |
+
+Agents start the MCP server with `oprim mcp` (hidden from `--help`).
+
+
 
 ### MCP server
 

@@ -18,7 +18,7 @@
   "bugs": {
     "url": "https://github.com/eshraw/open-product-primer/issues"
   },
-  "homepage": "https://github.com/eshraw/open-product-primer#readme",
+  "homepage": "https://github.com/eshraw/open-product-primer/tree/main/packages/pm#readme",
   "publishConfig": {
     "access": "public"
   },
