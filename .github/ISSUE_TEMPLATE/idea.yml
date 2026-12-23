@@ -1,0 +1,25 @@
+name: Idea
+description: Something oprim should do. Written like an exploring bet.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: Ideas here become exploring bets in `oprim/bets/`. The why matters more than the how.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who hits it, and what they do today instead.
+    validations:
+      required: true
+  - type: textarea
+    id: why-now
+    attributes:
+      label: Why now
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How we'd know it worked
+      description: What would change if this shipped. And what would tell us to stop.
