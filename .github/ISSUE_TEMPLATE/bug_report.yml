@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in oprim did not do what the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or agent request you ran, and what it printed or wrote.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: oprim version
+      description: Output of `npx oprim --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code, Cursor, Codex, Gemini, Poolside, Vibe, Qwen, Kimi, DSH, None (CLI only), Other]
+    validations:
+      required: true
+  - type: textarea
+    id: validate
+    attributes:
+      label: oprim validate output
+      description: Paste the output of `npx oprim validate`, if it ran.
+      render: text
