@@ -17,6 +17,14 @@ The 0.7.x–0.14.x releases focused on reliability and first-run experience. The
 
 1.0.0 marks the point where the core loop — bet → sequence → promote → ship → archive — is stable enough for external use without active guidance from the project authors.
 
+## [4.1.0](https://github.com/eshraw/open-product-primer/compare/cli-v4.0.1...cli-v4.1.0) (2026-12-24)
+
+
+### Features
+
+* add an opt-in modules layout for specs (BET-103) ([dde4dcf](https://github.com/eshraw/open-product-primer/commit/dde4dcff8c9c141d397efc7e7f894f06c1f02c52))
+* match requirements by ID and stop spec folds from losing content (BET-102) ([01c03f3](https://github.com/eshraw/open-product-primer/commit/01c03f326d182d3b3a42aefd0ed1224f204e63be))
+
 ## [4.0.1](https://github.com/eshraw/open-product-primer/compare/cli-v4.0.0...cli-v4.0.1) (2026-12-18)
 
 
