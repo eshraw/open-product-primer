@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 20
+status: done
 blocked_by: [BET-102]
 ---
 # Decision: BET-103 Group spec capabilities by module as an opt-in layout
