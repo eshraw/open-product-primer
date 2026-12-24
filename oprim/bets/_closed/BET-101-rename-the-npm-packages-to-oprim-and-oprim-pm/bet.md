@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 10
+status: done
 blocked_by: []
 ---
 # Decision: BET-101 Rename the npm packages to oprim and oprim-pm

@@ -21,11 +21,11 @@ Mutating tools plan the whole change in memory, verify it, and only then write �
 ## Requirements
 
 ### Requirement: oprim SHALL run an MCP server over stdio via `oprim mcp`
-`npx -y @open-product-primer/cli mcp` starts a local stdio MCP server rooted at the current working directory, with no global install and no network listener.
+`npx -y oprim mcp` starts a local stdio MCP server rooted at the current working directory, with no global install and no network listener.
 
 #### Scenario: Server starts and lists its tools
 - **GIVEN** a project with an `oprim/` workspace
-- **WHEN** an MCP client launches `npx -y @open-product-primer/cli mcp` in the project root and requests the tool list
+- **WHEN** an MCP client launches `npx -y oprim mcp` in the project root and requests the tool list
 - **THEN** the server responds with `create_bet`, `update_bet`, `close_bet`, `status`, `validate` and `measure`
 - **AND** it opens no network port
 
@@ -69,7 +69,7 @@ It accepts `status` (`exploring` ↔ `decided`), `lane`, `rank` and `blocked_by`
 - **THEN** the tool returns an error pointing to `close_bet` and writes nothing
 
 ### Requirement: The `close_bet` tool SHALL close a bet by folding its spec deltas, setting its final status, and moving it to `_closed/`
-It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capability>/spec.md` delta into `oprim/specs/<capability>/spec.md` with `foldDelta()`, sets the status, drops `lane`/`rank`, and moves the bet folder to `oprim/bets/_closed/`.
+It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capability>/spec.md` delta into `oprim/specs/<capability>/spec.md` with `foldDelta()`, sets the status, drops `lane`/`rank`, and moves the bet folder to `oprim/bets/_closed/`. Every note of a fold is returned as a warning.
 
 #### Scenario: Close a done bet with a delta
 - **GIVEN** BET-088 has a delta at `specs/mcp-server/spec.md`
@@ -84,9 +84,14 @@ It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capabili
 - **THEN** the bet is closed and the tool returns the unchecked tasks as a warning
 
 #### Scenario: A delta that cannot fold blocks the close
-- **GIVEN** a MODIFIED or REMOVED header in the delta no longer matches current truth
+- **GIVEN** a MODIFIED or REMOVED block in the delta has no match in current truth, whether or not the capability already has a spec
 - **WHEN** `close_bet` is called
 - **THEN** the tool returns the unmatched headers and writes nothing — no spec, frontmatter or folder change
+
+#### Scenario: Dropped delta section is a warning
+- **GIVEN** the delta for an existing capability has an `## Open questions` section
+- **WHEN** `close_bet` is called with `status: done`
+- **THEN** the bet is closed and a warning names the capability and `Open questions`
 
 ### Requirement: The `status`, `validate` and `measure` tools SHALL expose the CLI commands of the same name as structured results
 `status` returns the computed board (lanes with ranked bets and blockers, WIP limits, exploring bets); `validate` returns the `{ checks }` result of `oprim validate --json`; `measure` takes a bet ID and returns the bet's metric results from its `outcomes:` block.
@@ -100,12 +105,12 @@ It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capabili
 - **THEN** the tool returns an error naming the missing block, like the CLI does
 
 ### Requirement: `oprim init` and `oprim update` SHALL write committed project-level MCP config for each detected agent unless `--no-mcp` is given
-The config launches `npx -y @open-product-primer/cli mcp`. Claude → `.mcp.json`; Cursor → `.cursor/mcp.json`; Gemini → `.gemini/settings.json`. Existing files are merged: only the `oprim` server entry is added or refreshed.
+The config launches `npx -y oprim mcp`. Claude → `.mcp.json`; Cursor → `.cursor/mcp.json`; Gemini → `.gemini/settings.json`. Existing files are merged: only the `oprim` server entry is added or refreshed.
 
 #### Scenario: Claude and Cursor detected
 - **GIVEN** a project with `.claude/` and `.cursor/` and no MCP config files
 - **WHEN** `oprim init` runs
-- **THEN** `.mcp.json` and `.cursor/mcp.json` each contain an `oprim` server entry running `npx -y @open-product-primer/cli mcp`
+- **THEN** `.mcp.json` and `.cursor/mcp.json` each contain an `oprim` server entry running `npx -y oprim mcp`
 
 #### Scenario: Existing servers are kept
 - **GIVEN** `.mcp.json` already lists another server
@@ -122,7 +127,7 @@ The `oprim` server is added to `.codex/config.toml` as an `[mcp_servers.oprim]` 
 #### Scenario: Codex detected
 - **GIVEN** a project with `AGENTS.md` (Codex detected)
 - **WHEN** `oprim init` runs
-- **THEN** `.codex/config.toml` has an `[mcp_servers.oprim]` table with `command = "npx"` and `args = ["-y", "@open-product-primer/cli", "mcp"]`
+- **THEN** `.codex/config.toml` has an `[mcp_servers.oprim]` table with `command = "npx"` and `args = ["-y", "oprim", "mcp"]`
 - **AND** any other table or key in `.codex/config.toml` is unchanged
 
 ### Requirement: `oprim validate` SHALL report MCP config status per agent as information only

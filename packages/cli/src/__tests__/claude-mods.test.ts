@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { CLAUDE_MODS_REGISTRY, getClaudeMod } from '../lib/claude-mods';
+import { CLAUDE_MODS_REGISTRY, getClaudeMod, isPluginMod } from '../lib/claude-mods';
 import {
   isFunctionHooksActive,
   enableFunctionHooks,
@@ -177,5 +177,42 @@ describe('applyClaudeModsSelection', () => {
 
     const settings = JSON.parse(fs.readFileSync(path.join(tmpDir, '.claude', 'settings.json'), 'utf-8'));
     expect(settings.hooks.Stop[0].hooks[0].command).toBe('bash ".claude/hooks/on-stop.sh"');
+  });
+});
+
+describe('BET-103 spec-delta mods and the modules layout', () => {
+  type Handler = ($: unknown, e: { file_path: string }, next: (e: unknown) => Promise<unknown>) => Promise<unknown>;
+
+  /** Runs a mod's real hooks module on one write, with `oprim validate --json` returning `names`. */
+  async function notices(modId: string, filePath: string, names: string[]): Promise<string[]> {
+    const mod = CLAUDE_MODS_REGISTRY.find((m) => m.id === modId)!;
+    if (!isPluginMod(mod)) throw new Error('expected a plugin mod');
+    const source = mod.pluginFiles.find((f) => f.content.includes('export function register'))!.content;
+    const { register } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+    let handler: Handler | undefined;
+    register((_event: string, _filter: unknown, h: Handler) => void (handler = h));
+    const lines: string[] = [];
+    const stdout = JSON.stringify({ checks: names.map((name) => ({ name, pass: false })) });
+    const $ = { process: { run: async () => ({ stdout }) }, ui: { log: (l: string) => void lines.push(l) } };
+    await handler!($, { file_path: filePath }, async () => undefined);
+    return lines;
+  }
+
+  const drift = (cap: string): string => `spec-delta: BET-010's MODIFIED requirement "A" in ${cap} no longer matches current truth`;
+  const conflict = (cap: string): string => `spec-delta: BET-010 and BET-011 both touch "A" in ${cap} [criticality: high]`;
+  const file = (cap: string): string => `/repo/oprim/bets/BET-010-x/specs/${cap}/spec.md`;
+
+  it.each([
+    ['spec-delta-drift-interceptor', drift],
+    ['cross-bet-conflict-live-check', conflict],
+  ] as const)('4.1 %s reports a module capability, and only that one', async (id, check) => {
+    const all = ['ranking', 'search/ranking', 'export/ranking'].map(check);
+    for (const cap of ['ranking', 'search/ranking']) {
+      const lines = await notices(id, file(cap), all);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(`in ${cap}`);
+    }
+    expect(await notices(id, file('search/ranking'), [check('export/ranking')])).toEqual([]);
+    expect(await notices(id, file('a/b/c'), all)).toEqual([]);
   });
 });

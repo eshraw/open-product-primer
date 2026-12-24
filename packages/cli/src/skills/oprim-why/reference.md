@@ -177,11 +177,13 @@ With MCP, call `close_bet { id, status }`. It does all of the steps below and re
    - its spec-delta requirement headers that also appear in another open bet's delta for the same capability (last write wins);
    - unchecked `- [ ]` items in its `tasks.md`.
 4. **Fold spec deltas** (done only; killed bets keep their deltas unfolded). For each `specs/<capability>/spec.md`:
-   - Read the `## ADDED/MODIFIED/REMOVED Requirements` blocks: each `### Requirement:` or `### Rule:` up to the next `###`/`## ` header. Rules (invariants) match by their `INV-<TAG>-<NN>` ID; requirements match by header text, ignoring whitespace.
+   - With `specs.layout: modules` in `oprim/config.yaml`, a capability may also be `specs/<module>/<capability>/`; fold it into the same path under `oprim/specs/`. Stop, before writing anything, if a delta is nested without that setting, is nested deeper, or would make a folder in `oprim/specs/` both a capability (it has a `spec.md`) and a module (its subfolders do).
+   - Read the `## ADDED/MODIFIED/REMOVED Requirements` blocks: each `### Requirement:` or `### Rule:` up to the next `###`/`## ` header. Rules (invariants) match by their `INV-<TAG>-<NN>` ID; requirements match by their leading `<TAG>-<NN>` ID (uppercase, two or more digits, e.g. `SEA-01`) when they have one, otherwise by header text, ignoring case and whitespace. Merge repeated sections.
    - Current truth is `oprim/specs/<capability>/spec.md`: a preamble, then an optional `## Invariants`, then one flat `## Requirements` section. A legacy file holds `## ADDED/MODIFIED Requirements` sections: treat their blocks as current, and ignore a legacy REMOVED section.
-   - If the file doesn't exist: an all-ADDED delta creates it. Any MODIFIED or REMOVED entry is an error, so stop.
+   - If the file doesn't exist: an all-ADDED delta creates it, keeping the delta's title, Purpose and any other `## ` section. Any MODIFIED or REMOVED entry is an error, so stop.
    - Count first: if there are more `### Requirement:`/`### Rule:` lines than blocks you parsed, stop and report it.
-   - ADDED appends; MODIFIED replaces the matching block whole (no match → append, and note it); REMOVED deletes it (no match → note it). Keep everything else, and the preamble byte-for-byte.
+   - Also stop, before writing anything, if: a delta requirement sits outside the three sections; current truth or the delta names the same ID or header twice (REMOVED once plus ADDED once is fine); an ADDED entry already exists; or a MODIFIED or REMOVED entry has no match.
+   - ADDED appends; MODIFIED replaces the matching block whole; REMOVED deletes it. Keep everything else, and the preamble byte-for-byte. If the file has no preamble, take the delta's. Otherwise report each title or `## ` section of the delta that you leave out.
    - Write it in canonical form. `oprim validate --diff BET-NNN` previews the same fold.
 5. In `bet.md`, set `status: done` (or `killed`) and delete the `lane:` and `rank:` lines. Edit nothing else.
 6. Move the folder: `oprim/bets/<dir>` → `oprim/bets/_closed/<dir>`. Delete nothing.

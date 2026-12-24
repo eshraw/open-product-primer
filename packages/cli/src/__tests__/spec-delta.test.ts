@@ -9,7 +9,8 @@ import {
   parseCurrentTruthHeaders,
   readCurrentTruth,
   writeCurrentTruth,
-  parseCurrentTruthInvariantIds,
+  parseRequirementId,
+  readDelta,
   parseInvariantId,
   normalizeBetId,
 } from '../lib/spec-delta';
@@ -391,7 +392,7 @@ Body.
     expect(truth.blocks.map((b) => b.header)).toEqual(['The system SHALL do A']);
     expect(truth.headerLineCount).toBe(2);
     expect(truth.legacy).toBe(false);
-    expect(parseCurrentTruthInvariantIds(truthWithRule)).toEqual(['INV-FOO-01']);
+    expect(readCurrentTruth(truthWithRule).rules.map((r) => r.id)).toEqual(['INV-FOO-01']);
   });
 
   it('1.3 INV-SPECFMT-02: a file without invariants folds byte-identically and gets no Invariants heading', () => {
@@ -470,5 +471,154 @@ Body.
     const conflicts = findCrossBetConflicts(betsDir);
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ betA: 'BET-009-a', betB: 'BET-010-b', capability: 'foo', header: 'INV-FOO-01' });
+  });
+});
+
+// ── BET-102: requirement IDs, and folds that lose or duplicate nothing ───────
+
+const LABEL = 'oprim/specs/search/spec.md';
+const block = (header: string, body = 'Body.'): string => `### Requirement: ${header}\n${body}`;
+const added = (...headers: string[]): string => `## ADDED Requirements\n\n${headers.map((h) => block(h)).join('\n\n')}\n`;
+const modified = (header: string, body = 'New.'): string => `## MODIFIED Requirements\n\n${block(header, body)}\n`;
+const headersOf = (content: string): string[] => readCurrentTruth(content).blocks.map((b) => b.header);
+
+describe('BET-102 requirement IDs', () => {
+  const truth = `## Requirements\n\n${block('SEA-01 Search SHALL ignore case', 'Old.')}\n\n${block('SEA-02 Search SHALL rank')}\n`;
+
+  it('1.1 parseRequirementId needs an uppercase tag and two or more digits', () => {
+    expect(parseRequirementId('SEA-01 Search SHALL x')).toBe('SEA-01');
+    expect(parseRequirementId('SEA-01: Search SHALL x')).toBe('SEA-01');
+    expect(parseRequirementId('SEA-IDX-012')).toBe('SEA-IDX-012');
+    expect(parseRequirementId('ISO-8601 dates SHALL x')).toBe('ISO-8601');
+    for (const header of ['UTF-8 SHALL x', 'sea-01 x', 'SEA-01.2 x', 'Search SEA-01', 'The SHA-256 digest', 'SEA01 x']) {
+      expect(parseRequirementId(header)).toBeNull();
+    }
+  });
+
+  it('1.1 a reworded MODIFIED requirement replaces the one with its ID, in place', () => {
+    const result = foldDelta(truth, modified('SEA-01 Search SHALL ignore case and accents'));
+    expect(headersOf(result.content)).toEqual(['SEA-01 Search SHALL ignore case and accents', 'SEA-02 Search SHALL rank']);
+    expect(result.content).not.toContain('Old.');
+    expect(result).toMatchObject({ notes: [], unmatched: [] });
+  });
+
+  it('1.1 REMOVED matches by ID', () => {
+    const result = foldDelta(truth, '## REMOVED Requirements\n\n### Requirement: SEA-01 Case handling\n');
+    expect(headersOf(result.content)).toEqual(['SEA-02 Search SHALL rank']);
+  });
+
+  it('1.1 headers without an ID match by text only', () => {
+    const plain = `## Requirements\n\n${block('UTF-8 SHALL be the default')}\n`;
+    expect(headersOf(foldDelta(plain, added('UTF-8 files SHALL open')).content)).toHaveLength(2);
+    expect(foldDelta(plain, modified('UTF-8 SHALL be used')).unmatched).toHaveLength(1);
+    expect(foldDelta(plain, modified('utf-8   SHALL be the default')).unmatched).toEqual([]);
+  });
+
+  it('1.3 two bets rewording the same ID conflict', () => {
+    const betsDir = path.join(tmpDir, 'oprim', 'bets');
+    for (const [bet, header] of [['BET-009-a', 'SEA-01 ignore accents'], ['BET-010-b', 'SEA-01 ignore width']] as const) {
+      fs.mkdirSync(path.join(betsDir, bet, 'specs', 'search'), { recursive: true });
+      fs.writeFileSync(path.join(betsDir, bet, 'specs', 'search', 'spec.md'), modified(header));
+    }
+    expect(findCrossBetConflicts(betsDir)).toMatchObject([{ capability: 'search', header: 'SEA-01 ignore accents' }]);
+  });
+});
+
+describe('BET-102 INV-SPECFMT-05: a fold never writes a duplicate', () => {
+  it('2.2 refuses a current truth that already holds one, by ID, header or INV ID', () => {
+    const byId = `## Requirements\n\n${block('SEA-01 a')}\n\n${block('SEA-01 b')}\n`;
+    const byHeader = `## Requirements\n\n${block('A')}\n\n${block('A', 'Other.')}\n`;
+    const rules = `## Invariants\n\n### Rule: INV-X-01 a\n\n### Rule: INV-X-01 b\n\n## Requirements\n\n${block('A')}\n`;
+    expect(() => foldDelta(byId, added('B'), LABEL)).toThrow(`cannot fold into ${LABEL}: it already holds SEA-01 more than once`);
+    expect(() => foldDelta(byHeader, added('B'), LABEL)).toThrow('already holds "A" more than once');
+    expect(() => foldDelta(rules, added('B'), LABEL)).toThrow('already holds INV-X-01 more than once');
+  });
+
+  it('2.2 refuses an ADDED block that already exists', () => {
+    expect(() => foldDelta(`## Requirements\n\n${block('A')}\n`, added('A'), LABEL)).toThrow('ADDs "A", which already exists');
+    expect(() => foldDelta(`## Requirements\n\n${block('SEA-01 a')}\n`, added('SEA-01 b'), LABEL)).toThrow('ADDs SEA-01');
+  });
+
+  it('2.2 refuses a delta that names a block twice, also for a new capability', () => {
+    const truth = `## Requirements\n\n${block('A')}\n`;
+    expect(() => foldDelta(null, added('SEA-01 a', 'SEA-01 b'), LABEL)).toThrow('the delta names SEA-01 more than once');
+    expect(() => foldDelta(truth, `${modified('A')}\n${modified('A')}`, LABEL)).toThrow('names "A" more than once');
+    expect(() => foldDelta(truth, `${modified('A')}\n## REMOVED Requirements\n\n${block('A')}\n`, LABEL)).toThrow('names "A" more than once');
+  });
+
+  it('2.2 allows REMOVED + ADDED of one ID', () => {
+    const delta = `## REMOVED Requirements\n\n${block('SEA-01 old')}\n\n${added('SEA-01 new')}`;
+    expect(headersOf(foldDelta(`## Requirements\n\n${block('SEA-01 old')}\n`, delta).content)).toEqual(['SEA-01 new']);
+  });
+
+  it('1.2 a legacy file never collapses two different headers that share an ID', () => {
+    const legacy = `${added('SHA-256 a')}\n${modified('SHA-256 b')}`;
+    expect(readCurrentTruth(legacy).blocks).toHaveLength(2);
+    expect(readCurrentTruth(legacy).duplicates).toEqual([]);
+  });
+});
+
+describe('BET-102 INV-SPECFMT-04: a fold never leaves content out silently', () => {
+  const preamble = '# export Specification\n\n## Purpose\nExport a list.\n\n';
+  const questions = '\n## Open questions\n- Which separator?\n';
+
+  it('2.3 a new capability keeps the title, Purpose and extra sections', () => {
+    const result = foldDelta(null, preamble + added('A') + questions);
+    expect(result.content).toBe(`${preamble}## Requirements\n\n${block('A')}\n${questions}`);
+    expect(result.notes).toEqual([]);
+    // What was written reads back whole, so the next fold keeps it too.
+    const next = foldDelta(result.content, added('B')).content;
+    expect(next).toBe(`${preamble}## Requirements\n\n${block('A')}\n\n${block('B')}\n${questions}`);
+  });
+
+  it('2.4 a capability without a preamble takes the delta\'s', () => {
+    const result = foldDelta(`## Requirements\n\n${block('A')}\n`, preamble + added('B'));
+    expect(result.content.startsWith(`${preamble}## Requirements\n`)).toBe(true);
+    expect(result.notes).toEqual([]);
+  });
+
+  it('2.4 a capability with a preamble keeps it, and each part left out is named', () => {
+    const truth = `# export Specification\n\n## Purpose\nMine.\n\n## Requirements\n\n${block('A')}\n`;
+    const result = foldDelta(truth, preamble + added('B') + questions);
+    expect(result.content.startsWith('# export Specification\n\n## Purpose\nMine.\n\n## Requirements\n')).toBe(true);
+    expect(result.content).not.toContain('Open questions');
+    expect(result.notes).toHaveLength(2);
+    expect(result.notes[0]).toContain('section "Purpose"');
+    expect(result.notes[1]).toContain('section "Open questions"');
+    expect(foldDelta(truth, `# Other title\n\n${added('B')}`).notes[0]).toContain('title "Other title"');
+  });
+
+  it('2.1 repeated ADDED sections are merged', () => {
+    expect(headersOf(foldDelta(null, `${added('A')}${questions}\n${added('B')}`).content)).toEqual(['A', 'B']);
+  });
+
+  it('2.2 refuses a delta requirement outside the delta sections', () => {
+    const delta = `${added('A')}\n## Added Requirements\n\n${block('Lost')}\n`;
+    expect(readDelta(delta).unplaced).toEqual(['Lost']);
+    for (const truth of [null, `## Requirements\n\n${block('Z')}\n`]) {
+      expect(() => foldDelta(truth, delta, LABEL)).toThrow('"Lost"');
+    }
+    expect(() => foldDelta(null, `## Requirements\n\n${block('Lost')}\n`, LABEL)).toThrow('"Lost"');
+  });
+
+  it('2.1 names delta text above the first block', () => {
+    const result = foldDelta(null, `## ADDED Requirements\n\nSome context.\n\n${block('A')}\n`);
+    expect(result.notes).toEqual(['the delta\'s text above the first requirement of "## ADDED Requirements" is left out']);
+  });
+
+  it('2.5 current truth keeps text above its first requirement and invariant', () => {
+    const truth = `## Invariants\n\nWhy these.\n\n### Rule: INV-X-01 a\n\n## Requirements\n\nIntro.\n\n${block('A')}\n`;
+    const result = foldDelta(truth, added('B'));
+    expect(result.content).toBe(truth + `\n${block('B')}\n`);
+    const gone = foldDelta(truth, '## REMOVED Requirements\n\n### Rule: INV-X-01 a\n');
+    expect(gone.content).not.toContain('## Invariants');
+    expect(gone.notes[0]).toContain('text under "## Invariants" is left out');
+  });
+
+  it('2.6 returns unmatched MODIFIED and REMOVED blocks', () => {
+    const delta = `${modified('X')}\n## REMOVED Requirements\n\n${block('Y')}\n`;
+    const { unmatched, notes } = foldDelta(`## Requirements\n\n${block('A')}\n`, delta);
+    expect(unmatched).toHaveLength(2);
+    expect(notes).toHaveLength(2);
   });
 });

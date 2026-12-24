@@ -25,6 +25,7 @@ import {
   resolveBetDir,
 } from './bets';
 import { foldDelta, findCrossBetConflicts } from './spec-delta';
+import { currentTruthPath, listBetDeltas, readSpecLayout } from './spec-layout';
 
 export interface PlannedWrite {
   path: string;
@@ -416,21 +417,20 @@ export function planCloseBet(root: string, input: CloseBetInput): Plan<CloseBetR
   plan.result.id = bet.id;
 
   // Spec deltas fold into current truth only when the bet shipped; a killed bet keeps them unfolded.
-  const specsDir = path.join(bet.dir, 'specs');
-  if (input.status === 'done' && fs.existsSync(specsDir)) {
-    const caps = fs
-      .readdirSync(specsDir, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && fs.existsSync(path.join(specsDir, e.name, 'spec.md')))
-      .map((e) => e.name)
-      .sort();
-    for (const cap of caps) {
-      const delta = fs.readFileSync(path.join(specsDir, cap, 'spec.md'), 'utf-8');
-      const truthPath = path.join(root, 'oprim', 'specs', cap, 'spec.md');
+  if (input.status === 'done') {
+    const deltas = listBetDeltas(root, bet.dir);
+    plan.problems.push(...deltas.problems.map((p) => `specs/${p.path} ${p.reason}. ${p.note}`));
+    for (const { name: cap, file } of deltas.capabilities) {
+      const delta = fs.readFileSync(file, 'utf-8');
+      const truthPath = currentTruthPath(root, cap);
       const truth = fs.existsSync(truthPath) ? fs.readFileSync(truthPath, 'utf-8') : null;
       try {
         const folded = foldDelta(truth, delta, `oprim/specs/${cap}/spec.md`);
         plan.writes.push({ path: truthPath, content: folded.content });
-        plan.warnings.push(...folded.notes.map((n) => `${cap}: ${n}`));
+        // An unmatched MODIFIED/REMOVED block would duplicate or keep a requirement, so it blocks the close.
+        plan.problems.push(...folded.unmatched.map((u) => `${cap}: ${u}`));
+        const notes = folded.notes.filter((n) => !folded.unmatched.some((u) => n.startsWith(u)));
+        plan.warnings.push(...notes.map((n) => `${cap}: ${n}`));
         plan.result.folded.push(cap);
       } catch (err) {
         plan.problems.push(`${cap}: ${(err as Error).message}`);
@@ -464,7 +464,7 @@ export function planCloseBet(root: string, input: CloseBetInput): Plan<CloseBetR
         : `${one ? 'is' : 'are'} no longer blocked by ${bet.id}`;
     plan.warnings.push(`${dependents.map((b) => b.id).join(', ')} ${verb}`);
   }
-  for (const c of findCrossBetConflicts(betsDirOf(root))) {
+  for (const c of findCrossBetConflicts(betsDirOf(root), readSpecLayout(root))) {
     const ids = [c.betA, c.betB].map((n) => betIdOf(n) ?? n);
     if (ids.includes(bet.id)) plan.warnings.push(`delta overlap in ${c.capability}: ${c.header} (${ids.join(', ')})`);
   }

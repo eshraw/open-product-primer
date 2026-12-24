@@ -29,6 +29,8 @@ import { portfolioConfigTemplate } from '../lib/portfolio/templates';
 import { scaffoldPortfolio } from '../lib/portfolio/scaffold';
 import { setupMcpConfig } from './mcp-setup';
 import { runUpgrade } from './upgrade';
+import { hasSpecLayout } from '../lib/spec-layout';
+import { MODULES_OPTION, refuseModules, applyModulesLayout } from './modules-option';
 
 export function initCommand(): Command {
   return new Command('init')
@@ -42,7 +44,8 @@ export function initCommand(): Command {
     )
     .option('--mode <mode>', 'workspace mode: product (default) or portfolio')
     .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
-    .option('--advanced', 'ask about the spec framework, agents and Claude mods instead of using the defaults')
+    .option(...MODULES_OPTION)
+    .option('--advanced', 'ask about the spec framework, spec modules, agents and Claude mods instead of using the defaults')
     .action(async (opts) => {
       const projectRoot = process.cwd();
       const projectName = opts.name ?? path.basename(projectRoot);
@@ -57,6 +60,10 @@ export function initCommand(): Command {
         console.error(`Supported modes: ${WORKSPACE_MODES.join(', ')}`);
         process.exit(1);
       }
+
+      // BET-103 — refused before the upgrade below can write anything.
+      const requestedMode = (opts.mode as WorkspaceMode | undefined) ?? readWorkspaceMode(projectRoot);
+      if (opts.modules && refuseModules(projectRoot, requestedMode, resolveInitSpecFramework(projectRoot))) return;
 
       // BET-090 — an existing workspace is upgraded first (formerly `oprim migrate`). A step with
       // problems writes nothing and stops init before anything is scaffolded (INV-CLI-03).
@@ -94,6 +101,17 @@ export function initCommand(): Command {
           ? await promptFrameworkSelection(projectRoot)
           : resolveInitSpecFramework(projectRoot);
 
+      // Checked again: the upgrade or the framework prompt may have changed the answer.
+      if (opts.modules && refuseModules(projectRoot, mode, specFramework)) return;
+      let modules: boolean = opts.modules === true;
+      if (advanced && !modules && specFramework === 'native' && !hasSpecLayout(projectRoot)) {
+        const { confirm } = await import('@inquirer/prompts');
+        modules = await confirm({
+          message: 'Does this repository hold several modules that each need their own specs?',
+          default: false,
+        });
+      }
+
       const primerDir = path.join(projectRoot, 'oprim');
       ensureDir(path.join(primerDir, 'decisions'));
       ensureDir(path.join(primerDir, 'bets', '_closed'));
@@ -120,6 +138,7 @@ export function initCommand(): Command {
       const configStatus = configWritten ? 'written' : 'preserved (already exists)';
       console.log('  ' + chalk.gray('oprim/config.yaml') + ' — ' + configStatus);
       console.log('  ' + chalk.gray('oprim/templates/') + ' — refreshed');
+      if (modules) applyModulesLayout(projectRoot);
 
       if (portfolio) {
         const written = scaffoldPortfolio(projectRoot);

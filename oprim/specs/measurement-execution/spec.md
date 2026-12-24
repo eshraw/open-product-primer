@@ -86,7 +86,7 @@ Each source type (`amplitude`, `bigquery`, `databricks`, `manual`) has one adapt
 `@google-cloud/bigquery` and `@databricks/sql` SHALL be listed in `peerDependencies` with `peerDependenciesMeta.<name>.optional: true`, and SHALL NOT appear in `dependencies`. Amplitude SHALL use the built-in `fetch` and needs no package.
 
 #### Scenario: Core install pulls no warehouse SDK
-- **WHEN** a user runs `npm install @open-product-primer/cli`
+- **WHEN** a user runs `npm install oprim`
 - **THEN** neither `@google-cloud/bigquery` nor `@databricks/sql` is installed
 
 #### Scenario: SDK not installed

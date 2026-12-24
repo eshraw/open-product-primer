@@ -1,12 +1,11 @@
 ## Requirements
 
 ### Requirement: Open Product Primer SHALL be installable as a global CLI package
-The system SHALL provide a globally installable CLI (for example via npm package `@open-product-primer/cli`) that exposes at minimum `init`, `update`, and `validate` commands for project setup and maintenance.
+The system SHALL provide a globally installable CLI (npm package `oprim`) that exposes at minimum `init`, `update`, and `validate` commands for project setup and maintenance.
 
 #### Scenario: Install CLI on developer machine
 - **WHEN** a user installs the Open Product Primer CLI globally
-- **THEN** the `open-product-primer` command is available in the shell
-- **AND** the `oprim` bin alias resolves to the same CLI entrypoint
+- **THEN** the `oprim` command is available in the shell
 
 ### Requirement: Project initialization SHALL scaffold a complete oprim workspace
 The system SHALL provide `oprim init` that creates a project-local workspace under `oprim/` with config, sequencing file, decision/bet/review directories, and starter templates.

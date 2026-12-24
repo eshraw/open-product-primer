@@ -70,7 +70,7 @@ export function register(on) {
 
     try {
       const filePath = String(e.file_path || '').replace(/\\\\/g, '/');
-      const match = filePath.match(/oprim\\/bets\\/BET-\\d+[^/]*\\/specs\\/([^/]+)\\/spec\\.md$/);
+      const match = filePath.match(/oprim\\/bets\\/BET-\\d+[^/]*\\/specs\\/([^/]+(?:\\/[^/]+)?)\\/spec\\.md$/);
       if (!match) return result;
       const capability = match[1];
 
@@ -128,7 +128,7 @@ export function register(on) {
 
     try {
       const filePath = String(e.file_path || '').replace(/\\\\/g, '/');
-      const match = filePath.match(/oprim\\/bets\\/(BET-\\d+[^/]*)\\/specs\\/([^/]+)\\/spec\\.md$/);
+      const match = filePath.match(/oprim\\/bets\\/(BET-\\d+[^/]*)\\/specs\\/([^/]+(?:\\/[^/]+)?)\\/spec\\.md$/);
       if (!match) return result;
       const [, betDir, capability] = match;
       const betIdMatch = betDir.match(/^(BET-\\d+)/);

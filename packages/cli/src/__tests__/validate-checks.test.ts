@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkCrossBetConflicts, checkInvariants } from '../lib/validate-checks';
+import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkSpecBlocks, checkCrossBetConflicts, checkInvariants } from '../lib/validate-checks';
 import { type Check } from '../lib/integrity';
 
 let tmpDir: string;
@@ -296,8 +296,8 @@ describe('checkInvariants', () => {
     const checks: Check[] = [];
     checkInvariants(tmpDir, checks);
     expect(checks.map((c) => [c.name, c.required])).toEqual([
-      ['invariant: INV-FOO-01 appears more than once in foo', true],
       ['invariant: "### Rule: never delete bets" in foo has no INV-<TAG>-<NN> id', true],
+      ['invariant: INV-FOO-01 appears more than once in foo', true],
     ]);
   });
 
@@ -343,5 +343,62 @@ describe('checkInvariants', () => {
     const checks: Check[] = [];
     checkInvariants(tmpDir, checks);
     expect(checks).toEqual([]);
+  });
+});
+
+// ── BET-102: identity, duplicates and unplaced headers ───────────────────────
+
+describe('BET-102 spec block checks', () => {
+  const write = (rel: string, content: string): void => {
+    const file = path.join(tmpDir, 'oprim', rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content, 'utf-8');
+  };
+  const truth = (cap: string, ...headers: string[]): void =>
+    write(`specs/${cap}/spec.md`, `## Requirements\n\n${headers.map((h) => `### Requirement: ${h}\nBody.`).join('\n\n')}\n`);
+  const delta = (content: string): void => write('bets/BET-010-foo/specs/search/spec.md', content);
+  const run = (check: (root: string, checks: Check[]) => void): Check[] => {
+    const checks: Check[] = [];
+    check(tmpDir, checks);
+    return checks;
+  };
+
+  it('3.1 a reworded requirement with a known ID is not drift; an unknown ID is', () => {
+    truth('search', 'SEA-01 Search SHALL ignore case');
+    delta('## MODIFIED Requirements\n\n### Requirement: SEA-01 Search SHALL ignore accents\n');
+    expect(run(checkSpecDeltaDrift)).toEqual([]);
+    delta('## MODIFIED Requirements\n\n### Requirement: SEA-02 Search SHALL ignore case\n');
+    expect(run(checkSpecDeltaDrift)).toMatchObject([
+      { name: 'spec-delta: BET-010\'s MODIFIED requirement "SEA-02 Search SHALL ignore case" in search no longer matches current truth', required: true },
+    ]);
+  });
+
+  it('3.1 flags an ADDED block that exists, unless the delta removes it', () => {
+    truth('search', 'SEA-01 Search SHALL ignore case');
+    const add = '## ADDED Requirements\n\n### Requirement: SEA-01 Search SHALL rank by date\n';
+    delta(add);
+    expect(run(checkSpecDeltaDrift)).toMatchObject([
+      { name: 'spec-delta: BET-010\'s ADDED requirement "SEA-01 Search SHALL rank by date" in search already exists in current truth', pass: false, required: true },
+    ]);
+    delta(`## REMOVED Requirements\n\n### Requirement: SEA-01 x\n\n${add}`);
+    expect(run(checkSpecDeltaDrift)).toEqual([]);
+  });
+
+  it('3.2 flags a requirement that appears twice in one capability, not across capabilities', () => {
+    truth('search', 'SEA-01 a', 'SEA-01 b', 'Plain', 'plain');
+    truth('export', 'SEA-01 c');
+    expect(run(checkSpecBlocks).map((c) => [c.name, c.required])).toEqual([
+      ['spec: search holds requirement SEA-01 more than once', true],
+      ['spec: search holds requirement "plain" more than once', true],
+    ]);
+    expect(run(checkSpecBlocks)[0]!.note).toContain('new ID');
+  });
+
+  it('3.2 flags delta duplicates and unplaced headers', () => {
+    delta('## ADDED Requirements\n\n### Requirement: A\n\n### Requirement: A\n\n## Added Requirements\n\n### Requirement: Lost\n');
+    expect(run(checkSpecBlocks).map((c) => [c.name, c.required])).toEqual([
+      ['spec-delta: BET-010\'s delta in search names "A" more than once', true],
+      ['spec-delta: BET-010\'s "Lost" in search is outside the delta sections', true],
+    ]);
   });
 });
