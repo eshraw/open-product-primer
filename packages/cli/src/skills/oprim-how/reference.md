@@ -4,6 +4,15 @@
 - `oprim/specs/<capability>/spec.md` is **current truth**. Only closing a bet (`oprim-why` → Close a bet) writes it. Its layout: an optional preamble (`# <capability> Specification`, `## Purpose`), then an optional `## Invariants`, then one flat `## Requirements` section.
 - `oprim/bets/BET-NNN-<slug>/specs/<capability>/spec.md` is the open bet's **delta**, using `## ADDED Requirements`, `## MODIFIED Requirements` and `## REMOVED Requirements`. This skill writes only deltas.
 - **Capability slug**: lowercase, every non-letter/digit becomes `-`, collapse and trim hyphens. Exception: `_system` holds cross-capability invariants (tag `SYS`).
+- **Layout**: `specs.layout` in `oprim/config.yaml`. Absent or `flat`: every capability is `specs/<capability>/`, so never write a nested path and don't mention modules. `modules`: see below.
+
+### Modules layout
+Only when `specs.layout: modules`. A capability is then either shared (`specs/<capability>/`) or inside a module (`specs/<module>/<capability>/`), in current truth and in deltas alike. Wherever this file says `specs/<capability>/`, use that path.
+- For a new capability, ask which module it belongs to. Offer the existing modules (folders in `oprim/specs/` with no `spec.md` of their own) and "none (shared)".
+- A folder is a capability or a module, never both, and modules don't nest. `oprim validate` fails otherwise.
+- `oprim/specs/<module>/_system/spec.md` holds invariants for the whole module, with a tag such as `SEARCH-SYS` (`INV-SEARCH-SYS-01`). Load it along with the workspace's `_system` and the capability's own.
+- If the module has no `oprim/specs/<module>/README.md`, offer to write a short overview: what the module is for and who owns it. Don't list its capabilities; the folders do. It is not a spec, so write it directly. If the user declines, continue without it.
+- To move a capability into a module, `git mv` its folder in `oprim/specs/` **and** in every open bet's `specs/`, and fix the `Spec (delta):` links. A delta left behind can recreate the old folder when its bet closes.
 
 ## Invariants
 Scenarios are examples. An invariant says what must never break:
@@ -26,7 +35,7 @@ A `### Requirement:` header may start with a stable ID: `<TAG>-<NN>`, uppercase,
 
 ## Spec delta
 1. **Capability**: ask for its name and what it does in one or two sentences.
-2. **Load invariants first.** Read `## Invariants` in `oprim/specs/<capability>/spec.md` and `oprim/specs/_system/spec.md`, if they exist, before drafting anything. Every requirement must be consistent with them. If the bet conflicts with one, say so and handle it as a MODIFIED or REMOVED invariant (step 4). Never quietly write around it.
+2. **Load invariants first.** Read `## Invariants` in `oprim/specs/<capability>/spec.md` and `oprim/specs/_system/spec.md` (and the module's `_system`, in a modules layout), if they exist, before drafting anything. Every requirement must be consistent with them. If the bet conflicts with one, say so and handle it as a MODIFIED or REMOVED invariant (step 4). Never quietly write around it.
 3. **Delta type, per requirement:**
    - **ADDED**: a new requirement. Its ID or header must not already be in current truth.
    - **MODIFIED / REMOVED**: list the `### Requirement:` headers in current truth and have the user pick one. If the header starts with an ID, keep the ID and reword the rest freely. Otherwise the header must match exactly (ignoring case and whitespace). An entry that matches nothing blocks closing the bet. If current truth doesn't exist yet, only ADDED is possible.

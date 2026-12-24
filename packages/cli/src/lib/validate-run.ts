@@ -2,7 +2,7 @@
 // tool (INV-MCP-03). Nothing here prints: stdout is the MCP channel when the server runs.
 // BET-090 — also every check `oprim doctor` used to run (lib/health-checks.ts).
 import { type Check, checkBetIntegrity, checkSkillVersionDrift } from './integrity';
-import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkSpecBlocks, checkCrossBetConflicts, checkInvariants, checkLegacySpecFormat } from './validate-checks';
+import { checkBetDefinitionOfDone, checkSpecDeltaDrift, checkSpecBlocks, checkCrossBetConflicts, checkInvariants, checkLegacySpecFormat, checkSpecPlacement } from './validate-checks';
 import { checkScaffold, checkEnvironment, checkRemoteContexts, checkAgentEnvironments } from './health-checks';
 import { runWorkspaceModeChecks } from './portfolio/checks';
 import { checkCrossProductRefs, RefResolver } from './portfolio/refs';
@@ -26,6 +26,7 @@ export function runValidateChecks(projectRoot: string): Check[] {
   }
   checkSkillVersionDrift(projectRoot, checks);
   checkBetDefinitionOfDone(projectRoot, checks);
+  checkSpecPlacement(projectRoot, checks);
   checkSpecDeltaDrift(projectRoot, checks);
   checkSpecBlocks(projectRoot, checks);
   checkCrossBetConflicts(projectRoot, checks);

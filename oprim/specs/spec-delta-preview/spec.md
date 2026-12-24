@@ -18,3 +18,14 @@ The system SHALL provide `oprim validate --diff <BET-ID>`, which, for each `<cap
 #### Scenario: Preview an unresolvable bet ID
 - **WHEN** `oprim validate --diff BET-999` runs and no bet directory matches `BET-999`
 - **THEN** the command reports an error identifying that the bet was not found and exits with a non-zero status code
+
+### Requirement: The preview SHALL show what closing the bet would drop or refuse
+`oprim validate --diff <BET-ID>` SHALL print every note of the fold below the affected capability's preview. When the fold refuses, or a MODIFIED or REMOVED block has no match in current truth, it SHALL print the reason and exit non-zero.
+
+#### Scenario: Dropped section named
+- **WHEN** `oprim validate --diff BET-030` runs and BET-030's delta for the existing capability `checkout` has an `## Open questions` section
+- **THEN** a note below the `checkout` preview names `Open questions`
+
+#### Scenario: Unmatched MODIFIED requirement
+- **WHEN** `oprim validate --diff BET-030` runs and its delta modifies a requirement that `checkout` does not hold
+- **THEN** the output names the requirement, and the exit code is non-zero

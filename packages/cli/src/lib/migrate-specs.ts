@@ -1,8 +1,8 @@
 // BET-083 — losslessly rewrite legacy current-truth specs (delta headings) to the canonical format.
 // BET-090 — run by `oprim init` as the last upgrade step (formerly `oprim migrate --specs`).
-import * as path from 'path';
 import * as fs from 'fs';
 import { readCurrentTruth, writeCurrentTruth, parsedHeaderCount, type RequirementBlock } from './spec-delta';
+import { listCurrentTruth } from './spec-layout';
 
 export interface SpecMigrationReport {
   migrated: { capability: string; requirements: number; duplicates: string[] }[];
@@ -20,17 +20,7 @@ const normalizeBlock = (b: RequirementBlock): string => b.content.trim().replace
  */
 export function migrateLegacySpecs(projectRoot: string): SpecMigrationReport {
   const report: SpecMigrationReport = { migrated: [], failed: [], canonical: [] };
-  const specsDir = path.join(projectRoot, 'oprim', 'specs');
-  if (!fs.existsSync(specsDir)) return report;
-
-  const capabilities = fs
-    .readdirSync(specsDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && fs.existsSync(path.join(specsDir, e.name, 'spec.md')))
-    .map((e) => e.name)
-    .sort();
-
-  for (const capability of capabilities) {
-    const specPath = path.join(specsDir, capability, 'spec.md');
+  for (const { name: capability, file: specPath } of listCurrentTruth(projectRoot).capabilities) {
     const original = fs.readFileSync(specPath, 'utf-8');
     const before = readCurrentTruth(original);
 

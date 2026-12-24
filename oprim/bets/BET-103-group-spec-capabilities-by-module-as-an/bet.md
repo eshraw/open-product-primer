@@ -1,7 +1,7 @@
 ---
 status: decided
-lane: backlog
-rank: 80
+lane: now
+rank: 20
 blocked_by: [BET-102]
 ---
 # Decision: BET-103 Group spec capabilities by module as an opt-in layout
@@ -39,3 +39,8 @@ blocked_by: [BET-102]
 ## Links
 - PDRs: PDR-002, PDR-003
 - OpenSpec change: <path once promoted>
+- Spec (delta): oprim/bets/BET-103-group-spec-capabilities-by-module-as-an/specs/spec-dir-lifecycle/spec.md
+- Spec (delta): oprim/bets/BET-103-group-spec-capabilities-by-module-as-an/specs/cli-surface/spec.md
+- Spec (delta): oprim/bets/BET-103-group-spec-capabilities-by-module-as-an/specs/config-schema-merge/spec.md
+- Spec (delta): oprim/bets/BET-103-group-spec-capabilities-by-module-as-an/specs/claude-mods/spec.md
+- Spec (delta): oprim/bets/BET-103-group-spec-capabilities-by-module-as-an/specs/spec-authoring/spec.md

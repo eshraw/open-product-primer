@@ -69,7 +69,7 @@ It accepts `status` (`exploring` ↔ `decided`), `lane`, `rank` and `blocked_by`
 - **THEN** the tool returns an error pointing to `close_bet` and writes nothing
 
 ### Requirement: The `close_bet` tool SHALL close a bet by folding its spec deltas, setting its final status, and moving it to `_closed/`
-It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capability>/spec.md` delta into `oprim/specs/<capability>/spec.md` with `foldDelta()`, sets the status, drops `lane`/`rank`, and moves the bet folder to `oprim/bets/_closed/`.
+It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capability>/spec.md` delta into `oprim/specs/<capability>/spec.md` with `foldDelta()`, sets the status, drops `lane`/`rank`, and moves the bet folder to `oprim/bets/_closed/`. Every note of a fold is returned as a warning.
 
 #### Scenario: Close a done bet with a delta
 - **GIVEN** BET-088 has a delta at `specs/mcp-server/spec.md`
@@ -84,9 +84,14 @@ It takes `id` and `status` (`done` or `killed`). It folds every `specs/<capabili
 - **THEN** the bet is closed and the tool returns the unchecked tasks as a warning
 
 #### Scenario: A delta that cannot fold blocks the close
-- **GIVEN** a MODIFIED or REMOVED header in the delta no longer matches current truth
+- **GIVEN** a MODIFIED or REMOVED block in the delta has no match in current truth, whether or not the capability already has a spec
 - **WHEN** `close_bet` is called
 - **THEN** the tool returns the unmatched headers and writes nothing — no spec, frontmatter or folder change
+
+#### Scenario: Dropped delta section is a warning
+- **GIVEN** the delta for an existing capability has an `## Open questions` section
+- **WHEN** `close_bet` is called with `status: done`
+- **THEN** the bet is closed and a warning names the capability and `Open questions`
 
 ### Requirement: The `status`, `validate` and `measure` tools SHALL expose the CLI commands of the same name as structured results
 `status` returns the computed board (lanes with ranked bets and blockers, WIP limits, exploring bets); `validate` returns the `{ checks }` result of `oprim validate --json`; `measure` takes a bet ID and returns the bet's metric results from its `outcomes:` block.

@@ -2,6 +2,8 @@
 // key path introduced to the schema after the project's original `now: 2` baseline. The
 // merge never parses+re-dumps the file (which would risk reordering/reformatting existing
 // content) — it only appends the block for a key that isn't already present.
+import { parseSpecLayout } from './spec-layout';
+
 interface ConfigSchemaField {
   key: string;
   block: string;
@@ -96,6 +98,37 @@ export function removeTopLevelKey(content: string, key: string): { content: stri
   while (end > start + 1 && lines[end - 1].trim() === '') end--;
   lines.splice(start, end - start);
   return { content: lines.join('\n'), changed: true };
+}
+
+/**
+ * BET-103 — sets `specs.layout: modules`, touching only the lines it needs. Throws when the result
+ * doesn't read back as `modules` (e.g. a `specs:` that isn't a map), so nothing wrong is written.
+ */
+export function setModulesLayout(content: string): { content: string; changed: boolean } {
+  if (parseSpecLayout(content) === 'modules') return { content, changed: false };
+  const lines = content.split('\n');
+  const start = lines.findIndex((l) => /^specs:/.test(l));
+
+  if (start === -1) {
+    lines.splice(0, lines.length, ...`${content}${content === '' || content.endsWith('\n') ? '' : '\n'}specs:\n  layout: modules\n`.split('\n'));
+  } else if (/^specs:\s*(#.*)?$/.test(lines[start]!)) {
+    let child = -1;
+    let layout = -1;
+    for (let i = start + 1; i < lines.length && !isTopLevel(lines[i]!); i++) {
+      if (child === -1 && /^\s+[^\s#]/.test(lines[i]!)) child = i;
+      if (/^\s+layout:/.test(lines[i]!)) layout = i;
+    }
+    if (layout !== -1) lines[layout] = lines[layout]!.replace(/^(\s+layout:)\s*[^\s#]*/, '$1 modules');
+    else lines.splice(start + 1, 0, `${child === -1 ? '  ' : lines[child]!.match(/^\s+/)![0]}layout: modules`);
+  } else {
+    lines[start] = lines[start]!.replace(/^specs:\s*\{\s*\}/, 'specs:\n  layout: modules').replace(/(\{.*?\blayout:\s*)[^\s,}]+/, '$1modules');
+  }
+
+  const next = lines.join('\n');
+  if (parseSpecLayout(next) !== 'modules') {
+    throw new Error("could not set specs.layout in oprim/config.yaml — add 'specs:' with 'layout: modules' by hand");
+  }
+  return { content: next, changed: true };
 }
 
 /** `sequencing.wip_limits.<field>` as written in the raw text, or undefined. */

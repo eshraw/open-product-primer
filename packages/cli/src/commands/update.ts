@@ -16,6 +16,7 @@ import { detectLayout } from '../lib/bets';
 import { mergeConfigSchema, mergePortfolioConfigSchema, mergeSpecFramework } from '../lib/config-merge';
 import { readWorkspaceMode } from '../lib/workspace-mode';
 import { setupMcpConfig } from './mcp-setup';
+import { MODULES_OPTION, refuseModules, applyModulesLayout } from './modules-option';
 
 // bet-023 — persist the resolved spec_framework into oprim/config.yaml, inserting it only
 // when the key is missing (never overwrites an already-persisted choice).
@@ -33,9 +34,19 @@ export function updateCommand(): Command {
   return new Command('update')
     .description('Refresh agent skills, hooks, Claude mods (claude_mods: in oprim/config.yaml) and MCP config')
     .option('--no-mcp', 'do not write project MCP config for the oprim MCP server')
-    .action(async (opts: { mcp?: boolean }) => {
+    .option(...MODULES_OPTION)
+    .action(async (opts: { mcp?: boolean; modules?: boolean }) => {
       const mcpEnabled = opts.mcp !== false;
       const projectRoot = process.cwd();
+
+      if (opts.modules) {
+        if (!fs.existsSync(path.join(projectRoot, 'oprim', 'config.yaml'))) {
+          console.error(chalk.red("--modules needs oprim/config.yaml. Run 'oprim init --modules' instead."));
+          process.exitCode = 1;
+          return;
+        }
+        if (refuseModules(projectRoot, readWorkspaceMode(projectRoot), resolveSpecFramework(projectRoot))) return;
+      }
 
       const configAgents = readAgentsFromConfig(projectRoot);
 
@@ -60,6 +71,8 @@ export function updateCommand(): Command {
           console.log(chalk.green('✓') + ' oprim/config.yaml — schema updated with new keys (existing values preserved)');
         }
       }
+
+      if (opts.modules) applyModulesLayout(projectRoot);
 
       // PDR-001 §5 — a portfolio never holds specs: always `none`. PDR-005 — otherwise no prompt:
       // the persisted framework, else native (OpenSpec only when the config already enables it).

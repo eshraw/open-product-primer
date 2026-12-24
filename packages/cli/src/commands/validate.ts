@@ -1,9 +1,9 @@
 import { Command, Option } from 'commander';
-import * as path from 'path';
 import * as fs from 'fs';
 import chalk from 'chalk';
 import { type Check } from '../lib/integrity';
 import { foldDelta } from '../lib/spec-delta';
+import { currentTruthPath, listBetDeltas } from '../lib/spec-layout';
 import { resolveBetDir } from '../lib/bets';
 import { runValidateChecks, validateShouldFail } from '../lib/validate-run';
 
@@ -33,28 +33,27 @@ function runDiff(projectRoot: string, betIdInput: string): void {
   }
 
   const resolvedDir = resolved.dirName;
-  const specsDir = path.join(resolved.dir, 'specs');
-  if (!fs.existsSync(specsDir)) {
+  const { capabilities, problems } = listBetDeltas(projectRoot, resolved.dir);
+
+  if (capabilities.length === 0 && problems.length === 0) {
     console.log(`${resolvedDir} has no spec deltas to preview.`);
     return;
   }
 
-  const capEntries = fs.readdirSync(specsDir, { withFileTypes: true }).filter((e) => e.isDirectory());
-  const capsWithDelta = capEntries.filter((e) => fs.existsSync(path.join(specsDir, e.name, 'spec.md')));
-
-  if (capsWithDelta.length === 0) {
-    console.log(`${resolvedDir} has no spec deltas to preview.`);
-    return;
+  for (const p of problems) {
+    console.error(chalk.red(`closing the bet will refuse: specs/${p.path} ${p.reason}`));
+    console.error(chalk.dim(`  ${p.note}`));
+    process.exitCode = 1;
   }
 
-  for (const capEntry of capsWithDelta) {
-    const deltaContent = fs.readFileSync(path.join(specsDir, capEntry.name, 'spec.md'), 'utf-8');
-    const currentTruthPath = path.join(projectRoot, 'oprim', 'specs', capEntry.name, 'spec.md');
-    const currentTruth = fs.existsSync(currentTruthPath) ? fs.readFileSync(currentTruthPath, 'utf-8') : null;
+  for (const { name, file } of capabilities) {
+    const deltaContent = fs.readFileSync(file, 'utf-8');
+    const truthPath = currentTruthPath(projectRoot, name);
+    const currentTruth = fs.existsSync(truthPath) ? fs.readFileSync(truthPath, 'utf-8') : null;
 
-    console.log(chalk.bold(`═══ ${capEntry.name} ═══`));
+    console.log(chalk.bold(`═══ ${name} ═══`));
     try {
-      const result = foldDelta(currentTruth, deltaContent, `oprim/specs/${capEntry.name}/spec.md`);
+      const result = foldDelta(currentTruth, deltaContent, `oprim/specs/${name}/spec.md`);
       console.log(result.content);
       for (const note of result.notes) {
         console.log(chalk.yellow(`  note: ${note}`));

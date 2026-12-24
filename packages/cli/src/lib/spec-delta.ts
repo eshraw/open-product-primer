@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
+import { listCapabilities, type SpecLayout } from './spec-layout';
 
 export type DeltaSection = 'ADDED' | 'MODIFIED' | 'REMOVED';
 
@@ -491,7 +492,7 @@ export function foldDelta(currentTruth: string | null, delta: string, label = 'c
  * Scans all open bet directories (`oprim/bets/BET-*`, never `_closed/`) pairwise for blocks with
  * the same identity (`blockKey()`: an ID, or a requirement's header text) within the same capability's spec delta.
  */
-export function findCrossBetConflicts(betsDir: string): CrossBetConflict[] {
+export function findCrossBetConflicts(betsDir: string, layout: SpecLayout = 'flat'): CrossBetConflict[] {
   if (!fs.existsSync(betsDir)) return [];
 
   const betNames = fs
@@ -507,18 +508,15 @@ export function findCrossBetConflicts(betsDir: string): CrossBetConflict[] {
     if (!fs.existsSync(specsDir)) continue;
 
     const capMap = new Map<string, HeaderInfo[]>();
-    const capEntries = fs.readdirSync(specsDir, { withFileTypes: true }).filter((e) => e.isDirectory());
-    for (const capEntry of capEntries) {
-      const specPath = path.join(specsDir, capEntry.name, 'spec.md');
-      if (!fs.existsSync(specPath)) continue;
-      const content = fs.readFileSync(specPath, 'utf-8');
+    for (const { name, file } of listCapabilities(specsDir, layout).capabilities) {
+      const content = fs.readFileSync(file, 'utf-8');
       const infos: HeaderInfo[] = [];
       for (const section of ['ADDED', 'MODIFIED', 'REMOVED'] as const) {
         for (const block of parseDeltaBlocks(content, section)) {
           infos.push({ header: blockLabel(block), key: blockKey(block), section, content: block.content });
         }
       }
-      capMap.set(capEntry.name, infos);
+      capMap.set(name, infos);
     }
     betCapHeaders.set(betName, capMap);
   }

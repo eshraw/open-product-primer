@@ -1,7 +1,5 @@
 ---
-status: decided
-lane: now
-rank: 20
+status: done
 blocked_by: []
 ---
 # Decision: BET-102 Stop spec folds from losing or duplicating content
