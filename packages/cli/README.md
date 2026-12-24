@@ -23,7 +23,9 @@ Command: `oprim`. Until 4.0 this package was `@open-product-primer/cli`.
 
 By default every capability has its own folder: `oprim/specs/<capability>/spec.md`. In a repo that specs several modules, run `oprim init --modules` or `oprim update --modules` to also allow `oprim/specs/<module>/<capability>/spec.md`. It sets `specs.layout: modules` in `oprim/config.yaml` and moves nothing: capabilities outside a module stay valid. An optional `<module>/README.md` holds the module's overview. Native specs only. Upgrade oprim for everyone on the repo, CI included, before turning it on: versions without this option ignore specs inside a module.
 
-## Commands| Command | Description |
+## Commands
+
+| Command | Description |
 |---------|-------------|
 | `oprim init` | Set up the `oprim/` workspace with no prompts (`--advanced` to choose framework, agents and mods; `--modules` to group specs by module), or upgrade an existing one; writes project MCP config for detected agents (`--no-mcp` to skip) |
 | `oprim update` | Refresh agent skills, hooks, Claude mods and the `oprim` MCP server entry (`--no-mcp` to skip); `--modules` turns on specs grouped by module |
