@@ -3,18 +3,16 @@ import * as fs from 'fs';
 import { type Check } from './integrity';
 import { loadBets, CLOSED_DIR } from './bets';
 import {
-  parseRequirementHeaders,
-  parseCurrentTruthHeaders,
-  parseCurrentTruthInvariantIds,
+  blockIdentity,
+  blockKey,
+  deltaDuplicates,
   parseDeltaBlocks,
   findCrossBetConflicts,
   readCurrentTruth,
+  readDelta,
+  repeatedBlocks,
   type RequirementBlock,
 } from './spec-delta';
-
-function normalizeHeader(header: string): string {
-  return header.trim().replace(/\s+/g, ' ').toLowerCase();
-}
 
 function extractBetId(dirName: string): string {
   const match = dirName.match(/^(BET-\d+)/);
@@ -69,8 +67,8 @@ export function checkBetDefinitionOfDone(projectRoot: string, checks: Check[]): 
 }
 
 /**
- * Flags a MODIFIED/REMOVED requirement in an active bet's spec delta whose header no
- * longer text-matches (whitespace-insensitive) current truth.
+ * Flags delta blocks that disagree with current truth, compared by `blockKey()`: a MODIFIED/REMOVED
+ * block that current truth doesn't hold, and an ADDED one it already does (unless also REMOVED).
  */
 export function checkSpecDeltaDrift(projectRoot: string, checks: Check[]): void {
   const betsDir = path.join(projectRoot, 'oprim', 'bets');
@@ -84,35 +82,96 @@ export function checkSpecDeltaDrift(projectRoot: string, checks: Check[]): void 
     for (const capEntry of capEntries) {
       const deltaPath = path.join(specsDir, capEntry.name, 'spec.md');
       if (!fs.existsSync(deltaPath)) continue;
-      const deltaContent = fs.readFileSync(deltaPath, 'utf-8');
+      const { blocks } = readDelta(fs.readFileSync(deltaPath, 'utf-8'));
 
       const currentTruthPath = path.join(projectRoot, 'oprim', 'specs', capEntry.name, 'spec.md');
-      const currentContent = fs.existsSync(currentTruthPath) ? fs.readFileSync(currentTruthPath, 'utf-8') : null;
-      const currentHeaders = currentContent !== null ? parseCurrentTruthHeaders(currentContent) : [];
-      const currentInvariants = new Set(currentContent !== null ? parseCurrentTruthInvariantIds(currentContent) : []);
+      const truth = fs.existsSync(currentTruthPath) ? readCurrentTruth(fs.readFileSync(currentTruthPath, 'utf-8')) : null;
+      const current = new Set(truth ? [...truth.blocks, ...truth.rules].map(blockKey) : []);
+      const removed = new Set(blocks.REMOVED.map(blockKey));
 
       for (const section of ['MODIFIED', 'REMOVED'] as const) {
-        for (const header of parseRequirementHeaders(deltaContent, section)) {
-          const matches = currentHeaders.some((h) => normalizeHeader(h) === normalizeHeader(header));
-          if (!matches) {
-            checks.push({
-              name: `spec-delta: ${betId}'s ${section} requirement "${header}" in ${capEntry.name} no longer matches current truth`,
-              pass: false,
-              note: `No matching requirement header found in oprim/specs/${capEntry.name}/spec.md`,
-              required: true,
-            });
-          }
-        }
-        // BET-087: invariants are matched by INV ID. A rule without a valid ID is checkInvariants()'s to report.
-        for (const rule of parseDeltaBlocks(deltaContent, section)) {
-          if (rule.kind !== 'rule' || !rule.id || currentInvariants.has(rule.id)) continue;
+        for (const block of blocks[section]) {
+          // A rule without a valid ID is checkInvariants()'s to report.
+          if (current.has(blockKey(block)) || (block.kind === 'rule' && !block.id)) continue;
+          const [kind, label, missing] =
+            block.kind === 'rule'
+              ? ['invariant', block.id, `invariant ${block.id}`]
+              : ['requirement', block.header, 'matching requirement header'];
           checks.push({
-            name: `spec-delta: ${betId}'s ${section} invariant "${rule.id}" in ${capEntry.name} no longer matches current truth`,
+            name: `spec-delta: ${betId}'s ${section} ${kind} "${label}" in ${capEntry.name} no longer matches current truth`,
             pass: false,
-            note: `No invariant ${rule.id} found in oprim/specs/${capEntry.name}/spec.md`,
+            note: `No ${missing} found in oprim/specs/${capEntry.name}/spec.md`,
             required: true,
           });
         }
+      }
+      for (const block of blocks.ADDED) {
+        if (!current.has(blockKey(block)) || removed.has(blockKey(block))) continue;
+        checks.push({
+          name: `spec-delta: ${betId}'s ADDED ${block.kind === 'rule' ? 'invariant' : 'requirement'} "${block.header}" in ${capEntry.name} already exists in current truth`,
+          pass: false,
+          note: `Use MODIFIED to change ${blockIdentity(block)}, or give the new one another ID or header`,
+          required: true,
+        });
+      }
+    }
+  }
+}
+
+function duplicateNote(block: RequirementBlock): string {
+  return block.id
+    ? `Give one of them a new ID. If "${block.id}" is not meant as an ID, reword the header so it doesn't start with it`
+    : 'Reword or remove one of them';
+}
+
+/**
+ * BET-102 — what makes a fold refuse: a requirement that appears twice in current truth or in an
+ * open bet's delta, and delta headers outside its ADDED/MODIFIED/REMOVED sections. Invariants
+ * repeated within current truth or within ADDED/MODIFIED are checkInvariants()'s to report.
+ */
+export function checkSpecBlocks(projectRoot: string, checks: Check[]): void {
+  const specFiles = (dir: string): { capability: string; content: string }[] =>
+    !fs.existsSync(dir)
+      ? []
+      : fs
+          .readdirSync(dir, { withFileTypes: true })
+          .filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'spec.md')))
+          .map((e) => e.name)
+          .sort()
+          .map((capability) => ({ capability, content: fs.readFileSync(path.join(dir, capability, 'spec.md'), 'utf-8') }));
+
+  for (const { capability, content } of specFiles(path.join(projectRoot, 'oprim', 'specs'))) {
+    for (const block of repeatedBlocks(readCurrentTruth(content).blocks)) {
+      checks.push({
+        name: `spec: ${capability} holds requirement ${blockIdentity(block)} more than once`,
+        pass: false,
+        note: duplicateNote(block),
+        required: true,
+      });
+    }
+  }
+
+  const betsDir = path.join(projectRoot, 'oprim', 'bets');
+  for (const entry of activeBetDirs(betsDir)) {
+    const betId = extractBetId(entry.name);
+    for (const { capability, content } of specFiles(path.join(betsDir, entry.name, 'specs'))) {
+      const delta = readDelta(content);
+      const { written, removed } = deltaDuplicates(delta);
+      for (const block of [...written.filter((b) => b.kind === 'requirement'), ...removed]) {
+        checks.push({
+          name: `spec-delta: ${betId}'s delta in ${capability} names ${blockIdentity(block)} more than once`,
+          pass: false,
+          note: duplicateNote(block),
+          required: true,
+        });
+      }
+      for (const header of delta.unplaced) {
+        checks.push({
+          name: `spec-delta: ${betId}'s "${header}" in ${capability} is outside the delta sections`,
+          pass: false,
+          note: 'Move it under ## ADDED Requirements, ## MODIFIED Requirements or ## REMOVED Requirements',
+          required: true,
+        });
       }
     }
   }

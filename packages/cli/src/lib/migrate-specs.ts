@@ -57,7 +57,9 @@ export function migrateLegacySpecs(projectRoot: string): SpecMigrationReport {
       after.blocks.every((b, i) => normalizeBlock(b) === normalizeBlock(before.blocks[i]!)) &&
       after.rules.every((b, i) => normalizeBlock(b) === normalizeBlock(before.rules[i]!));
 
-    if (after.legacy || after.preamble !== before.preamble || !sameBlocks) {
+    const sameIntros = after.blocksIntro === before.blocksIntro && after.rulesIntro === before.rulesIntro;
+
+    if (after.legacy || after.preamble !== before.preamble || !sameIntros || !sameBlocks) {
       report.failed.push({ capability, reason: 'rewritten file did not match the original requirements' });
       continue;
     }

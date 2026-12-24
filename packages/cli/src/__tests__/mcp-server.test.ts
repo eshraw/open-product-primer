@@ -285,6 +285,32 @@ describe('close_bet', () => {
     expect(snapshot(tmpDir)).toEqual(before);
   });
 
+  it('BET-102: an unmatched MODIFIED against an existing spec blocks the close', async () => {
+    const dir = writeBet(tmpDir, { id: 'BET-001', lane: 'now' });
+    fs.mkdirSync(path.join(dir, 'specs', 'export'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'specs', 'export'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'specs', 'export', 'spec.md'), '## Requirements\n\n### Requirement: A\nBody.\n');
+    fs.writeFileSync(path.join(dir, 'specs', 'export', 'spec.md'), '## MODIFIED Requirements\n\n### Requirement: B\nText.\n');
+    const before = snapshot(tmpDir);
+    const client = await connect();
+    const r = await call(client, 'close_bet', { id: 'BET-001', status: 'done' });
+    expect(r.isError).toBe(true);
+    expect(r.body.problems).toEqual(['export: MODIFIED requirement "B" had no match in current truth']);
+    expect(snapshot(tmpDir)).toEqual(before);
+  });
+
+  it('BET-102: a dropped delta section is a warning, not a blocker', async () => {
+    const dir = writeBet(tmpDir, { id: 'BET-001', lane: 'now' });
+    fs.mkdirSync(path.join(dir, 'specs', 'export'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'specs', 'export'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'specs', 'export', 'spec.md'), '## Requirements\n\n### Requirement: A\nBody.\n');
+    fs.writeFileSync(path.join(dir, 'specs', 'export', 'spec.md'), `${DELTA}\n## Open questions\n- One?\n`);
+    const client = await connect();
+    const r = await call(client, 'close_bet', { id: 'BET-001', status: 'done' });
+    expect(r.isError).toBe(false);
+    expect(r.body.warnings.join(' ')).toMatch(/export: .*"Open questions"/);
+  });
+
   it('refuses a bet that is already closed', async () => {
     writeBet(tmpDir, { id: 'BET-001', status: 'done' });
     const before = snapshot(tmpDir);

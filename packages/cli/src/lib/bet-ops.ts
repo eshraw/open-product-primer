@@ -430,7 +430,10 @@ export function planCloseBet(root: string, input: CloseBetInput): Plan<CloseBetR
       try {
         const folded = foldDelta(truth, delta, `oprim/specs/${cap}/spec.md`);
         plan.writes.push({ path: truthPath, content: folded.content });
-        plan.warnings.push(...folded.notes.map((n) => `${cap}: ${n}`));
+        // An unmatched MODIFIED/REMOVED block would duplicate or keep a requirement, so it blocks the close.
+        plan.problems.push(...folded.unmatched.map((u) => `${cap}: ${u}`));
+        const notes = folded.notes.filter((n) => !folded.unmatched.some((u) => n.startsWith(u)));
+        plan.warnings.push(...notes.map((n) => `${cap}: ${n}`));
         plan.result.folded.push(cap);
       } catch (err) {
         plan.problems.push(`${cap}: ${(err as Error).message}`);

@@ -264,3 +264,28 @@ describe('oprim validate — workspace health (formerly oprim doctor)', () => {
     expect(checks.find((c) => c.name.startsWith('spec: foo uses legacy delta headings'))?.name).toContain('oprim init');
   });
 });
+
+describe('BET-102 oprim validate --diff', () => {
+  const setup = (delta: string): void => {
+    const bet = path.join(tmpDir, 'oprim', 'bets', 'BET-030-foo');
+    fs.mkdirSync(path.join(bet, 'specs', 'checkout'), { recursive: true });
+    fs.writeFileSync(path.join(bet, 'bet.md'), '---\nstatus: decided\nlane: now\nrank: 10\nblocked_by: []\n---\n# x\n\n## Kill criteria / rollback trigger\n- y\n');
+    fs.writeFileSync(path.join(bet, 'specs', 'checkout', 'spec.md'), delta);
+    fs.mkdirSync(path.join(tmpDir, 'oprim', 'specs', 'checkout'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'oprim', 'specs', 'checkout', 'spec.md'), '## Requirements\n\n### Requirement: A\nBody.\n');
+  };
+
+  it('3.3 names a dropped section and exits 0', async () => {
+    setup('## ADDED Requirements\n\n### Requirement: B\nBody.\n\n## Open questions\n- One?\n');
+    await validateCommand().parseAsync(['--diff', 'BET-030'], { from: 'user' });
+    expect(logLines.join('\n')).toContain('section "Open questions"');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('3.3 names an unmatched requirement and exits non-zero', async () => {
+    setup('## MODIFIED Requirements\n\n### Requirement: Z\nBody.\n');
+    await validateCommand().parseAsync(['--diff', 'BET-030'], { from: 'user' });
+    expect(logLines.join('\n')).toContain('MODIFIED requirement "Z"');
+    expect(process.exitCode).toBe(1);
+  });
+});
